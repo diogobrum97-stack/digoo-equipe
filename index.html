@@ -16822,22 +16822,13 @@ function renderListaPromocoes(container, promocoes, BACKEND, fmtVal, fmtData, to
     const tipoTxt = TIPOS_PROMO[p.tipo_promo] || p.nome_promo || p.tipo_promo || "";
     const labelDias = diasRestantes === null ? `Sem prazo${tipoTxt ? " · " + tipoTxt : ""}` : diasRestantes <= 0 ? "Vencida" : `${diasRestantes}d restantes`;
     const animBadge = urgente ? "animation:pulse-badge 1s ease-in-out infinite;" : "";
-    const drawerId = `prom-drawer-${idx}`;
     const corAcao = urgente ? T.cVermelho : atencao ? T.cAmarelo : T.cAzul;
 
     return `<div style="background:${T.card};border:0.5px solid ${corBorda};border-radius:12px;overflow:hidden;">
 
       <!-- Cabeçalho clicável -->
       <div style="padding:18px;cursor:pointer;"
-        onclick="(function(){
-          var d=document.getElementById('${drawerId}');
-          var open=d.style.display==='block';
-          document.querySelectorAll('[id^=prom-drawer-]').forEach(function(el){el.style.display='none';});
-          d.style.display=open?'none':'block';
-          document.querySelectorAll('[id^=prom-btn-analise-]').forEach(function(b){b.textContent='Ver análise';});
-          var bb=document.getElementById('prom-btn-analise-${idx}'); if(bb&&!open) bb.textContent='Fechar análise';
-          if(!open && !d.dataset.loaded){ d.dataset.loaded='1'; window._loadPromDrawer('${p.item_id}','${idx}'); }
-        })()">
+        onclick="window._abrirPainelPromo('${p.item_id}','${idx}')">
 
         <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px;">
           <div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1;">
@@ -16873,10 +16864,6 @@ function renderListaPromocoes(container, promocoes, BACKEND, fmtVal, fmtData, to
         </div>
       </div>
 
-      <!-- Drawer -->
-      <div id="${drawerId}" style="display:none;border-top:0.5px solid ${T.border};">
-        <div style="padding:12px 16px;font-size:11px;color:${T.text2};">Carregando análise...</div>
-      </div>
     </div>`;
   }).join("");
 
@@ -16995,11 +16982,11 @@ function renderListaPromocoes(container, promocoes, BACKEND, fmtVal, fmtData, to
       const vel = c.pct >= 10 ? forte("mais rápido", T.cVerde) : c.pct <= -10 ? forte("mais devagar", T.cVermelho) : "no mesmo ritmo";
       resumo = `Vendendo ${vel}${c.semCusto ? " · sem custo no Bling" : ""}`;
     }
-    const aberto = document.getElementById(`prom-drawer-${idx}`)?.style.display === "block";
+    const aberto = !!document.getElementById(`prom-drawer-${idx}`);   // análise aberta no painel lateral
     box.innerHTML = `<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));">${esquerda}${direita}</div>
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:12px;padding:8px 12px;background:${T.card};border-radius:8px;">
         <span style="font-size:12px;color:${T.text};">${resumo}</span>
-        <span id="prom-btn-analise-${idx}" style="font-size:11px;color:${T.text2};border:0.5px solid ${T.border};border-radius:6px;padding:5px 10px;white-space:nowrap;">${aberto ? "Fechar análise" : "Ver análise"}</span>
+        <span id="prom-btn-analise-${idx}" style="font-size:11px;color:${T.text2};border:0.5px solid ${T.border};border-radius:6px;padding:5px 10px;white-space:nowrap;">Ver análise</span>
       </div>`;
     if (aberto) _renderAnalisePromo(idx);
   }
@@ -17075,6 +17062,43 @@ function renderListaPromocoes(container, promocoes, BACKEND, fmtVal, fmtData, to
   }
   window._renderAnalisePromo = _renderAnalisePromo;
 
+  // Painel lateral da análise: a grade de cards nunca muda de tamanho. O conteúdo é o mesmo da antiga
+  // gaveta (_loadPromDrawer escreve em #prom-drawer-{idx}, que agora mora dentro do painel).
+  window._fecharPainelPromo = function() {
+    const pn = document.getElementById("prom-painel"), vu = document.getElementById("prom-painel-veu");
+    if (pn) { pn.style.transform = "translateX(102%)"; setTimeout(() => { if (pn.style.transform !== "translateX(0px)") pn.innerHTML = ""; }, 220); }
+    if (vu) vu.style.display = "none";
+    document.querySelectorAll(".m-prom-lista > div").forEach(c => c.style.outline = "");
+  };
+  window._abrirPainelPromo = function(itemId, idx) {
+    if (document.getElementById(`prom-drawer-${idx}`)) return window._fecharPainelPromo();   // tocou no mesmo card: fecha
+    let vu = document.getElementById("prom-painel-veu"), pn = document.getElementById("prom-painel");
+    if (!pn) {
+      vu = document.createElement("div"); vu.id = "prom-painel-veu";
+      vu.style.cssText = "display:none;position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:900;";
+      vu.onclick = () => window._fecharPainelPromo();
+      pn = document.createElement("div"); pn.id = "prom-painel";
+      pn.style.cssText = `position:fixed;top:0;right:0;bottom:0;width:min(440px,100vw);background:${T.card};border-left:0.5px solid ${T.border};z-index:901;overflow-y:auto;transform:translateX(102%);transition:transform .2s ease;`;
+      document.body.append(vu, pn);
+      document.addEventListener("keydown", e => { if (e.key === "Escape") window._fecharPainelPromo(); });
+    }
+    const p = promocoes[idx] || {};
+    pn.innerHTML = `
+      <div style="position:sticky;top:0;background:${T.card};display:flex;align-items:flex-start;gap:10px;padding:16px;border-bottom:0.5px solid ${T.border};z-index:1;">
+        <img src="${p.thumbnail || ""}" style="width:36px;height:36px;border-radius:8px;object-fit:contain;background:${T.bg3};flex-shrink:0;" onerror="this.style.display='none'">
+        <div style="min-width:0;flex:1;">
+          <div style="font-size:13px;font-weight:500;color:${T.text};line-height:1.4;">${p.titulo || itemId}</div>
+          <div style="font-size:11px;color:${T.text2};margin-top:2px;">${p.desconto_pct ?? "—"}% de desconto · ${p.sku || itemId}</div>
+        </div>
+        <button onclick="window._fecharPainelPromo()" aria-label="Fechar" style="font-size:14px;line-height:1;padding:6px 9px;border-radius:6px;border:0.5px solid ${T.border};background:transparent;color:${T.text2};cursor:pointer;">✕</button>
+      </div>
+      <div id="prom-drawer-${idx}" style="display:block;"><div style="padding:16px;font-size:11px;color:${T.text2};">Carregando análise...</div></div>`;
+    document.querySelectorAll(".m-prom-lista > div").forEach((c, i) => c.style.outline = i === +idx ? `1px solid ${T.text2}` : "");
+    vu.style.display = "block";
+    requestAnimationFrame(() => { pn.style.transform = "translateX(0px)"; });
+    window._loadPromDrawer(itemId, idx);
+  };
+
   // Custos do Bling chegam depois: redesenha resumo e análise quando carregarem
   if (!estoqueBlingData && !estoqueBlingLoading && !window._blingTokenInvalido && !window._fetchBlingProdutosRunning && tokenValido(state.bling_token)) {
     fetchBlingProdutos().then(() => Object.entries(_promUltimo).forEach(([i, v]) => _atualizarTendCard(+i, v))).catch(() => {});
@@ -17102,6 +17126,7 @@ function renderListaPromocoes(container, promocoes, BACKEND, fmtVal, fmtData, to
       const d = await r.json().catch(() => ({}));
       if (!d.ok) throw new Error(d.error || `HTTP ${r.status}`);
       window._promoSaidaManual?.(window.promState.conta, itemId);
+      window._fecharPainelPromo?.();
       // tira da lista e redesenha
       window.promState.promocoes[window.promState.conta] = (window.promState.promocoes[window.promState.conta] || []).filter(p => p.item_id !== itemId);
       renderListaPromocoes(container, window.promState.promocoes[window.promState.conta], BACKEND, fmtVal, fmtData, token);
