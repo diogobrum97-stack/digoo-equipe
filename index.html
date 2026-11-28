@@ -17009,8 +17009,49 @@ function renderListaPromocoes(container, promocoes, BACKEND, fmtVal, fmtData, to
     const linha3 = (rot, a, b, forteLinha, corB) => { const st = `padding:9px 0;font-size:13px;${forteLinha ? "font-weight:600;" : `border-bottom:0.5px solid ${T.border};`}`; return `<span style="${st}color:${T.text2};">${rot}</span><span style="${st}text-align:right;color:${T.text};">${a}</span><span style="${st}text-align:right;color:${corB || T.text};">${b}</span>`; };
     let html = "";
 
-    // 1. Como chegamos nisso
-    if (ant) {
+    // 0. Resultado (topo): o ganho ou a perda total da promo atual contra o ritmo da anterior
+    if (ant && L) {
+      const temB = L.unB != null && L.lp != null;
+      const caixa = (bg, borda, cor, rot, valor, texto) => `<div style="background:${bg};border:0.5px solid ${borda};border-radius:12px;padding:16px;">
+          <div style="font-size:12px;color:${cor};">${rot}</div>
+          <div style="font-size:24px;font-weight:600;color:${cor};margin-top:4px;">${valor}</div>
+          <div style="font-size:13px;line-height:1.6;color:${T.text};margin-top:6px;">${texto}</div></div>`;
+      const diasTxt = _pDias(c.diasA);
+      if (temB && Math.abs(L.lp) >= 10) {
+        const difDia = L.diaA - L.diaB, total = difDia * c.diasA, mais = difDia > 0;
+        const cor = mais ? T.cVerde : T.cVermelho;
+        html += caixa(`${cor}1a`, `${cor}55`, cor, "Resultado dessa promo", `${mais ? "+" : "−"} ${_pRs(Math.abs(total))} de lucro`,
+          `${mais ? "a mais" : "a menos"} do que se tivesse mantido a promo anterior, nos ${diasTxt} dessa promo. Em média, ${_pRs(Math.abs(difDia))} ${mais ? "a mais" : "a menos"} por dia.`);
+      } else if (temB) {
+        html += caixa(T.bg3, T.border, T.text2, "Resultado dessa promo", "Lucro parecido",
+          `com o da promo anterior: ${_pRs(L.diaA)}/dia agora contra ${_pRs(L.diaB)}/dia antes, nos ${diasTxt} dessa promo.`);
+      } else {
+        html += caixa(T.bg3, T.border, T.text2, "Resultado dessa promo", `${_pRs(L.unA * c.vendasA)} de lucro`,
+          `nos ${diasTxt} dessa promo até agora (${c.vendasA} vendas). Sem promo anterior com vendas suficientes pra comparar.`);
+      }
+    }
+
+    // 1. Como chegamos nisso — com comparação: 3 passos (antes, agora, diferença); sem: tabela + texto
+    const rodapeLucro = `<div style="margin-top:12px;font-size:11px;color:${T.text2};line-height:1.6;">Lucro = preço − tarifa e frete do ML − custo no Bling. Não inclui impostos nem Ads.${L && L.parcial ? ` Lucro por venda calculado com ${L.amostra} de ${L.totalVendas} vendas (as que já têm resumo diário).` : ""}</div>`;
+    if (ant && L && L.unB != null && L.lp != null) {
+      const vdia = (t) => _pFmtN(t, t < 1 ? 2 : 1);
+      const passo = (n, titulo, l1, l2, ult) => `<div style="display:flex;gap:12px;padding:12px 0;${ult ? "padding-bottom:0;" : `border-bottom:0.5px solid ${T.border};`}">
+          <span style="flex-shrink:0;width:22px;height:22px;border-radius:50%;background:${T.card};font-size:11px;display:flex;align-items:center;justify-content:center;color:${T.text2};">${n}</span>
+          <div style="flex:1;min-width:0;">
+            <div style="font-size:13px;font-weight:600;color:${T.text};">${titulo}</div>
+            <div style="font-size:13px;color:${T.text2};line-height:1.6;margin-top:3px;">${l1}</div>
+            <div style="font-size:13px;color:${T.text};margin-top:3px;">${l2}</div>
+          </div></div>`;
+      const difDia = L.diaA - L.diaB, mais = difDia >= 0;
+      const corT = Math.abs(L.lp) < 10 ? T.text : mais ? T.cVerde : T.cVermelho;
+      const rotAnt = ant.era_promo === false ? "Preço cheio" : "Promo anterior";
+      const vendaTxt = (t) => `${vdia(t)} por dia`;
+      html += sec(`${tit("Como chegamos nisso")}
+        ${passo(1, `${rotAnt} · ${fmtVal(ant.preco)}`, `Cada venda deixava ${_pRs(L.unB)} e vendia ${vendaTxt(c.taxaB)}`, `= ${_pRs(L.diaB)} de lucro por dia`)}
+        ${passo(2, `Promo atual · ${fmtVal(p.preco_desconto)}`, `Cada venda deixa ${_pRs(L.unA)} e vende ${vendaTxt(c.taxaA)}`, `= ${_pRs(L.diaA)} de lucro por dia`)}
+        ${passo(3, "Diferença", `${_pRs(L.diaA)} − ${_pRs(L.diaB)} = ${_pRs(Math.abs(difDia))} ${mais ? "a mais" : "a menos"} por dia`, `× ${_pDias(c.diasA)} = <span style="font-weight:600;color:${corT};">${_pRs(Math.abs(difDia * c.diasA))} ${mais ? "a mais" : "a menos"}</span>`, true)}
+        ${rodapeLucro}`);
+    } else if (ant) {
       const vdia = (t) => _pFmtN(t, t < 1 ? 2 : 1);
       let grade = linha3("Vendas por dia", vdia(c.taxaB), vdia(c.taxaA));
       let expl = "";
