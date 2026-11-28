@@ -17386,6 +17386,8 @@ function renderListaPromocoes(container, promocoes, BACKEND, fmtVal, fmtData, to
     // 3. Sugestões. No topo, a única recomendação do motor: a opção (campanha do ML ou desconto seu)
     //    que deixa mais lucro até a reposição, com o botão pra ativar. Sem dados pro motor, ficam as regras antigas.
     const sug = [];
+    const item = (icone, txt, cor) => `<div style="display:flex;gap:10px;font-size:13px;line-height:1.6;color:${T.text};"><span style="color:${cor || T.text2};flex-shrink:0;">${icone}</span><span>${txt}</span></div>`;
+    const b = (t) => `<span style="font-weight:600;">${t}</span>`;
     const ctxM = !v.aguardando ? _promCtx(idx) : null;
     const S = ctxM ? window.PromoMotor.sugerir(ctxM) : null;
     window._promSug[idx] = S?.best || null;
@@ -17409,8 +17411,6 @@ function renderListaPromocoes(container, promocoes, BACKEND, fmtVal, fmtData, to
           <div style="font-size:13px;font-weight:600;color:${T.text};">${tituloS}</div>
           <div style="font-size:13px;color:${T.text2};line-height:1.6;margin-top:6px;">${textoS}</div>${botao}</div>`;
     } else if (S?.atual) sug.push(item("✓", `A promo atual já é a melhor opção até a reposição (${_pDias(ctxM.reposicao)}).`));
-    const item = (icone, txt, cor) => `<div style="display:flex;gap:10px;font-size:13px;line-height:1.6;color:${T.text};"><span style="color:${cor || T.text2};flex-shrink:0;">${icone}</span><span>${txt}</span></div>`;
-    const b = (t) => `<span style="font-weight:600;">${t}</span>`;
     if (!S && L && L.lp != null && Math.abs(L.lp) >= 10 && ant) {
       if (L.diaB > L.diaA) {
         sug.push(item("↻", `Se você ${b("repõe")} esse produto: voltar pra perto de ${fmtVal(ant.preco)} rendia ${_pRs(L.diaB - L.diaA)}/dia a mais.`));
