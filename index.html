@@ -17002,10 +17002,11 @@ function renderListaPromocoes(container, promocoes, BACKEND, fmtVal, fmtData, to
     const el = document.getElementById(`prom-analise-${idx}`);
     if (!el) return;
     const v = _promUltimo[idx];
-    const tit = (t) => `<div style="font-size:11px;font-weight:600;color:${T.text2};margin:0 0 6px;">${t}</div>`;
+    const tit = (t) => `<div style="font-size:12px;font-weight:600;color:${T.text2};margin:0 0 12px;">${t}</div>`;
+    const sec = (conteudo) => `<div style="background:${T.bg3};border:0.5px solid ${T.border};border-radius:12px;padding:16px 16px 14px;">${conteudo}</div>`;
     if (!v || v.anterior === undefined) { el.innerHTML = `<div style="font-size:11px;color:${T.text2};">Carregando os números da promo...</div>`; return; }
     const c = _promCalc(idx, v), p = c.p, ant = c.ant, L = c.lucro;
-    const linha3 = (rot, a, b, forteLinha, corB) => `<span style="color:${T.text2};${forteLinha ? "font-weight:600;" : ""}">${rot}</span><span style="text-align:right;color:${T.text};${forteLinha ? "font-weight:600;" : ""}">${a}</span><span style="text-align:right;color:${corB || T.text};${forteLinha ? "font-weight:600;" : ""}">${b}</span>`;
+    const linha3 = (rot, a, b, forteLinha, corB) => { const st = `padding:9px 0;font-size:13px;${forteLinha ? "font-weight:600;" : `border-bottom:0.5px solid ${T.border};`}`; return `<span style="${st}color:${T.text2};">${rot}</span><span style="${st}text-align:right;color:${T.text};">${a}</span><span style="${st}text-align:right;color:${corB || T.text};">${b}</span>`; };
     let html = "";
 
     // 1. Como chegamos nisso
@@ -17035,11 +17036,11 @@ function renderListaPromocoes(container, promocoes, BACKEND, fmtVal, fmtData, to
       else if (c.poucas) expl = "Poucas vendas nos dois períodos pra calcular o lucro com segurança.";
       else if (c.semCusto) expl = `Sem custo cadastrado no Bling pro SKU ${p.sku || "—"}, então o lucro não entra na conta.`;
       else expl = "Faltam os resumos de vendas desses dias pra calcular o lucro. Abrir esses dias no painel de Vendas completa a conta.";
-      html += `<div>${tit("Como chegamos nisso")}
-        <div style="display:grid;grid-template-columns:1.4fr 1fr 1fr;row-gap:6px;font-size:12px;">
-          <span></span><span style="text-align:right;font-size:10px;color:${T.text2};">Antes</span><span style="text-align:right;font-size:10px;color:${T.text2};">Agora</span>${grade}
+      html += sec(`${tit("Como chegamos nisso")}
+        <div style="display:grid;grid-template-columns:1.5fr 1fr 1fr;align-items:center;">
+          <span></span><span style="text-align:right;font-size:11px;color:${T.text2};">Antes</span><span style="text-align:right;font-size:11px;color:${T.text2};">Agora</span>${grade}
         </div>
-        <div style="font-size:11px;color:${T.text2};line-height:1.6;margin-top:8px;">${expl}</div></div>`;
+        <div style="margin-top:12px;padding:12px;background:${T.card};border-radius:8px;font-size:12px;color:${T.text2};line-height:1.7;">${expl}</div>`);
     }
 
     // 2. Estoque
@@ -17047,13 +17048,13 @@ function renderListaPromocoes(container, promocoes, BACKEND, fmtVal, fmtData, to
     const cobB = c.estoque != null && c.taxaB > 0 ? c.estoque / c.taxaB : null;
     const cobTxt = (d) => d == null ? "sem vendas" : d > 365 ? "mais de 1 ano" : _pDias(d);
     if (c.estoque != null) {
-      const lin = (rot, val) => `<div style="display:flex;justify-content:space-between;font-size:12px;padding:5px 0;border-bottom:0.5px solid ${T.border};"><span style="color:${T.text2};">${rot}</span><span style="color:${T.text};">${val}</span></div>`;
-      html += `<div>${tit("Estoque")}${lin("Em estoque", `${c.estoque} un`)}${lin("Dura no ritmo atual", cobTxt(cobA))}${ant ? lin("Dura no ritmo anterior", cobTxt(cobB)) : ""}</div>`;
+      const lin = (rot, val, ult) => `<div style="display:flex;justify-content:space-between;font-size:13px;padding:10px 0;${ult ? "" : `border-bottom:0.5px solid ${T.border};`}"><span style="color:${T.text2};">${rot}</span><span style="color:${T.text};">${val}</span></div>`;
+      html += sec(`${tit("Estoque")}${lin("Em estoque", `${c.estoque} un`)}${lin("Dura no ritmo atual", cobTxt(cobA), !ant)}${ant ? lin("Dura no ritmo anterior", cobTxt(cobB), true) : ""}`);
     }
 
     // 3. Sugestões (regras fixas: mesmos números, mesma resposta)
     const sug = [];
-    const item = (icone, txt, cor) => `<div style="display:flex;gap:8px;font-size:12px;line-height:1.55;color:${T.text};"><span style="color:${cor || T.text2};flex-shrink:0;">${icone}</span><span>${txt}</span></div>`;
+    const item = (icone, txt, cor) => `<div style="display:flex;gap:10px;font-size:13px;line-height:1.6;color:${T.text};"><span style="color:${cor || T.text2};flex-shrink:0;">${icone}</span><span>${txt}</span></div>`;
     const b = (t) => `<span style="font-weight:600;">${t}</span>`;
     if (L && L.lp != null && Math.abs(L.lp) >= 10 && ant) {
       if (L.diaB > L.diaA) {
@@ -17073,7 +17074,7 @@ function renderListaPromocoes(container, promocoes, BACKEND, fmtVal, fmtData, to
       sug.push(item("◷", `A promo vence em ${_pDias(p.dias_restantes)}: decida o preço antes de renovar.`));
     if (c.semCusto) sug.push(item("!", `Cadastre o custo do SKU ${p.sku || "—"} no Bling pra o lucro entrar na conta.`, T.cAmarelo));
     if (!sug.length) sug.push(item("✓", "Nada pedindo atenção nessa promo agora."));
-    html += `<div>${tit("Sugestões")}<div style="display:flex;flex-direction:column;gap:6px;">${sug.join("")}</div></div>`;
+    html += sec(`${tit("Sugestões")}<div style="display:flex;flex-direction:column;gap:10px;">${sug.join(`<div style="border-top:0.5px solid ${T.border};"></div>`)}</div>`);
 
     el.innerHTML = html;
   }
@@ -17167,24 +17168,24 @@ function renderListaPromocoes(container, promocoes, BACKEND, fmtVal, fmtData, to
     const corAcao = urgente ? T.cVermelho : atencao ? T.cAmarelo : T.cAzul;
 
     drawer.innerHTML = `
-      <div style="padding:14px 16px;display:flex;flex-direction:column;gap:10px;">
-        <div id="prom-analise-${idx}" style="background:${T.bg3};border-radius:8px;padding:12px 14px;display:flex;flex-direction:column;gap:16px;"></div>
+      <div style="padding:16px;display:flex;flex-direction:column;gap:12px;">
+        <div id="prom-analise-${idx}" style="display:flex;flex-direction:column;gap:12px;"></div>
         <div style="display:flex;gap:8px;">
           <button onclick="window._abrirRenovarInline('${itemId}','${idx}')"
-            style="flex:1;font-size:12px;padding:8px;border-radius:8px;border:0.5px solid ${corAcao};background:${corAcao}18;color:${corAcao};cursor:pointer;font-weight:500;">
+            style="flex:1;font-size:13px;padding:10px;border-radius:8px;border:0.5px solid ${corAcao};background:${corAcao}18;color:${corAcao};cursor:pointer;font-weight:500;">
             Renovar promoção
           </button>
           <a href="${promo.permalink}" target="_blank"
-            style="font-size:12px;padding:8px 12px;border-radius:8px;border:0.5px solid ${T.border};background:${T.card};color:${T.text2};text-decoration:none;display:flex;align-items:center;">
+            style="font-size:13px;padding:10px 14px;border-radius:8px;border:0.5px solid ${T.border};background:${T.card};color:${T.text2};text-decoration:none;display:flex;align-items:center;">
             Ver anúncio
           </a>
           <button onclick="window.promState.detalhe={item_id:'${itemId}',conta:window.promState.conta};window.renderPromocoes(document.querySelector('.prom-container'));"
-            style="font-size:12px;padding:8px 12px;border-radius:8px;border:0.5px solid ${T.border};background:${T.card};color:${T.text2};cursor:pointer;">
+            style="font-size:13px;padding:10px 14px;border-radius:8px;border:0.5px solid ${T.border};background:${T.card};color:${T.text2};cursor:pointer;">
             Histórico
           </button>
         </div>
         <button onclick="window._encerrarPromo('${itemId}','${idx}',this)"
-          style="font-size:12px;padding:8px;border-radius:8px;border:0.5px solid ${T.cVermelho}66;background:transparent;color:${T.cVermelho};cursor:pointer;font-weight:500;">
+          style="font-size:13px;padding:10px;border-radius:8px;border:0.5px solid ${T.cVermelho}66;background:transparent;color:${T.cVermelho};cursor:pointer;font-weight:500;">
           Encerrar promoção — voltar ao preço cheio
         </button>
         <div id="prom-encerrar-msg-${idx}" style="font-size:11px;color:${T.cVermelho};display:none;"></div>
