@@ -17075,10 +17075,10 @@ function renderListaPromocoes(container, promocoes, BACKEND, fmtVal, fmtData, to
     let vu = document.getElementById("prom-painel-veu"), pn = document.getElementById("prom-painel");
     if (!pn) {
       vu = document.createElement("div"); vu.id = "prom-painel-veu";
-      vu.style.cssText = "display:none;position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:900;";
+      vu.style.cssText = "display:none;position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:100000;";
       vu.onclick = () => window._fecharPainelPromo();
       pn = document.createElement("div"); pn.id = "prom-painel";
-      pn.style.cssText = `position:fixed;top:0;right:0;bottom:0;width:min(440px,100vw);background:${T.card};border-left:0.5px solid ${T.border};z-index:901;overflow-y:auto;transform:translateX(102%);transition:transform .2s ease;`;
+      pn.style.cssText = `position:fixed;top:0;right:0;bottom:0;width:min(440px,100vw);background:${T.card};border-left:0.5px solid ${T.border};z-index:100001;overflow-y:auto;transform:translateX(102%);transition:transform .2s ease;`;
       document.body.append(vu, pn);
       document.addEventListener("keydown", e => { if (e.key === "Escape") window._fecharPainelPromo(); });
     }
