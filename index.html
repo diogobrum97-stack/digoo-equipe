@@ -17065,7 +17065,9 @@ function renderListaPromocoes(container, promocoes, BACKEND, fmtVal, fmtData, to
         if (L.unA < L.unB && cobA != null && cobA > 60) sug.push(item("▢", `Se ${b("não vai repor")} tão cedo: o estoque dura ${_pDias(cobA)} e o preço anterior rendia ${_pRs(L.unB - L.unA)} a mais por venda. Dá pra subir um pouco sem pressa.`));
       }
     }
-    if (cobA != null && p.dias_restantes != null && p.dias_restantes > 0 && cobA < p.dias_restantes)
+    if (cobA != null && c.estoque > 0 && cobA <= 7)
+      sug.push(item("!", `Estoque acaba em ~${_pDias(cobA)} no ritmo atual (${c.estoque} un): hora de repor.`, T.cAmarelo));
+    else if (cobA != null && p.dias_restantes != null && p.dias_restantes > 0 && cobA < p.dias_restantes)
       sug.push(item("!", `No ritmo atual o estoque acaba em ${_pDias(cobA)}, antes do fim da promo (${_pDias(p.dias_restantes)}). Subir o preço ou não renovar evita ficar sem produto.`, T.cAmarelo));
     if (cobA != null && cobA > 90)
       sug.push(item("!", `O estoque dura ${cobTxt(cobA)} no ritmo atual: está parado. Um desconto maior pode girar mais rápido.`, T.cAmarelo));
