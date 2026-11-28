@@ -16834,6 +16834,8 @@ function renderListaPromocoes(container, promocoes, BACKEND, fmtVal, fmtData, to
           var open=d.style.display==='block';
           document.querySelectorAll('[id^=prom-drawer-]').forEach(function(el){el.style.display='none';});
           d.style.display=open?'none':'block';
+          document.querySelectorAll('[id^=prom-btn-analise-]').forEach(function(b){b.textContent='Ver análise';});
+          var bb=document.getElementById('prom-btn-analise-${idx}'); if(bb&&!open) bb.textContent='Fechar análise';
           if(!open && !d.dataset.loaded){ d.dataset.loaded='1'; window._loadPromDrawer('${p.item_id}','${idx}'); }
         })()">
 
@@ -16911,88 +16913,169 @@ function renderListaPromocoes(container, promocoes, BACKEND, fmtVal, fmtData, to
   })();
 
   // Bloco largo do card: "Nessa promo" x "Promo anterior" lado a lado, seta com a variação de vendas/dia
-  // e uma frase com o veredito de velocidade e de lucro (líquido do resumo diário − custo do Bling).
-  // O período anterior vem do backend, reconstruído pelo preço unitário dos pedidos.
+  // e uma linha de resumo. A conta completa (lucro por venda × vendas por dia), o estoque e as sugestões
+  // ficam na análise, que abre ao clicar no card. O período anterior vem do backend, reconstruído pelo
+  // preço unitário dos pedidos; o lucro = líquido do resumo diário de vendas − custo do Bling.
   const _promUltimo = {};
+  const _pFmtN = (n, c = 1) => (Math.round((n || 0) * 10 ** c) / 10 ** c).toLocaleString("pt-BR");
+  const _pFmtD = (iso) => { const d = new Date(iso); return isNaN(d) ? "—" : String(d.getDate()).padStart(2, "0") + "/" + String(d.getMonth() + 1).padStart(2, "0"); };
+  const _pRs = (n) => "R$ " + (Math.abs(n) < 100 ? n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : Math.round(n).toLocaleString("pt-BR"));
+  const _pDias = (n) => { n = Math.max(1, Math.round(n)); return `${n} ${n === 1 ? "dia" : "dias"}`; };
+  const _pRitmo = (t) => t <= 0 ? "nenhuma venda" : t >= 1.5 ? `${_pFmtN(t)} vendas por dia` : Math.round(1 / t) <= 1 ? "1 venda por dia" : `1 venda a cada ${Math.round(1 / t)} dias`;
+
+  // Todos os números da comparação, usados pelo card e pela análise
+  function _promCalc(idx, v) {
+    const p = promocoes[idx] || {};
+    const ant = v.anterior || null;
+    const vendasA = v.vendas_na_promo ?? 0, diasA = Math.max(1, v.dias_ativo ?? 0);
+    const taxaA = vendasA / diasA;
+    const taxaB = ant ? ant.vendas / Math.max(1, ant.dias) : 0;
+    const poucas = !ant || vendasA + ant.vendas < 5;
+    const pct = ant && taxaB > 0 ? (taxaA / taxaB - 1) * 100 : null;
+    const custosProntos = typeof estoqueBlingData !== "undefined" && !!estoqueBlingData;
+    const custo = custosProntos ? estoqueBlingData[normSku(p.sku)] : undefined;
+    const semCusto = custosProntos && !(custo > 0);
+    let lucro = null;
+    const mA = v.margem?.atual, mB = v.margem?.anterior;
+    if (!v.aguardando && !poucas && custo > 0 && mA?.dias_ok && mB?.dias_ok && mA.u > 0 && mB.u > 0) {
+      const l = (m) => m.liquido - custo * m.u;
+      const diaA = l(mA) / mA.dias_ok, diaB = l(mB) / mB.dias_ok;
+      lucro = { unA: l(mA) / mA.u, unB: l(mB) / mB.u, diaA, diaB,
+        lp: diaB !== 0 ? (diaA - diaB) / Math.abs(diaB) * 100 : (diaA > 0 ? 100 : 0),
+        parcial: mA.dias_ok < mA.dias_total || mB.dias_ok < mB.dias_total,
+        diasOk: mA.dias_ok + mB.dias_ok, diasTotal: mA.dias_total + mB.dias_total };
+    }
+    const estoque = typeof p.estoque === "number" ? p.estoque : null;
+    return { p, ant, vendasA, diasA, taxaA, taxaB, poucas, pct, semCusto, custosProntos, lucro, estoque };
+  }
+
   function _atualizarTendCard(idx, v) {
     const box = document.getElementById(`prom-ant-${idx}`);
     if (!box || !v) return;
     _promUltimo[idx] = v;
     const p = promocoes[idx] || {};
-    const fmtN = (n, c = 1) => (Math.round((n || 0) * 10 ** c) / 10 ** c).toLocaleString("pt-BR");
-    const fmtD = (iso) => { const d = new Date(iso); return isNaN(d) ? "—" : String(d.getDate()).padStart(2, "0") + "/" + String(d.getMonth() + 1).padStart(2, "0"); };
-    const rsI = (n) => "R$ " + (Math.abs(n) < 100 ? n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : Math.round(n).toLocaleString("pt-BR"));
-    const vendasTxt = (n) => `${n} ${n === 1 ? "venda" : "vendas"}`;
-    const diasTxt = (n) => { n = Math.max(1, Math.round(n)); return `${n} ${n === 1 ? "dia" : "dias"}`; };
     const msg = (t) => { box.innerHTML = `<div style="font-size:11px;color:${T.text2};">${t}</div>`; };
     if (!p.start_date || v.sem_inicio) return msg("O ML não informa o início desta promo, então não dá pra comparar.");
     if (v.anterior === undefined) return msg("Comparando com a promo anterior...");   // cache antigo
-
-    const ant = v.anterior;
-    const vendasA = v.vendas_na_promo ?? 0, diasA = Math.max(1, v.dias_ativo ?? 0);
-    const taxaA = vendasA / diasA;
-    const taxaB = ant ? ant.vendas / Math.max(1, ant.dias) : 0;
-    const poucas = !ant || vendasA + ant.vendas < 5;
+    const c = _promCalc(idx, v), ant = c.ant;
 
     // Seta: variação das vendas por dia
     let seta = "";
     if (v.aguardando) seta = `<div style="font-size:11px;color:${T.text2};">aguardando</div>`;
-    else if (ant && taxaB > 0) {
-      const pct = Math.round((taxaA / taxaB - 1) * 100);
-      const cor = poucas ? T.text2 : pct >= 10 ? T.cVerde : pct <= -10 ? T.cVermelho : T.text2;
-      const txt = pct > 300 ? `${fmtN(taxaA / taxaB, 0)}x` : `${Math.abs(pct)}%`;
+    else if (c.pct !== null) {
+      const pct = Math.round(c.pct);
+      const cor = c.poucas ? T.text2 : pct >= 10 ? T.cVerde : pct <= -10 ? T.cVermelho : T.text2;
+      const txt = pct > 300 ? `${_pFmtN(c.taxaA / c.taxaB, 0)}x` : `${Math.abs(pct)}%`;
       seta = `<div style="font-size:20px;font-weight:600;color:${cor};white-space:nowrap;">${pct >= 10 ? "↑" : pct <= -10 ? "↓" : "→"} ${txt}</div>
         <div style="font-size:10px;color:${T.text2};">vendas por dia</div>`;
     }
-
     const col = (titulo, vendas, corV, preco, datas) => `
       <div style="font-size:11px;color:${T.text2};">${titulo}</div>
-      <div style="font-size:20px;font-weight:600;color:${corV};margin-top:2px;">${vendasTxt(vendas)}</div>
+      <div style="font-size:20px;font-weight:600;color:${corV};margin-top:2px;">${vendas} ${vendas === 1 ? "venda" : "vendas"}</div>
       <div style="font-size:11px;color:${T.text2};margin-top:4px;">${preco}</div>
       <div style="font-size:11px;color:${T.text2};opacity:.75;">${datas}</div>`;
     const esquerda = `<div style="display:flex;justify-content:space-between;gap:8px;padding-right:12px;">
-        <div style="min-width:0;">${col("Nessa promo", vendasA, T.text, fmtVal(p.preco_desconto), `${fmtD(p.start_date)} a hoje · ${diasTxt(diasA)}`)}</div>
+        <div style="min-width:0;">${col("Nessa promo", c.vendasA, T.text, fmtVal(p.preco_desconto), `${_pFmtD(p.start_date)} a hoje · ${_pDias(c.diasA)}`)}</div>
         <div style="text-align:right;align-self:center;">${seta}</div></div>`;
     const direita = ant
-      ? `<div style="padding-left:12px;border-left:0.5px solid ${T.border};min-width:0;">${col(ant.era_promo === false ? "Preço cheio" : "Promo anterior", ant.vendas, T.text2, fmtVal(ant.preco), `${fmtD(ant.de)} a ${fmtD(ant.ate)} · ${diasTxt(ant.dias)}`)}</div>`
+      ? `<div style="padding-left:12px;border-left:0.5px solid ${T.border};min-width:0;">${col(ant.era_promo === false ? "Preço cheio" : "Promo anterior", ant.vendas, T.text2, fmtVal(ant.preco), `${_pFmtD(ant.de)} a ${_pFmtD(ant.ate)} · ${_pDias(ant.dias)}`)}</div>`
       : `<div style="padding-left:12px;border-left:0.5px solid ${T.border};font-size:11px;color:${T.text2};align-self:center;">Sem vendas nos 60 dias antes da promo</div>`;
 
-    // Frase
-    const ritmo = (t) => t <= 0 ? "nenhuma venda" : t >= 1.5 ? `${fmtN(t)} vendas por dia` : Math.round(1 / t) <= 1 ? "1 venda por dia" : `1 venda a cada ${Math.round(1 / t)} dias`;
+    // Resumo em uma linha
     const forte = (t, cor) => `<span style="font-weight:600;color:${cor};">${t}</span>`;
-    let frase = "";
-    if (!ant) frase = "";
-    else if (v.aguardando) frase = `A promo começou há ${diasTxt(v.dias_ativo || 0)}; a comparação aparece a partir do 3º dia.`;
-    else if (poucas) frase = `Poucas vendas ainda pra concluir: ${ritmo(taxaA)} agora, contra ${ritmo(taxaB)} antes.`;
-    else {
-      const pct = taxaB > 0 ? (taxaA / taxaB - 1) * 100 : 100;
-      const vel = pct >= 10 ? forte("mais rápido", T.cVerde) : pct <= -10 ? forte("mais devagar", T.cVermelho) : forte("no mesmo ritmo", T.text);
-      frase = `Está vendendo ${vel}: ${ritmo(taxaA)} agora, contra ${ritmo(taxaB)} antes.`;
-      // Lucro
-      const custo = (typeof estoqueBlingData !== "undefined" && estoqueBlingData) ? estoqueBlingData[normSku(p.sku)] : undefined;
-      const mA = v.margem?.atual, mB = v.margem?.anterior;
-      if (custo === undefined && (typeof estoqueBlingData === "undefined" || !estoqueBlingData)) { /* custos ainda carregando */ }
-      else if (!(custo > 0)) frase += ` Sem custo no Bling pra calcular o lucro.`;
-      else if (mA?.dias_ok && mB?.dias_ok && mA.u > 0 && mB.u > 0) {
-        const lucro = (m) => m.liquido - custo * m.u;
-        const unA = lucro(mA) / mA.u, unB = lucro(mB) / mB.u;
-        const diaA = lucro(mA) / mA.dias_ok, diaB = lucro(mB) / mB.dias_ok;
-        const lp = diaB !== 0 ? (diaA - diaB) / Math.abs(diaB) * 100 : (diaA > 0 ? 100 : 0);
-        const vendeuMais = pct >= 10;
-        const valores = `(${rsI(diaA)}/dia agora, contra ${rsI(diaB)}/dia antes)`;
-        const margemTxt = unA < unB ? `a margem caiu de ${rsI(unB)} para ${rsI(unA)} por unidade` : `a margem subiu de ${rsI(unB)} para ${rsI(unA)} por unidade`;
-        if (lp >= 10) frase += ` ${forte(vendeuMais || pct > -10 ? "E lucrando mais" : "Mas lucrando mais", T.cVerde)}: ${margemTxt}${unA < unB ? ", mas o volume compensou" : ""} ${valores}.`;
-        else if (lp <= -10) frase += ` ${forte(vendeuMais ? "Mas lucrando menos" : "E lucrando menos", T.cVermelho)}: ${margemTxt}${unA < unB && vendeuMais ? " e o volume não compensou" : ""} ${valores}.`;
-        else frase += ` Lucro no mesmo nível: ${margemTxt} ${valores}.`;
-        const parcial = mA.dias_ok < mA.dias_total || mB.dias_ok < mB.dias_total;
-        if (parcial) frase += ` <span style="opacity:.75;">Lucro estimado com ${mA.dias_ok + mB.dias_ok} de ${mA.dias_total + mB.dias_total} dias com resumo de vendas.</span>`;
-      }
+    let resumo;
+    if (!ant) resumo = "Sem promo anterior pra comparar";
+    else if (v.aguardando) resumo = "A comparação aparece a partir do 3º dia";
+    else if (c.poucas) resumo = "Poucas vendas ainda pra concluir";
+    else if (c.lucro) {
+      const dif = c.lucro.diaA - c.lucro.diaB;
+      resumo = Math.abs(c.lucro.lp) < 10 ? `Lucro no mesmo nível: ${_pRs(c.lucro.diaA)}/dia`
+        : `Lucro ${forte(`${_pRs(Math.abs(dif))}/dia ${dif > 0 ? "maior" : "menor"}`, dif > 0 ? T.cVerde : T.cVermelho)} que antes`;
+    } else {
+      const vel = c.pct >= 10 ? forte("mais rápido", T.cVerde) : c.pct <= -10 ? forte("mais devagar", T.cVermelho) : "no mesmo ritmo";
+      resumo = `Vendendo ${vel}${c.semCusto ? " · sem custo no Bling" : ""}`;
+    }
+    const aberto = document.getElementById(`prom-drawer-${idx}`)?.style.display === "block";
+    box.innerHTML = `<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));">${esquerda}${direita}</div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:12px;padding:8px 12px;background:${T.card};border-radius:8px;">
+        <span style="font-size:12px;color:${T.text};">${resumo}</span>
+        <span id="prom-btn-analise-${idx}" style="font-size:11px;color:${T.text2};border:0.5px solid ${T.border};border-radius:6px;padding:5px 10px;white-space:nowrap;">${aberto ? "Fechar análise" : "Ver análise"}</span>
+      </div>`;
+    if (aberto) _renderAnalisePromo(idx);
+  }
+
+  // Análise (dentro da gaveta do card): a conta passo a passo, o estoque e sugestões por regras fixas
+  function _renderAnalisePromo(idx) {
+    const el = document.getElementById(`prom-analise-${idx}`);
+    if (!el) return;
+    const v = _promUltimo[idx];
+    const tit = (t) => `<div style="font-size:11px;font-weight:600;color:${T.text2};margin:0 0 6px;">${t}</div>`;
+    if (!v || v.anterior === undefined) { el.innerHTML = `<div style="font-size:11px;color:${T.text2};">Carregando os números da promo...</div>`; return; }
+    const c = _promCalc(idx, v), p = c.p, ant = c.ant, L = c.lucro;
+    const linha3 = (rot, a, b, forteLinha, corB) => `<span style="color:${T.text2};${forteLinha ? "font-weight:600;" : ""}">${rot}</span><span style="text-align:right;color:${T.text};${forteLinha ? "font-weight:600;" : ""}">${a}</span><span style="text-align:right;color:${corB || T.text};${forteLinha ? "font-weight:600;" : ""}">${b}</span>`;
+    let html = "";
+
+    // 1. Como chegamos nisso
+    if (ant) {
+      let grade = linha3("Vendas por dia", _pFmtN(c.taxaB, c.taxaB < 1 ? 2 : 1), _pFmtN(c.taxaA, c.taxaA < 1 ? 2 : 1));
+      let expl = "";
+      if (L) {
+        const corDia = L.lp >= 10 ? T.cVerde : L.lp <= -10 ? T.cVermelho : T.text;
+        grade = linha3("Lucro por venda", _pRs(L.unB), _pRs(L.unA)) + grade + linha3("Lucro por dia", _pRs(L.diaB), _pRs(L.diaA), true, corDia);
+        const dUn = L.unA - L.unB, dVel = c.taxaA - c.taxaB;
+        const un = Math.abs(dUn) < 0.5 ? "Cada venda rende o mesmo" : `Cada venda rende ${_pRs(Math.abs(dUn))} ${dUn > 0 ? "a mais" : "a menos"}`;
+        const vel = Math.abs(c.pct ?? 0) < 10 ? "o ritmo de vendas é parecido" : `vende ${_pFmtN(Math.abs(dVel), Math.abs(dVel) < 1 ? 2 : 1)} ${dVel > 0 ? "a mais" : "a menos"} por dia`;
+        const junta = (dUn > 0) === (dVel > 0) || Math.abs(c.pct ?? 0) < 10 ? "e" : "mas";
+        expl = `${un}, ${junta} ${vel}. No total, ${_pRs(L.diaA)}/dia agora contra ${_pRs(L.diaB)}/dia antes.`;
+        if (L.parcial) expl += ` Lucro estimado com ${L.diasOk} de ${L.diasTotal} dias com resumo de vendas.`;
+      } else if (v.aguardando) expl = "A promo começou há pouco; o lucro aparece a partir do 3º dia.";
+      else if (c.poucas) expl = "Poucas vendas nos dois períodos pra calcular o lucro com segurança.";
+      else if (c.semCusto) expl = `Sem custo cadastrado no Bling pro SKU ${p.sku || "—"}, então o lucro não entra na conta.`;
+      else expl = "Faltam os resumos de vendas desses dias pra calcular o lucro. Abrir esses dias no painel de Vendas completa a conta.";
+      html += `<div>${tit("Como chegamos nisso")}
+        <div style="display:grid;grid-template-columns:1.4fr 1fr 1fr;row-gap:6px;font-size:12px;">
+          <span></span><span style="text-align:right;font-size:10px;color:${T.text2};">Antes</span><span style="text-align:right;font-size:10px;color:${T.text2};">Agora</span>${grade}
+        </div>
+        <div style="font-size:11px;color:${T.text2};line-height:1.6;margin-top:8px;">${expl}</div></div>`;
     }
 
-    box.innerHTML = `<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));">${esquerda}${direita}</div>
-      ${frase ? `<div style="margin-top:12px;padding:10px 12px;background:${T.card};border-radius:8px;font-size:12px;line-height:1.6;color:${T.text};">${frase}</div>` : ""}`;
+    // 2. Estoque
+    const cobA = c.estoque != null && c.taxaA > 0 ? c.estoque / c.taxaA : null;
+    const cobB = c.estoque != null && c.taxaB > 0 ? c.estoque / c.taxaB : null;
+    if (c.estoque != null) {
+      const lin = (rot, val) => `<div style="display:flex;justify-content:space-between;font-size:12px;padding:5px 0;border-bottom:0.5px solid ${T.border};"><span style="color:${T.text2};">${rot}</span><span style="color:${T.text};">${val}</span></div>`;
+      html += `<div>${tit("Estoque")}${lin("Em estoque", `${c.estoque} un`)}${lin("Dura no ritmo atual", cobA != null ? _pDias(cobA) : "sem vendas")}${ant ? lin("Dura no ritmo anterior", cobB != null ? _pDias(cobB) : "sem vendas") : ""}</div>`;
+    }
+
+    // 3. Sugestões (regras fixas: mesmos números, mesma resposta)
+    const sug = [];
+    const item = (icone, txt, cor) => `<div style="display:flex;gap:8px;font-size:12px;line-height:1.55;color:${T.text};"><span style="color:${cor || T.text2};flex-shrink:0;">${icone}</span><span>${txt}</span></div>`;
+    const b = (t) => `<span style="font-weight:600;">${t}</span>`;
+    if (L && Math.abs(L.lp) >= 10 && ant) {
+      if (L.diaB > L.diaA) {
+        sug.push(item("↻", `Se você ${b("repõe")} esse produto: voltar pra perto de ${fmtVal(ant.preco)} rendia ${_pRs(L.diaB - L.diaA)}/dia a mais.`));
+        if (L.unA > L.unB) sug.push(item("▢", `Se ${b("não vai repor")} tão cedo: manter ${fmtVal(p.preco_desconto)}. Cada venda rende ${_pRs(L.unA - L.unB)} a mais${c.estoque ? ` e as ${c.estoque} un tendem a sair de qualquer jeito` : ""}.`));
+      } else {
+        sug.push(item("✓", `O preço atual rende ${_pRs(L.diaA - L.diaB)}/dia a mais que o anterior: vale manter na renovação.`));
+        if (L.unA < L.unB && cobA != null && cobA > 60) sug.push(item("▢", `Se ${b("não vai repor")} tão cedo: o estoque dura ${_pDias(cobA)} e o preço anterior rendia ${_pRs(L.unB - L.unA)} a mais por venda. Dá pra subir um pouco sem pressa.`));
+      }
+    }
+    if (cobA != null && p.dias_restantes != null && p.dias_restantes > 0 && cobA < p.dias_restantes)
+      sug.push(item("!", `No ritmo atual o estoque acaba em ${_pDias(cobA)}, antes do fim da promo (${_pDias(p.dias_restantes)}). Subir o preço ou não renovar evita ficar sem produto.`, T.cAmarelo));
+    if (cobA != null && cobA > 90)
+      sug.push(item("!", `O estoque dura ${_pDias(cobA)} no ritmo atual: está parado. Um desconto maior pode girar mais rápido.`, T.cAmarelo));
+    if (c.estoque === 0) sug.push(item("!", "Sem estoque no anúncio: a promo não vende nada até repor.", T.cAmarelo));
+    if (p.dias_restantes != null && p.dias_restantes > 0 && p.dias_restantes <= 3)
+      sug.push(item("◷", `A promo vence em ${_pDias(p.dias_restantes)}: decida o preço antes de renovar.`));
+    if (c.semCusto) sug.push(item("!", `Cadastre o custo do SKU ${p.sku || "—"} no Bling pra o lucro entrar na conta.`, T.cAmarelo));
+    if (!sug.length) sug.push(item("✓", "Nada pedindo atenção nessa promo agora."));
+    html += `<div>${tit("Sugestões")}<div style="display:flex;flex-direction:column;gap:6px;">${sug.join("")}</div></div>`;
+
+    el.innerHTML = html;
   }
-  // Custos do Bling chegam depois: redesenha as frases quando carregarem
+  window._renderAnalisePromo = _renderAnalisePromo;
+
+  // Custos do Bling chegam depois: redesenha resumo e análise quando carregarem
   if (!estoqueBlingData && !estoqueBlingLoading && !window._blingTokenInvalido && !window._fetchBlingProdutosRunning && tokenValido(state.bling_token)) {
     fetchBlingProdutos().then(() => Object.entries(_promUltimo).forEach(([i, v]) => _atualizarTendCard(+i, v))).catch(() => {});
   }
@@ -17041,23 +17124,9 @@ function renderListaPromocoes(container, promocoes, BACKEND, fmtVal, fmtData, to
     const atencao = diasRestantes !== null && diasRestantes > 3 && diasRestantes <= 7;
     const corAcao = urgente ? T.cVermelho : atencao ? T.cAmarelo : T.cAzul;
 
-    // Buscar histórico Firebase
-    const histKey = `${window.promState.conta}_${itemId}`;
-    if (!window.promState.historico[histKey]) {
-      try {
-        const snap = await get(ref(db, `/promocoes_historico/${itemId}`));
-        window.promState.historico[histKey] = snap.val() ? Object.values(snap.val()).sort((a,b)=>new Date(b.data_inicio)-new Date(a.data_inicio)) : [];
-      } catch(e) { window.promState.historico[histKey] = []; }
-    }
-    const hist = window.promState.historico[histKey];
-
-    // Análise Claude
-    let analise = hist.length >= 2 ? "Analisando..." : "Histórico insuficiente para análise (mínimo 2 períodos com dados de vendas).";
     drawer.innerHTML = `
       <div style="padding:14px 16px;display:flex;flex-direction:column;gap:10px;">
-        <div id="prom-analise-${idx}" style="background:${T.bg3};border-radius:8px;padding:10px 12px;font-size:11px;color:${T.text2};line-height:1.6;display:flex;gap:8px;align-items:flex-start;">
-          <span style="font-size:14px;flex-shrink:0;">✨</span><span>${analise}</span>
-        </div>
+        <div id="prom-analise-${idx}" style="background:${T.bg3};border-radius:8px;padding:12px 14px;display:flex;flex-direction:column;gap:16px;"></div>
         <div style="display:flex;gap:8px;">
           <button onclick="window._abrirRenovarInline('${itemId}','${idx}')"
             style="flex:1;font-size:12px;padding:8px;border-radius:8px;border:0.5px solid ${corAcao};background:${corAcao}18;color:${corAcao};cursor:pointer;font-weight:500;">
@@ -17109,18 +17178,8 @@ function renderListaPromocoes(container, promocoes, BACKEND, fmtVal, fmtData, to
       calc(); inp.addEventListener("input", calc);
     }
 
-    // Análise Claude async
-    if (hist.length >= 2) {
-      try {
-        const res = await fetch(`${BACKEND}/api/ml-vendas?action=analisar-promocao`, {
-          method: "POST", headers: {"Content-Type":"application/json"},
-          body: JSON.stringify({ titulo: promo.titulo, sku: promo.sku, historico: hist })
-        });
-        const d = await res.json();
-        const el = document.getElementById(`prom-analise-${idx}`);
-        if (el) el.innerHTML = `<span style="font-size:14px;flex-shrink:0;">✨</span><span style="color:${T.text};">${d.analise||analise}</span>`;
-      } catch(e) {}
-    }
+    // Análise: conta passo a passo, estoque e sugestões (mesmos números do card)
+    window._renderAnalisePromo?.(idx);
   };
 
   window._abrirRenovarInline = function(itemId, idx) {
