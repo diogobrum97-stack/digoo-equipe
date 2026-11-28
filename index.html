@@ -16849,7 +16849,7 @@ function renderListaPromocoes(container, promocoes, BACKEND, fmtVal, fmtData, to
         </div>
 
         <!-- 4 métricas -->
-        <div class="m-prom-met" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;">
+        <div class="m-prom-met" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;">
           <div style="background:${T.bg3};border-radius:8px;padding:10px;">
             <div style="font-size:10px;color:${T.text2};">Preço com desc.</div>
             <div style="font-size:14px;font-weight:600;color:${T.text};margin-top:3px;">${fmtVal(p.preco_desconto)}</div>
@@ -16865,15 +16865,8 @@ function renderListaPromocoes(container, promocoes, BACKEND, fmtVal, fmtData, to
             <div style="font-size:14px;font-weight:600;color:${T.text};margin-top:3px;">${p.start_date ? fmtData(p.start_date) : "—"}</div>
             <div style="font-size:10px;color:${T.text2};">da promoção</div>
           </div>
-          <div id="prom-tend-${idx}" style="background:${T.bg3};border-radius:8px;padding:10px;">
-            <div style="font-size:10px;color:${T.text2};">Vendas na promo</div>
-            <div style="font-size:14px;font-weight:600;color:${T.text2};margin-top:3px;">—</div>
-            <div style="font-size:10px;color:${T.text2};">carregando</div>
-          </div>
-          <div id="prom-ant-${idx}" class="m-prom-ant" style="grid-column:1 / -1;background:${T.bg3};border-radius:8px;padding:10px;">
-            <div style="font-size:10px;color:${T.text2};">Promo anterior</div>
-            <div style="font-size:14px;font-weight:600;color:${T.text2};margin-top:3px;">—</div>
-            <div style="font-size:10px;color:${T.text2};">carregando</div>
+          <div id="prom-ant-${idx}" class="m-prom-ant" style="grid-column:1 / -1;background:${T.bg3};border-radius:8px;padding:12px;">
+            <div style="font-size:11px;color:${T.text2};">Comparando com a promo anterior...</div>
           </div>
         </div>
       </div>
@@ -16906,7 +16899,7 @@ function renderListaPromocoes(container, promocoes, BACKEND, fmtVal, fmtData, to
     if (tokenBg) {
       fetch(`${BACKEND}/api/ml-vendas?action=buscar-vendas-promocao`, {
         method: "POST", headers: {"Content-Type":"application/json"},
-        body: JSON.stringify({ itens: promocoes.map(p => ({ item_id: p.item_id, start_date: p.start_date, preco_original: p.preco_original })), token: tokenBg })
+        body: JSON.stringify({ itens: promocoes.map(p => ({ item_id: p.item_id, start_date: p.start_date, preco_original: p.preco_original })), token: tokenBg, conta: contaAtual })
       }).then(r => r.json()).then(d => {
         if (d.ok && d.vendas) {
           itemIds.forEach((id, idx) => {
@@ -16917,57 +16910,91 @@ function renderListaPromocoes(container, promocoes, BACKEND, fmtVal, fmtData, to
     }
   })();
 
-  // Card: vendas da promo atual (bloco 4) + linha comparando com o período anterior
-  // (promo anterior ou preço cheio, reconstruído pelo backend a partir do preço unitário dos pedidos)
+  // Bloco largo do card: "Nessa promo" x "Promo anterior" lado a lado, seta com a variação de vendas/dia
+  // e uma frase com o veredito de velocidade e de lucro (líquido do resumo diário − custo do Bling).
+  // O período anterior vem do backend, reconstruído pelo preço unitário dos pedidos.
+  const _promUltimo = {};
   function _atualizarTendCard(idx, v) {
-    const el = document.getElementById(`prom-tend-${idx}`);
-    const comp = document.getElementById(`prom-ant-${idx}`);
-    if (!el) return;
-    const fmtN = (n) => String(n ?? 0).replace(".", ",");
+    const box = document.getElementById(`prom-ant-${idx}`);
+    if (!box || !v) return;
+    _promUltimo[idx] = v;
+    const p = promocoes[idx] || {};
+    const fmtN = (n, c = 1) => (Math.round((n || 0) * 10 ** c) / 10 ** c).toLocaleString("pt-BR");
     const fmtD = (iso) => { const d = new Date(iso); return isNaN(d) ? "—" : String(d.getDate()).padStart(2, "0") + "/" + String(d.getMonth() + 1).padStart(2, "0"); };
-    if (!promocoes[idx]?.start_date || v.sem_inicio) {
-      el.innerHTML = `<div style="font-size:10px;color:${T.text2};">Vendas na promo</div>
-        <div style="font-size:14px;font-weight:600;color:${T.text2};margin-top:3px;">—</div>
-        <div style="font-size:10px;color:${T.text2};">sem data de início</div>`;
-      if (comp) comp.innerHTML = `<div style="font-size:10px;color:${T.text2};">Promo anterior</div><div style="font-size:14px;font-weight:600;color:${T.text2};margin-top:3px;">—</div><div style="font-size:10px;color:${T.text2};">sem data de início</div>`;
-      return;
-    }
-    const vendas = v.vendas_na_promo ?? 0;
-    const dias = v.dias_ativo ?? 0;
-    const diasTxt = dias < 1 ? "hoje" : `${Math.round(dias)} ${Math.round(dias) === 1 ? "dia" : "dias"}`;
-    el.innerHTML = `
-      <div style="font-size:10px;color:${T.text2};">Vendas na promo</div>
-      <div style="font-size:14px;font-weight:600;color:${T.text};margin-top:3px;">${vendas} un</div>
-      <div style="font-size:10px;color:${T.text2};">${fmtN(v.media_dia)}/dia · ${diasTxt}</div>`;
-    if (!comp) return;
+    const rsI = (n) => "R$ " + (Math.abs(n) < 100 ? n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : Math.round(n).toLocaleString("pt-BR"));
+    const vendasTxt = (n) => `${n} ${n === 1 ? "venda" : "vendas"}`;
+    const diasTxt = (n) => { n = Math.max(1, Math.round(n)); return `${n} ${n === 1 ? "dia" : "dias"}`; };
+    const msg = (t) => { box.innerHTML = `<div style="font-size:11px;color:${T.text2};">${t}</div>`; };
+    if (!p.start_date || v.sem_inicio) return msg("O ML não informa o início desta promo, então não dá pra comparar.");
+    if (v.anterior === undefined) return msg("Comparando com a promo anterior...");   // cache antigo
+
     const ant = v.anterior;
-    const caixa = (titulo, selo, valor, l1, l2) => `
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;"><span style="font-size:10px;color:${T.text2};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${titulo}</span>${selo || ""}</div>
-      <div style="font-size:14px;font-weight:600;color:${T.text2};margin-top:3px;">${valor}</div>
-      <div style="font-size:10px;color:${T.text2};">${l1}</div>${l2 ? `<div style="font-size:10px;color:${T.text2};">${l2}</div>` : ""}`;
-    if (v.anterior === undefined) { comp.innerHTML = caixa("Promo anterior", "", "—", "carregando"); return; } // cache antigo
-    if (!ant) { comp.innerHTML = caixa("Promo anterior", "", "—", "sem vendas nos 60d antes"); return; }
-    const rotulo = ant.era_promo === false ? "Preço cheio" : "Promo anterior";
-    const desde = ant.limite_janela ? "60d antes" : fmtD(ant.de);
-    let selo;
-    if (v.aguardando) selo = `<span style="font-size:10px;color:${T.text2};white-space:nowrap;">aguardando</span>`;
-    else if (v.tendencia === null || v.tendencia === undefined) selo = "";
-    else {
-      const t = v.tendencia;
-      const cor = t >= 10 ? T.cVerde : t <= -10 ? T.cVermelho : T.text2;
-      selo = `<span style="font-size:10px;font-weight:600;color:${cor};white-space:nowrap;">${t > 0 ? "↑ +" : t < 0 ? "↓ " : "→ "}${t}%/dia</span>`;
+    const vendasA = v.vendas_na_promo ?? 0, diasA = Math.max(1, v.dias_ativo ?? 0);
+    const taxaA = vendasA / diasA;
+    const taxaB = ant ? ant.vendas / Math.max(1, ant.dias) : 0;
+    const poucas = !ant || vendasA + ant.vendas < 5;
+
+    // Seta: variação das vendas por dia
+    let seta = "";
+    if (v.aguardando) seta = `<div style="font-size:11px;color:${T.text2};">aguardando</div>`;
+    else if (ant && taxaB > 0) {
+      const pct = Math.round((taxaA / taxaB - 1) * 100);
+      const cor = poucas ? T.text2 : pct >= 10 ? T.cVerde : pct <= -10 ? T.cVermelho : T.text2;
+      const txt = pct > 300 ? `${fmtN(taxaA / taxaB, 0)}x` : `${Math.abs(pct)}%`;
+      seta = `<div style="font-size:20px;font-weight:600;color:${cor};white-space:nowrap;">${pct >= 10 ? "↑" : pct <= -10 ? "↓" : "→"} ${txt}</div>
+        <div style="font-size:10px;color:${T.text2};">vendas por dia</div>`;
     }
-    const ign = (ant.ignorados || []);
-    // Vários períodos curtos viram um resumo só (ex.: semana de Black Friday com o preço trocando todo dia)
-    let ignTxt = "";
-    if (ign.length === 1) ignTxt = `Ignorado ${fmtD(ign[0].de)} a ${fmtVal(ign[0].preco)} (${Math.max(1, Math.round(ign[0].dias))}d)`;
-    else if (ign.length > 1) {
-      const deIgn = ign[ign.length - 1].de, ateIgn = ign[0].ate || ign[0].de;
-      ignTxt = `Ignorado ${fmtD(deIgn)} a ${fmtD(ateIgn)}: ${ign.length} trocas de preço em períodos curtos`;
-    } else if (ant.curto) ignTxt = "período curto";
-    comp.innerHTML = caixa(`${rotulo} · ${fmtVal(ant.preco)}`, selo, `${ant.vendas} un`,
-      `${fmtN(ant.media_dia)}/dia · ${desde} a ${fmtD(ant.ate)}`, ignTxt);
-    comp.title = "Ritmo da promo atual vs período anterior, pela média de vendas por dia. Períodos com menos de 3 dias são pulados.";
+
+    const col = (titulo, vendas, corV, preco, datas) => `
+      <div style="font-size:11px;color:${T.text2};">${titulo}</div>
+      <div style="font-size:20px;font-weight:600;color:${corV};margin-top:2px;">${vendasTxt(vendas)}</div>
+      <div style="font-size:11px;color:${T.text2};margin-top:4px;">${preco}</div>
+      <div style="font-size:11px;color:${T.text2};opacity:.75;">${datas}</div>`;
+    const esquerda = `<div style="display:flex;justify-content:space-between;gap:8px;padding-right:12px;">
+        <div style="min-width:0;">${col("Nessa promo", vendasA, T.text, fmtVal(p.preco_desconto), `${fmtD(p.start_date)} a hoje · ${diasTxt(diasA)}`)}</div>
+        <div style="text-align:right;align-self:center;">${seta}</div></div>`;
+    const direita = ant
+      ? `<div style="padding-left:12px;border-left:0.5px solid ${T.border};min-width:0;">${col(ant.era_promo === false ? "Preço cheio" : "Promo anterior", ant.vendas, T.text2, fmtVal(ant.preco), `${fmtD(ant.de)} a ${fmtD(ant.ate)} · ${diasTxt(ant.dias)}`)}</div>`
+      : `<div style="padding-left:12px;border-left:0.5px solid ${T.border};font-size:11px;color:${T.text2};align-self:center;">Sem vendas nos 60 dias antes da promo</div>`;
+
+    // Frase
+    const ritmo = (t) => t <= 0 ? "nenhuma venda" : t >= 1.5 ? `${fmtN(t)} vendas por dia` : Math.round(1 / t) <= 1 ? "1 venda por dia" : `1 venda a cada ${Math.round(1 / t)} dias`;
+    const forte = (t, cor) => `<span style="font-weight:600;color:${cor};">${t}</span>`;
+    let frase = "";
+    if (!ant) frase = "";
+    else if (v.aguardando) frase = `A promo começou há ${diasTxt(v.dias_ativo || 0)}; a comparação aparece a partir do 3º dia.`;
+    else if (poucas) frase = `Poucas vendas ainda pra concluir: ${ritmo(taxaA)} agora, contra ${ritmo(taxaB)} antes.`;
+    else {
+      const pct = taxaB > 0 ? (taxaA / taxaB - 1) * 100 : 100;
+      const vel = pct >= 10 ? forte("mais rápido", T.cVerde) : pct <= -10 ? forte("mais devagar", T.cVermelho) : forte("no mesmo ritmo", T.text);
+      frase = `Está vendendo ${vel}: ${ritmo(taxaA)} agora, contra ${ritmo(taxaB)} antes.`;
+      // Lucro
+      const custo = (typeof estoqueBlingData !== "undefined" && estoqueBlingData) ? estoqueBlingData[normSku(p.sku)] : undefined;
+      const mA = v.margem?.atual, mB = v.margem?.anterior;
+      if (custo === undefined && (typeof estoqueBlingData === "undefined" || !estoqueBlingData)) { /* custos ainda carregando */ }
+      else if (!(custo > 0)) frase += ` Sem custo no Bling pra calcular o lucro.`;
+      else if (mA?.dias_ok && mB?.dias_ok && mA.u > 0 && mB.u > 0) {
+        const lucro = (m) => m.liquido - custo * m.u;
+        const unA = lucro(mA) / mA.u, unB = lucro(mB) / mB.u;
+        const diaA = lucro(mA) / mA.dias_ok, diaB = lucro(mB) / mB.dias_ok;
+        const lp = diaB !== 0 ? (diaA - diaB) / Math.abs(diaB) * 100 : (diaA > 0 ? 100 : 0);
+        const vendeuMais = pct >= 10;
+        const valores = `(${rsI(diaA)}/dia agora, contra ${rsI(diaB)}/dia antes)`;
+        const margemTxt = unA < unB ? `a margem caiu de ${rsI(unB)} para ${rsI(unA)} por unidade` : `a margem subiu de ${rsI(unB)} para ${rsI(unA)} por unidade`;
+        if (lp >= 10) frase += ` ${forte(vendeuMais || pct > -10 ? "E lucrando mais" : "Mas lucrando mais", T.cVerde)}: ${margemTxt}${unA < unB ? ", mas o volume compensou" : ""} ${valores}.`;
+        else if (lp <= -10) frase += ` ${forte(vendeuMais ? "Mas lucrando menos" : "E lucrando menos", T.cVermelho)}: ${margemTxt}${unA < unB && vendeuMais ? " e o volume não compensou" : ""} ${valores}.`;
+        else frase += ` Lucro no mesmo nível: ${margemTxt} ${valores}.`;
+        const parcial = mA.dias_ok < mA.dias_total || mB.dias_ok < mB.dias_total;
+        if (parcial) frase += ` <span style="opacity:.75;">Lucro estimado com ${mA.dias_ok + mB.dias_ok} de ${mA.dias_total + mB.dias_total} dias com resumo de vendas.</span>`;
+      }
+    }
+
+    box.innerHTML = `<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));">${esquerda}${direita}</div>
+      ${frase ? `<div style="margin-top:12px;padding:10px 12px;background:${T.card};border-radius:8px;font-size:12px;line-height:1.6;color:${T.text};">${frase}</div>` : ""}`;
+  }
+  // Custos do Bling chegam depois: redesenha as frases quando carregarem
+  if (!estoqueBlingData && !estoqueBlingLoading && !window._blingTokenInvalido && !window._fetchBlingProdutosRunning && tokenValido(state.bling_token)) {
+    fetchBlingProdutos().then(() => Object.entries(_promUltimo).forEach(([i, v]) => _atualizarTendCard(+i, v))).catch(() => {});
   }
 
   // Encerrar a promoção ativa: o anúncio volta ao preço cheio (2 toques pra confirmar)
