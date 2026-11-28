@@ -16917,23 +16917,27 @@ function renderListaPromocoes(container, promocoes, BACKEND, fmtVal, fmtData, to
     const vendasA = v.vendas_na_promo ?? 0, diasA = Math.max(1, v.dias_ativo ?? 0);
     const taxaA = vendasA / diasA;
     const taxaB = ant ? ant.vendas / Math.max(1, ant.dias) : 0;
-    const poucas = !ant || vendasA + ant.vendas < 5;
-    const pct = ant && taxaB > 0 ? (taxaA / taxaB - 1) * 100 : null;
+    const poucasAnt = !!ant && ant.vendas < 3;          // 1 ou 2 vendas antes: comparação não diz nada
+    const poucas = !ant || poucasAnt || vendasA + ant.vendas < 5;
+    const pct = ant && taxaB > 0 && !poucasAnt ? (taxaA / taxaB - 1) * 100 : null;
     const custosProntos = typeof estoqueBlingData !== "undefined" && !!estoqueBlingData;
     const custo = custosProntos ? estoqueBlingData[normSku(p.sku)] : undefined;
     const semCusto = custosProntos && !(custo > 0);
+    // Lucro por venda vem do resumo diário (só dias já resumidos); vendas por dia vêm dos pedidos (completos).
+    // Lucro por dia = lucro por venda × vendas por dia — dia sem resumo não distorce mais a conta.
     let lucro = null;
     const mA = v.margem?.atual, mB = v.margem?.anterior;
-    if (!v.aguardando && !poucas && custo > 0 && mA?.dias_ok && mB?.dias_ok && mA.u > 0 && mB.u > 0) {
-      const l = (m) => m.liquido - custo * m.u;
-      const diaA = l(mA) / mA.dias_ok, diaB = l(mB) / mB.dias_ok;
-      lucro = { unA: l(mA) / mA.u, unB: l(mB) / mB.u, diaA, diaB,
-        lp: diaB !== 0 ? (diaA - diaB) / Math.abs(diaB) * 100 : (diaA > 0 ? 100 : 0),
-        parcial: mA.dias_ok < mA.dias_total || mB.dias_ok < mB.dias_total,
-        diasOk: mA.dias_ok + mB.dias_ok, diasTotal: mA.dias_total + mB.dias_total };
+    const lucroUn = (m) => m && m.u > 0 ? (m.liquido - custo * m.u) / m.u : null;
+    if (custo > 0 && mA?.u > 0) {
+      const unA = lucroUn(mA), unB = !poucas && !v.aguardando ? lucroUn(mB) : null;
+      const diaA = unA * taxaA, diaB = unB != null ? unB * taxaB : null;
+      const amostra = mA.u + (unB != null ? mB.u : 0), totalVendas = vendasA + (unB != null ? ant.vendas : 0);
+      lucro = { unA, unB, diaA, diaB,
+        lp: diaB == null ? null : diaB !== 0 ? (diaA - diaB) / Math.abs(diaB) * 100 : (diaA > 0 ? 100 : 0),
+        amostra, totalVendas, parcial: amostra < totalVendas };
     }
     const estoque = typeof p.estoque === "number" ? p.estoque : null;
-    return { p, ant, vendasA, diasA, taxaA, taxaB, poucas, pct, semCusto, custosProntos, lucro, estoque };
+    return { p, ant, vendasA, diasA, taxaA, taxaB, poucas, poucasAnt, pct, semCusto, custosProntos, lucro, estoque };
   }
 
   function _atualizarTendCard(idx, v) {
@@ -16949,6 +16953,7 @@ function renderListaPromocoes(container, promocoes, BACKEND, fmtVal, fmtData, to
     // Seta: variação das vendas por dia
     let seta = "";
     if (v.aguardando) seta = `<div style="font-size:11px;color:${T.text2};">aguardando</div>`;
+    else if (c.poucasAnt) seta = `<div style="font-size:11px;color:${T.text2};text-align:right;">poucas vendas<br>antes</div>`;
     else if (c.pct !== null) {
       const pct = Math.round(c.pct);
       const cor = c.poucas ? T.text2 : pct >= 10 ? T.cVerde : pct <= -10 ? T.cVermelho : T.text2;
@@ -16973,8 +16978,9 @@ function renderListaPromocoes(container, promocoes, BACKEND, fmtVal, fmtData, to
     let resumo;
     if (!ant) resumo = "Sem promo anterior pra comparar";
     else if (v.aguardando) resumo = "A comparação aparece a partir do 3º dia";
+    else if (c.poucasAnt) resumo = c.lucro ? `Período anterior com poucas vendas · lucro de ${_pRs(c.lucro.diaA)}/dia agora` : "Período anterior com poucas vendas pra comparar";
     else if (c.poucas) resumo = "Poucas vendas ainda pra concluir";
-    else if (c.lucro) {
+    else if (c.lucro && c.lucro.lp != null) {
       const dif = c.lucro.diaA - c.lucro.diaB;
       resumo = Math.abs(c.lucro.lp) < 10 ? `Lucro no mesmo nível: ${_pRs(c.lucro.diaA)}/dia`
         : `Lucro ${forte(`${_pRs(Math.abs(dif))}/dia ${dif > 0 ? "maior" : "menor"}`, dif > 0 ? T.cVerde : T.cVermelho)} que antes`;
@@ -17004,18 +17010,28 @@ function renderListaPromocoes(container, promocoes, BACKEND, fmtVal, fmtData, to
 
     // 1. Como chegamos nisso
     if (ant) {
-      let grade = linha3("Vendas por dia", _pFmtN(c.taxaB, c.taxaB < 1 ? 2 : 1), _pFmtN(c.taxaA, c.taxaA < 1 ? 2 : 1));
+      const vdia = (t) => _pFmtN(t, t < 1 ? 2 : 1);
+      let grade = linha3("Vendas por dia", vdia(c.taxaB), vdia(c.taxaA));
       let expl = "";
       if (L) {
-        const corDia = L.lp >= 10 ? T.cVerde : L.lp <= -10 ? T.cVermelho : T.text;
-        grade = linha3("Lucro por venda", _pRs(L.unB), _pRs(L.unA)) + grade + linha3("Lucro por dia", _pRs(L.diaB), _pRs(L.diaA), true, corDia);
-        const dUn = L.unA - L.unB, dVel = c.taxaA - c.taxaB;
-        const un = Math.abs(dUn) < 0.5 ? "Cada venda rende o mesmo" : `Cada venda rende ${_pRs(Math.abs(dUn))} ${dUn > 0 ? "a mais" : "a menos"}`;
-        const vel = Math.abs(c.pct ?? 0) < 10 ? "o ritmo de vendas é parecido" : `vende ${_pFmtN(Math.abs(dVel), Math.abs(dVel) < 1 ? 2 : 1)} ${dVel > 0 ? "a mais" : "a menos"} por dia`;
-        const junta = (dUn > 0) === (dVel > 0) || Math.abs(c.pct ?? 0) < 10 ? "e" : "mas";
-        expl = `${un}, ${junta} ${vel}. No total, ${_pRs(L.diaA)}/dia agora contra ${_pRs(L.diaB)}/dia antes.`;
-        if (L.parcial) expl += ` Lucro estimado com ${L.diasOk} de ${L.diasTotal} dias com resumo de vendas.`;
-      } else if (v.aguardando) expl = "A promo começou há pouco; o lucro aparece a partir do 3º dia.";
+        const temB = L.unB != null;
+        const corDia = !temB ? T.text : L.lp >= 10 ? T.cVerde : L.lp <= -10 ? T.cVermelho : T.text;
+        grade = linha3("Lucro por venda", temB ? _pRs(L.unB) : "—", _pRs(L.unA)) + grade + linha3("Lucro por dia", temB ? _pRs(L.diaB) : "—", _pRs(L.diaA), true, corDia);
+        if (temB) {
+          const dUn = L.unA - L.unB, dVel = c.taxaA - c.taxaB;
+          const un = Math.abs(dUn) < 0.5 ? "Cada venda rende o mesmo" : `Cada venda rende ${_pRs(Math.abs(dUn))} ${dUn > 0 ? "a mais" : "a menos"}`;
+          let vel;
+          if (c.taxaB < 0.1 && c.taxaA >= 0.1) vel = `o ritmo foi de quase nada pra ${_pRitmo(c.taxaA)}`;
+          else if (Math.abs(c.pct ?? 0) < 10) vel = "o ritmo de vendas é parecido";
+          else vel = `o ritmo foi de ${_pRitmo(c.taxaB)} pra ${_pRitmo(c.taxaA)}`;
+          const junta = Math.abs(c.pct ?? 0) < 10 || (dUn > 0) === (dVel > 0) ? "e" : "mas";
+          expl = `${un}, ${junta} ${vel}. Lucro de ${_pRs(L.diaA)}/dia agora contra ${_pRs(L.diaB)}/dia antes.`;
+        } else if (c.poucasAnt) expl = `O período anterior teve só ${ant.vendas} ${ant.vendas === 1 ? "venda" : "vendas"}, pouco pra comparar. Agora: ${_pRitmo(c.taxaA)}, lucro de ${_pRs(L.diaA)}/dia.`;
+        else if (v.aguardando) expl = `A promo começou há pouco; a comparação aparece a partir do 3º dia. Até agora: lucro de ${_pRs(L.diaA)}/dia.`;
+        else expl = `Faltam resumos de vendas do período anterior pra saber o lucro por venda de antes. Agora: lucro de ${_pRs(L.diaA)}/dia.`;
+        if (L.parcial) expl += ` Lucro por venda calculado com ${L.amostra} de ${L.totalVendas} vendas (as que já têm resumo diário).`;
+      } else if (c.poucasAnt) expl = `O período anterior teve só ${ant.vendas} ${ant.vendas === 1 ? "venda" : "vendas"}, pouco pra comparar.`;
+      else if (v.aguardando) expl = "A promo começou há pouco; o lucro aparece a partir do 3º dia.";
       else if (c.poucas) expl = "Poucas vendas nos dois períodos pra calcular o lucro com segurança.";
       else if (c.semCusto) expl = `Sem custo cadastrado no Bling pro SKU ${p.sku || "—"}, então o lucro não entra na conta.`;
       else expl = "Faltam os resumos de vendas desses dias pra calcular o lucro. Abrir esses dias no painel de Vendas completa a conta.";
@@ -17029,16 +17045,17 @@ function renderListaPromocoes(container, promocoes, BACKEND, fmtVal, fmtData, to
     // 2. Estoque
     const cobA = c.estoque != null && c.taxaA > 0 ? c.estoque / c.taxaA : null;
     const cobB = c.estoque != null && c.taxaB > 0 ? c.estoque / c.taxaB : null;
+    const cobTxt = (d) => d == null ? "sem vendas" : d > 365 ? "mais de 1 ano" : _pDias(d);
     if (c.estoque != null) {
       const lin = (rot, val) => `<div style="display:flex;justify-content:space-between;font-size:12px;padding:5px 0;border-bottom:0.5px solid ${T.border};"><span style="color:${T.text2};">${rot}</span><span style="color:${T.text};">${val}</span></div>`;
-      html += `<div>${tit("Estoque")}${lin("Em estoque", `${c.estoque} un`)}${lin("Dura no ritmo atual", cobA != null ? _pDias(cobA) : "sem vendas")}${ant ? lin("Dura no ritmo anterior", cobB != null ? _pDias(cobB) : "sem vendas") : ""}</div>`;
+      html += `<div>${tit("Estoque")}${lin("Em estoque", `${c.estoque} un`)}${lin("Dura no ritmo atual", cobTxt(cobA))}${ant ? lin("Dura no ritmo anterior", cobTxt(cobB)) : ""}</div>`;
     }
 
     // 3. Sugestões (regras fixas: mesmos números, mesma resposta)
     const sug = [];
     const item = (icone, txt, cor) => `<div style="display:flex;gap:8px;font-size:12px;line-height:1.55;color:${T.text};"><span style="color:${cor || T.text2};flex-shrink:0;">${icone}</span><span>${txt}</span></div>`;
     const b = (t) => `<span style="font-weight:600;">${t}</span>`;
-    if (L && Math.abs(L.lp) >= 10 && ant) {
+    if (L && L.lp != null && Math.abs(L.lp) >= 10 && ant) {
       if (L.diaB > L.diaA) {
         sug.push(item("↻", `Se você ${b("repõe")} esse produto: voltar pra perto de ${fmtVal(ant.preco)} rendia ${_pRs(L.diaB - L.diaA)}/dia a mais.`));
         if (L.unA > L.unB) sug.push(item("▢", `Se ${b("não vai repor")} tão cedo: manter ${fmtVal(p.preco_desconto)}. Cada venda rende ${_pRs(L.unA - L.unB)} a mais${c.estoque ? ` e as ${c.estoque} un tendem a sair de qualquer jeito` : ""}.`));
@@ -17050,7 +17067,7 @@ function renderListaPromocoes(container, promocoes, BACKEND, fmtVal, fmtData, to
     if (cobA != null && p.dias_restantes != null && p.dias_restantes > 0 && cobA < p.dias_restantes)
       sug.push(item("!", `No ritmo atual o estoque acaba em ${_pDias(cobA)}, antes do fim da promo (${_pDias(p.dias_restantes)}). Subir o preço ou não renovar evita ficar sem produto.`, T.cAmarelo));
     if (cobA != null && cobA > 90)
-      sug.push(item("!", `O estoque dura ${_pDias(cobA)} no ritmo atual: está parado. Um desconto maior pode girar mais rápido.`, T.cAmarelo));
+      sug.push(item("!", `O estoque dura ${cobTxt(cobA)} no ritmo atual: está parado. Um desconto maior pode girar mais rápido.`, T.cAmarelo));
     if (c.estoque === 0) sug.push(item("!", "Sem estoque no anúncio: a promo não vende nada até repor.", T.cAmarelo));
     if (p.dias_restantes != null && p.dias_restantes > 0 && p.dias_restantes <= 3)
       sug.push(item("◷", `A promo vence em ${_pDias(p.dias_restantes)}: decida o preço antes de renovar.`));
