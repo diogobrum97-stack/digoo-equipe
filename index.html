@@ -17407,9 +17407,39 @@ function renderListaPromocoes(container, promocoes, BACKEND, fmtVal, fmtData, to
         botao = `<button onclick="window._promUsarDesconto(${idx},${B.desconto})" style="${btnSt}">Renovar com ${B.desconto}%</button>`;
       }
       textoS += ` Deve render <span style="font-weight:600;color:${T.cVerde};">~${_pRs(Math.round(S.ganho / 10) * 10)} a mais</span> que a promo atual até a reposição (${_pDias(S.R)}).`;
+
+      // Detalhes (abre/fecha): dados da campanha e a comparação com a promo atual até a reposição
+      const orig = p.preco_original, A = S.atual;
+      const ln = (rot, val, forte) => `<div style="display:flex;justify-content:space-between;gap:10px;font-size:13px;padding:8px 0;border-bottom:0.5px solid ${T.border};"><span style="color:${T.text2};">${rot}</span><span style="color:${T.text};text-align:right;${forte ? "font-weight:600;" : ""}">${val}</span></div>`;
+      const dt = (iso) => iso ? _pFmtD(iso) : "—";
+      const pctDe = (r) => Math.round(r / orig * 100);
+      let det = "";
+      if (B.tipo === "oferta") {
+        const o = B.oferta, voce = Math.max(0, orig - B.buyer - (B.meli || 0));
+        det += `<div style="font-size:12px;font-weight:600;color:${T.text2};margin:0 0 4px;">Campanha</div>
+          ${ln("Nome", o.nome || "—")}${ln("Tipo", (typeof OFERTA_TIPOS !== "undefined" && OFERTA_TIPOS[o.tipo]) || o.tipo || "—")}
+          ${ln("Período", `${dt(o.inicio)} a ${dt(o.fim)}`)}${ln("Comprador paga", fmtVal(B.buyer))}
+          ${ln("Você banca", `${pctDe(voce)}% · ${fmtVal(voce)}`)}${ln("ML banca", `${pctDe(B.meli || 0)}% · ${fmtVal(B.meli || 0)}`)}
+          ${ln("Você recebe por venda", fmtVal(B.buyer + (B.meli || 0)), true)}`;
+      } else {
+        det += `<div style="font-size:12px;font-weight:600;color:${T.text2};margin:0 0 4px;">Promo sugerida</div>
+          ${ln("Desconto", `${B.desconto}% · bancado por você`)}${ln("Comprador paga", fmtVal(B.buyer))}${ln("Você recebe por venda", fmtVal(B.buyer), true)}`;
+      }
+      const c3 = (rot, a, b, forte, corB) => { const st = `padding:7px 0;font-size:13px;${forte ? "font-weight:600;" : `border-bottom:0.5px solid ${T.border};`}`; return `<span style="${st}color:${T.text2};">${rot}</span><span style="${st}text-align:right;color:${T.text};">${a}</span><span style="${st}text-align:right;color:${corB || T.text};">${b}</span>`; };
+      const vd = (x) => _pFmtN(x, x < 1 ? 2 : 1), du = (x) => x == null ? "—" : x > 365 ? "mais de 1 ano" : _pDias(x);
+      det += `<div style="font-size:12px;font-weight:600;color:${T.text2};margin:14px 0 4px;">Comparando até a reposição (${_pDias(S.R)})</div>
+        <div style="display:grid;grid-template-columns:1.3fr 1fr 1fr;align-items:center;">
+          <span></span><span style="text-align:right;font-size:11px;color:${T.text2};">Promo atual</span><span style="text-align:right;font-size:11px;color:${T.text2};">${B.tipo === "oferta" ? "Campanha" : `${B.desconto}%`}</span>
+          ${c3("Lucro por venda", _pRs(A.un), _pRs(B.un))}${c3("Vendas por dia", vd(A.v), vd(B.v))}${c3("Estoque dura", du(A.dura), du(B.dura))}
+          ${c3("Lucro até repor", _pRs(A.total), _pRs(B.total), true, T.cVerde)}
+        </div>
+        <div style="font-size:11px;color:${T.text2};line-height:1.6;margin-top:8px;">Estimativa pelo histórico de preços desse anúncio, num dia normal: a Black Friday pesa menos na conta.${(v.historico.find(h => h.atual)?.bf || 0) >= 0.3 && Math.abs(A.v - c.taxaA) / Math.max(c.taxaA, 0.01) > 0.15 ? ` Por isso a promo atual aparece com ${vd(A.v)}/dia, e não com as ${vd(c.taxaA)}/dia que vendeu, que incluem a Black Friday.` : ""}</div>`;
+      const toggle = `<button onclick="const d=this.nextElementSibling,o=d.style.display==='none';d.style.display=o?'block':'none';this.textContent=o?'Esconder detalhes':'Ver detalhes';"
+          style="margin-top:8px;font-size:12px;padding:4px 10px;border-radius:6px;border:0.5px solid ${T.border};background:transparent;color:${T.text2};cursor:pointer;">Ver detalhes</button>
+        <div style="display:none;margin-top:12px;">${det}</div>`;
       sugTopo = `<div style="border:0.5px solid ${T.cAzul}88;border-radius:10px;padding:12px;margin-bottom:12px;">
           <div style="font-size:13px;font-weight:600;color:${T.text};">${tituloS}</div>
-          <div style="font-size:13px;color:${T.text2};line-height:1.6;margin-top:6px;">${textoS}</div>${botao}</div>`;
+          <div style="font-size:13px;color:${T.text2};line-height:1.6;margin-top:6px;">${textoS}</div>${toggle}${botao}</div>`;
     } else if (S?.atual) sug.push(item("✓", `A promo atual já é a melhor opção até a reposição (${_pDias(ctxM.reposicao)}).`));
     if (!S && L && L.lp != null && Math.abs(L.lp) >= 10 && ant) {
       if (L.diaB > L.diaA) {
