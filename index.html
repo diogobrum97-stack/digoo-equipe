@@ -16918,7 +16918,27 @@ window.PromoMotor = (() => {
     : /impulsione/i.test(o.nome || "") && finalDe(o) ? Math.floor(Math.round(finalDe(o) * 100) / 100) / 100
     : (orig ? orig * o.meli_pct / 100 : 0);
 
-  // ctx = { hist, precoOriginal, estoque, reposicao, fator, base: { buyer, lucroUn },
+  // Frete por faixa de preço (o ML muda o custo de envio nos degraus de R$ 19, 49, 79, 100, 120, 150 e 200).
+  // ctx.fretes = { "0": { media, n }, "19": {...} } medido pelo backend em vendas reais de 1 unidade.
+  const FAIXAS = [0, 19, 49, 79, 100, 120, 150, 200];
+  const faixaDe = (p) => FAIXAS.reduce((f, x) => p >= x ? x : f, 0);
+  function freteDe(ctx, p) {
+    const F = ctx.fretes || {}, f = faixaDe(p);
+    if (F[f]?.media != null) return { v: F[f].media, medido: true, faixa: f };
+    const ks = Object.keys(F).map(Number).filter(k => F[k]?.media != null).sort((a, b) => Math.abs(a - f) - Math.abs(b - f));
+    return ks.length ? { v: F[ks[0]].media, medido: false, faixa: f } : null;
+  }
+  // Preço logo acima de um degrau de frete: quanto cada venda deixaria a mais 1 centavo abaixo do degrau
+  function degrau(ctx, p, lucroUn) {
+    const f = faixaDe(p);
+    if (!f || p > f * 1.08 + 1) return null;
+    const abaixo = Math.round((f - 0.01) * 100) / 100, fa = freteDe(ctx, abaixo), fp = freteDe(ctx, p);
+    if (!fa?.medido || !fp?.medido || !(fp.v > fa.v)) return null;
+    const ganho = lucroUn(abaixo) - lucroUn(p);
+    return ganho > 0.01 ? { degrau: f, abaixo, ganho, freteAbaixo: fa.v, freteAcima: fp.v } : null;
+  }
+
+  // ctx = { hist, precoOriginal, estoque, reposicao, fator, fretes?, base: { buyer, lucroUn },
   //         atual?: { buyer, meli }, ofertas?: [{ buyer, meli, oferta }] }
   // Lucro por venda num preço = lucro por venda medido no preço-base + diferença × fator + o que o ML banca.
   function modelo(ctx) {
@@ -16927,7 +16947,10 @@ window.PromoMotor = (() => {
     const R = ctx.reposicao || 15;
     // base.meli = parte do ML que já estava no líquido medido (campanha ativa "com redução de tarifa"):
     // cada opção soma só a diferença, senão a parte do ML entraria duas vezes
-    const lucroUn = (buyer, meli = 0) => ctx.base.lucroUn + (buyer - ctx.base.buyer) * ctx.fator + meli - (ctx.base.meli || 0);
+    // + diferença de frete entre a faixa do preço-base e a do preço novo (degraus do ML)
+    const freteBase = freteDe(ctx, ctx.base.buyer);
+    const difFrete = (buyer) => { const fb = freteBase, fn = freteDe(ctx, buyer); return fb && fn ? fb.v - fn.v : 0; };
+    const lucroUn = (buyer, meli = 0) => ctx.base.lucroUn + (buyer - ctx.base.buyer) * ctx.fator + meli - (ctx.base.meli || 0) + difFrete(buyer);
     const opc = (o) => {
       const d = demanda(P, o.buyer);
       if (!d) return null;
@@ -16936,7 +16959,7 @@ window.PromoMotor = (() => {
       const vendas = ctx.estoque != null ? Math.min(ctx.estoque, ateRepor) : ateRepor;
       return { ...o, v: d.v, boa: d.boa, dentro: d.dentro, un, total: un * vendas, dura: ctx.estoque != null && d.v > 0 ? ctx.estoque / d.v : null };
     };
-    return { P, R, opc };
+    return { P, R, opc, lucroUn, degrau: (p) => degrau(ctx, p, (x) => lucroUn(x)) };
   }
   // Melhor desconto bancado por você (só preços em que a estimativa é boa)
   function melhorPropria(ctx, M) {
@@ -16972,7 +16995,7 @@ window.PromoMotor = (() => {
     }
     return { atual, best, ganho: atual ? best.total - atual.total : null, R: M.R };
   }
-  return { pontos, demanda, fator, finalDe, meliR, modelo, melhorPropria, sugerir };
+  return { pontos, demanda, fator, finalDe, meliR, modelo, melhorPropria, sugerir, freteDe, faixaDe };
 })();
 
 // Prazo de reposição por SKU (padrão 15 dias), guardado em /promo_reposicao/{sku}
@@ -17001,6 +17024,7 @@ window._promVeredito = (o, R) => {
   const dias = (n) => { n = Math.max(1, Math.round(n)); return `${n} ${n === 1 ? "dia" : "dias"}`; };
   if (!o) return { cor: T.text2, txt: "Sem histórico de vendas desse anúncio pra estimar." };
   if (o.un <= 0) return { cor: T.cVermelho, txt: `Nesse preço cada venda dá prejuízo (${rs(o.un)}).` };
+  if (o.degrau) return { cor: T.cAmarelo, txt: `Logo acima do degrau de frete de R$ ${o.degrau.degrau}: a ${rs(o.degrau.abaixo)} o frete cai de ${rs(o.degrau.freteAcima)} pra ${rs(o.degrau.freteAbaixo)} e cada venda deixa ${rs(o.degrau.ganho)} a mais.` };
   if (!o.boa) return { cor: T.text2, txt: `Estimativa fraca: esse preço está fora do que o anúncio já vendeu. Cada venda deixaria ${rs(o.un)}.` };
   if (o.dura != null && o.dura < R * 0.9) return { cor: T.cAmarelo, txt: `Nesse preço o estoque acaba em ~${dias(o.dura)}, bem antes da reposição (${dias(R)}). Dá pra ganhar mais subindo o preço.` };
   if (o.dura != null && o.dura > R * 2.5 && o.v < 2) return { cor: T.cVermelho, txt: `Nesse desconto vende pouco (~${fN(o.v)}/dia): o estoque duraria ~${dias(o.dura)}. Um desconto maior gira mais rápido.` };
@@ -17011,6 +17035,7 @@ window._promVeredito = (o, R) => {
 window._promEstimativaHTML = (ctx, buyer) => {
   const M = window.PromoMotor.modelo(ctx);
   const o = M ? M.opc({ tipo: "propria", buyer, meli: 0 }) : null;
+  if (o) o.degrau = M.degrau(buyer);
   const R = ctx.reposicao || 15;
   const rs = (n) => "R$ " + n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const k = (rot, val) => `<div style="background:${T.card};border-radius:8px;padding:8px 10px;"><div style="font-size:10px;color:${T.text2};">${rot}</div><div style="font-size:14px;font-weight:600;color:${T.text};margin-top:2px;">${val}</div></div>`;
@@ -17054,7 +17079,7 @@ window._promoCarregarSugestao = async (p, jaTentouBling) => {
     if (!(mB?.u > 0)) return msg("Faltam resumos de vendas desses dias pra calcular o lucro por venda. Abrir esses dias no painel de Vendas resolve.");
     const live = window._ofertasLive?.[conta]?.itens?.[p.id];
     window._promoNovoCtx = {
-      item_id: p.id, hist: v.historico, precoOriginal: p.preco, estoque: typeof p.estoque === "number" ? p.estoque : null,
+      item_id: p.id, hist: v.historico, precoOriginal: p.preco, estoque: typeof p.estoque === "number" ? p.estoque : null, fretes: v.fretes || {},
       reposicao: window._promRepDe(p.sku), fator: window.PromoMotor.fator(live?.tipo_anuncio),
       base: { buyer: ant.preco, lucroUn: (mB.liquido - custo * mB.u) / mB.u },
     };
@@ -17323,7 +17348,7 @@ function renderListaPromocoes(container, promocoes, BACKEND, fmtVal, fmtData, to
     // se o preço médio medido é o da campanha ativa, a parte do ML já está dentro do lucro medido
     const baseMeli = ativa && Math.abs(baseBuyer - ativa.buyer) / ativa.buyer <= 0.01 ? ativa.meli : 0;
     return {
-      hist: v.historico, precoOriginal: orig, estoque: c.estoque, reposicao: window._promRepDe(p.sku),
+      hist: v.historico, precoOriginal: orig, estoque: c.estoque, reposicao: window._promRepDe(p.sku), fretes: v.fretes || {},
       fator: PM.fator(live?.tipo_anuncio),
       base: { buyer: baseBuyer, lucroUn: L.unA, meli: baseMeli },
       atual: { buyer: precoAgora, meli: ativa ? ativa.meli : 0 },
@@ -17542,6 +17567,10 @@ function renderListaPromocoes(container, promocoes, BACKEND, fmtVal, fmtData, to
         sug.push(item("✓", `O preço atual rende ${_pRs(L.diaA - L.diaB)}/dia a mais que o anterior: vale manter na renovação.`));
         if (L.unA < L.unB && cobA != null && cobA > 60) sug.push(item("▢", `Se ${b("não vai repor")} tão cedo: o estoque dura ${_pDias(cobA)} e o preço anterior rendia ${_pRs(L.unB - L.unA)} a mais por venda. Dá pra subir um pouco sem pressa.`));
       }
+    }
+    if (ctxM) {
+      const Md = window.PromoMotor.modelo(ctxM), dg = Md ? Md.degrau(_pPreco(p)) : null;
+      if (dg) sug.push(item("!", `${fmtVal(_pPreco(p))} está logo acima do degrau de frete de R$ ${dg.degrau}: a ${fmtVal(dg.abaixo)} o frete cai de ${fmtVal(dg.freteAcima)} pra ${fmtVal(dg.freteAbaixo)} e cada venda deixa ${_pRs(dg.ganho)} a mais.`, T.cAmarelo));
     }
     if (cobA != null && c.estoque > 0 && cobA <= 7)
       sug.push(item("!", `Estoque acaba em ~${_pDias(cobA)} no ritmo atual (${c.estoque} un): hora de repor.`, T.cAmarelo));
