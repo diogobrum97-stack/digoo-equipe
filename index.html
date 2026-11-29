@@ -16399,6 +16399,58 @@ function morphHTML(alvo, html) {
   sync(alvo, novo);
 }
 
+// Datas das campanhas do ML (início, fim e prazo pra aderir), guardadas em /ofertas_ml_campanhas pelo backend.
+// A lista de ofertas por anúncio quase nunca traz as datas; aqui elas são completadas pelo promotion_id.
+window._campDatas = window._campDatas || null;
+window._campPedidas = window._campPedidas || new Set();
+window._campCarregar = async () => {
+  if (window._campDatas) return window._campDatas;
+  try { window._campDatas = (await get(ref(db, "/ofertas_ml_campanhas"))).val() || {}; } catch (e) { window._campDatas = {}; }
+  return window._campDatas;
+};
+window._ofComDatas = (o) => {
+  const c = o?.promotion_id && window._campDatas?.[o.promotion_id];
+  if (!c) return o;
+  return { ...o, inicio: o.inicio || c.inicio || null, fim: o.fim || c.fim || null, prazo: o.prazo || c.prazo || null };
+};
+// Pede ao backend as datas que faltam (uma vez por campanha por sessão) e redesenha quando chegarem
+window._campBuscarFaltantes = async (conta, itens, BACKEND, aoChegar) => {
+  await window._campCarregar();
+  const faltam = new Map();
+  for (const it of itens) for (const o of it.ofertas || [])
+    if (o.promotion_id && (!o.inicio || !o.fim) && !window._campDatas[o.promotion_id] && !window._campPedidas.has(o.promotion_id) && /^[A-Z_]+$/.test(o.tipo || ""))
+      faltam.set(o.promotion_id, o.tipo);
+  if (!faltam.size) return;
+  const lista = [...faltam.entries()].map(([id, tipo]) => ({ id, tipo }));
+  lista.forEach(c => window._campPedidas.add(c.id));
+  let chegou = false;
+  for (let i = 0; i < lista.length; i += 60) {
+    try {
+      const r = await fetch(`${BACKEND}/api/ml-vendas?action=datas-campanhas`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ conta, campanhas: lista.slice(i, i + 60) }) });
+      const d = await r.json();
+      if (d.ok && d.datas) { Object.assign(window._campDatas, d.datas); chegou = chegou || Object.keys(d.datas).length > 0; }
+    } catch (e) {}
+  }
+  if (chegou) aoChegar?.();
+};
+// Texto do período de uma oferta: datas, quanto falta pra terminar e prazo pra aderir
+window._ofPeriodoTxt = (o, programadaOuAtiva) => {
+  const tz = { timeZone: "America/Sao_Paulo" };
+  const dia = (d) => new Date(d).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", ...tz });
+  const hora = (d) => new Date(d).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", ...tz }).replace(":00", "h");
+  if (!o.inicio && !o.fim) return (o.tipo === "LIGHTNING" || o.tipo === "DOD") ? "Data definida pelo ML" : "";
+  let t;
+  if (o.inicio && o.fim && dia(o.inicio) === dia(o.fim)) t = `${dia(o.inicio)} · das ${hora(o.inicio)} às ${hora(o.fim)}`;
+  else t = `${o.inicio ? dia(o.inicio) : "—"}${o.fim ? " a " + dia(o.fim) : ""}`;
+  const agora = Date.now(), DIA = 864e5;
+  if (programadaOuAtiva && o.fim && new Date(o.fim).getTime() > agora) {
+    const n = Math.ceil((new Date(o.fim).getTime() - agora) / DIA);
+    t += n <= 1 ? " · termina hoje" : ` · termina em ${n} dias`;
+  }
+  if (o.status === "candidate" && o.prazo && new Date(o.prazo).getTime() > agora) t += ` · aderir até ${dia(o.prazo)}`;
+  return t;
+};
+
 window._renderOfertasML = async function(container, token, BACKEND, forcar) {
   const st = window.promState;
   const conta = st.conta;
@@ -16441,8 +16493,10 @@ window._renderOfertasML = async function(container, token, BACKEND, forcar) {
   // - Black Friday (DEAL): você escolhe o preço; mostra "até" o máximo permitido (a API manda 0)
   // - Relâmpago sem redução some quando existe a relâmpago com redução (o ML não mostra as duas)
   // - Entre as iniciadas, só a de menor preço está valendo (Ativa); as outras ficam Programada
+  if (!window._campDatas) await window._campCarregar();
+  window._campBuscarFaltantes(conta, itensTodos, BACKEND, () => { if (window.promState.conta === conta) window._renderOfertasML(container, token, BACKEND); });
   const prepOfertas = it => {
-    const ofs = (it.ofertas || []).map((o, i) => ({ ...o, _idx: i }));
+    const ofs = (it.ofertas || []).map((o, i) => ({ ...window._ofComDatas(o), _idx: i }));
     const temRelReducao = ofs.some(o => o.tipo === "SMART_LIGHTNING");
     const out = ofs.filter(o => !(o.tipo === "LIGHTNING" && o.status === "candidate" && temRelReducao));
     for (const o of out) {
@@ -16611,7 +16665,7 @@ window._renderOfertasML = async function(container, token, BACKEND, forcar) {
       + marcaMelhor
       + (o._confirmando ? `<span style="font-size:10px;color:${T.text2};">confirmando com o ML…</span>` : "");
     const avisoLinha = avisos[`${conta}|${it.item_id}|${o.promotion_id || ""}|${o.tipo}`]?.msg || "";
-    const periodo = o.inicio || o.fim ? `${fmtD(o.inicio)}${o.fim ? " a " + fmtD(o.fim) : ""}` : (o.tipo === "LIGHTNING" || o.tipo === "DOD" ? "Data definida pelo ML" : "");
+    const periodo = window._ofPeriodoTxt(o, o.status !== "candidate");
     // Valor em R$ por venda: a % do ML incide sobre o preço original (confere com o "Reduzimos R$ X" do site)
     // Exceção: "Impulsione suas vendas" — o ML reduz 1% do preço final (centavos cortados), confere com o site em 5 de 5 anúncios
     const impulsione = o.meli_pct > 0 && /impulsione/i.test(o.nome || "") && final > 0;
@@ -17263,7 +17317,7 @@ function renderListaPromocoes(container, promocoes, BACKEND, fmtVal, fmtData, to
     if (!L || L.unA == null || !(p.preco_original > 0)) return null;
     const PM = window.PromoMotor, orig = p.preco_original;
     const live = window._ofertasLive?.[window.promState.conta]?.itens?.[p.item_id];
-    const lista = live ? (Array.isArray(live.ofertas) ? live.ofertas : Object.values(live.ofertas || {})) : [];
+    const lista = (live ? (Array.isArray(live.ofertas) ? live.ofertas : Object.values(live.ofertas || {})) : []).map(window._ofComDatas);
     const ativa = _pAtiva(p), precoAgora = _pPreco(p);
     const baseBuyer = v.historico.find(h => h.atual)?.preco || precoAgora;
     // se o preço médio medido é o da campanha ativa, a parte do ML já está dentro do lucro medido
@@ -17457,7 +17511,7 @@ function renderListaPromocoes(container, promocoes, BACKEND, fmtVal, fmtData, to
         const o = B.oferta, voce = Math.max(0, orig - B.buyer - (B.meli || 0));
         det += `<div style="font-size:12px;font-weight:600;color:${T.text2};margin:0 0 4px;">Campanha</div>
           ${ln("Nome", o.nome || "—")}${ln("Tipo", (typeof OFERTA_TIPOS !== "undefined" && OFERTA_TIPOS[o.tipo]) || o.tipo || "—")}
-          ${ln("Período", `${dt(o.inicio)} a ${dt(o.fim)}`)}${ln("Comprador paga", fmtVal(B.buyer))}
+          ${ln("Período", window._ofPeriodoTxt(o, false) || "—")}${ln("Comprador paga", fmtVal(B.buyer))}
           ${ln("Você banca", `${pctDe(voce)}% · ${fmtVal(voce)}`)}${ln("ML banca", `${pctDe(B.meli || 0)}% · ${fmtVal(B.meli || 0)}`)}
           ${ln("Você recebe por venda", fmtVal(B.buyer + (B.meli || 0)), true)}`;
       } else {
