@@ -16952,6 +16952,13 @@ window.PromoMotor = (() => {
   // maior vendeu mais que o vizinho mais barato (ruído, época), o trecho fica plano. Fora dos preços praticados,
   // segue a inclinação da ponta, limitada (elasticidade entre −4 e −0,3). `boa` = até 3% fora; `dentro` = entre eles.
   function demanda(P, p) {
+    const r = demandaBruta(P, p);
+    if (!r) return null;
+    // preço menor nunca vende menos que um preço maior já praticado (períodos antigos fracos não afundam a curva)
+    const piso = P.filter(x => x.p >= p * 1.005).reduce((m, x) => Math.max(m, x.v), 0);
+    return piso > r.v ? { ...r, v: piso } : r;
+  }
+  function demandaBruta(P, p) {
     if (!P.length || !(p > 0)) return null;
     const clampE = (e) => Math.max(-4, Math.min(-0.3, isFinite(e) ? e : -2));
     const incl = (a, b) => Math.log(b.v / a.v) / Math.log(b.p / a.p);
@@ -17104,7 +17111,7 @@ window._promRepSalvar = (sku, dias) => {
 };
 
 // Veredito de um preço (modais): cor + frase curta
-window._promVeredito = (o, R) => {
+window._promVeredito = (o, R, ref) => {
   const fN = (n) => (Math.round(n * 10) / 10).toLocaleString("pt-BR");
   const rs = (n) => "R$ " + n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const dias = (n) => { n = Math.max(1, Math.round(n)); return `${n} ${n === 1 ? "dia" : "dias"}`; };
@@ -17112,8 +17119,11 @@ window._promVeredito = (o, R) => {
   if (o.un <= 0) return { cor: T.cVermelho, txt: `Nesse preço cada venda dá prejuízo (${rs(o.un)}).` };
   if (o.degrau) return { cor: T.cAmarelo, txt: `Logo acima do degrau de frete de R$ ${o.degrau.degrau}: a ${rs(o.degrau.abaixo)} o frete cai de ${rs(o.degrau.freteAcima)} pra ${rs(o.degrau.freteAbaixo)} e cada venda deixa ${rs(o.degrau.ganho)} a mais.` };
   if (!o.boa) return { cor: T.text2, txt: `Esse preço está fora do que o anúncio já vendeu, então não dá pra estimar as vendas. Cada venda deixaria ${rs(o.un)}.` };
+  // pior que a melhor opção (ex.: manter sem promoção): diz quanto rende a menos por dia
+  if (ref && o.boa && ref.v > 0 && o.un * o.v < ref.un * ref.v * 0.9 && Math.abs(ref.buyer - o.buyer) > 0.01)
+    return { cor: T.cAmarelo, txt: `Rende ~${rs(o.un * o.v)}/dia, contra ~${rs(ref.un * ref.v)}/dia ${ref.desconto === 0 ? "sem promoção" : `com ${ref.desconto}% de desconto`}: ${o.v > ref.v * 1.05 ? "vende um pouco mais, mas cada venda deixa bem menos" : "cada venda deixa menos e não vende mais por isso"}.` };
   if (o.dura != null && o.dura < R * 0.9) return { cor: T.cAmarelo, txt: `Nesse preço o estoque acaba em ~${dias(o.dura)}, bem antes da reposição (${dias(R)}). Dá pra ganhar mais subindo o preço.` };
-  if (o.dura != null && o.dura > R * 2.5 && o.v < 2) return { cor: T.cVermelho, txt: `Nesse desconto vende pouco (~${fN(o.v)}/dia): o estoque duraria ~${dias(o.dura)}. Um desconto maior gira mais rápido.` };
+  if (!ref && o.dura != null && o.dura > R * 2.5 && o.v < 2) return { cor: T.cVermelho, txt: `Nesse desconto vende pouco (~${fN(o.v)}/dia): o estoque duraria ~${dias(o.dura)}. Um desconto maior gira mais rápido.` };
   return { cor: T.cVerde, txt: `Bom equilíbrio: vende ~${fN(o.v)}/dia e cada venda deixa ${rs(o.un)}.` };
 };
 
@@ -17125,7 +17135,8 @@ window._promEstimativaHTML = (ctx, buyer) => {
   const R = ctx.reposicao || 15;
   const rs = (n) => "R$ " + n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const k = (rot, val, fraco) => `<div style="background:${T.card};border-radius:8px;padding:8px 10px;"><div style="font-size:10px;color:${T.text2};">${rot}</div><div style="font-size:${fraco ? 12 : 14}px;font-weight:${fraco ? 400 : 600};color:${fraco ? T.text2 : T.text};margin-top:2px;">${val}</div></div>`;
-  const ver = window._promVeredito(o, R);
+  const ref = M ? window.PromoMotor.melhorPropria(ctx, M, true) : null;
+  const ver = window._promVeredito(o, R, ref);
   const pctTxt = o && buyer > 0 ? ` · ${Math.round(o.un / buyer * 100)}%` : "";
   const fraco = o && !o.boa;
   return `<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
