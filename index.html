@@ -13728,7 +13728,7 @@ function renderVendasML(container) {
       ? `<div class="vml-cds">${lista.map(x => cartao(x.itens, x.titulo, `<span class="vml-bs"><span class="vml-b">${esc(x.sku || "sem SKU")}</span><span class="vml-b">${x.un} un</span><span class="vml-b-hr">${x.vendas} venda${x.vendas > 1 ? "s" : ""}</span></span>`, { ...x, custo: x.semCusto ? null : x.custo, margem: x.semCusto ? null : x.margem })).join("")}</div>`
       : `<div class="vml-sc"><table class="vml-t">${cabec(COLS)}<tbody>
       ${lista.map(x => { const m = x.semCusto ? null : x.margem;
-        return linha(prodCel(x.itens, x.titulo, `${esc(x.sku || "sem SKU")} · ${x.un} un · ${x.vendas} venda${x.vendas > 1 ? "s" : ""}`), numsVenda(x.bruto, x.tarifa, x.frete, x.liquido, x.semCusto ? null : x.custo, m, x.bruto)); }).join("")}</tbody></table></div>`;
+        return linha(prodCel(x.itens, x.titulo, `${esc(x.sku || "sem SKU")} · ${x.un} un · ${x.vendas} venda${x.vendas > 1 ? "s" : ""}`), numsVenda(x.bruto, x.tarifa, x.frete, x.liquido, x.semCusto ? null : x.custo, m, x.bruto), "", "vml-hov"); }).join("")}</tbody></table></div>`;
   } else {
     const soDif = st.filtroExc === "dif";
     const ex = soDif ? d.excecoes.filter(e => e.motivos.some(m => m.startsWith("diferença"))) : d.excecoes;
@@ -13802,7 +13802,7 @@ function renderVendasML(container) {
     .vml-p-r{background:rgba(255,69,58,.15);color:${verm}}
     .vml-p-n{background:${T.isLight ? "#f0f0f0" : "#1d1d22"};color:${T.isLight ? "#55555c" : "#a8a8b0"};font-weight:600}
     .vml-lin{cursor:pointer}
-    .vml-lin:hover td{background:${T.bg3}}
+    .vml-lin:hover td,.vml-hov:hover td{background:${T.bg3}}
     .vml-det td{white-space:normal;text-align:left !important;background:${T.isLight ? "#f6f6f7" : "#0f0f11"};padding:12px !important}
     .vml-detbox{position:sticky;left:0}
     .vml-dg{display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:12px}
