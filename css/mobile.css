@@ -193,7 +193,7 @@
   .of-head { display: none !important; }
   .of-row {
     grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
-    grid-template-areas: "nome nome nome" "desc final quem" "acao acao acao";
+    grid-template-areas: "nome nome nome" "desc final quem" "marg marg marg" "acao acao acao";
     gap: 8px 10px !important; padding: 12px 14px !important;
   }
   .of-row { align-items: start !important; }
@@ -216,7 +216,8 @@
   .of-row .of-final { grid-area: final; }
   .of-row .of-quem { grid-area: quem; }
   .of-row .of-acao { grid-area: acao; text-align: left !important; }
-  .of-row .of-desc::before, .of-row .of-final::before, .of-row .of-quem::before {
+  .of-row .of-marg { grid-area: marg; }
+  .of-row .of-desc::before, .of-row .of-final::before, .of-row .of-quem::before, .of-row .of-marg::before {
     content: attr(data-lbl); display: block; font: 400 10px Inter, sans-serif; color: var(--text3); margin-bottom: 2px;
   }
   .of-row .of-acao button { width: 100%; padding: 10px 12px !important; font-size: 13px !important; }

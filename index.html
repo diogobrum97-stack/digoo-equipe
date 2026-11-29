@@ -16451,6 +16451,36 @@ window._ofPeriodoTxt = (o, programadaOuAtiva) => {
   return t;
 };
 
+// Custos por anúncio pra margem das ofertas: tarifa real (%) e frete por faixa de preço, das vendas dos últimos 14 dias
+window._ofCustos = window._ofCustos || {};
+window._ofCustosPedido = window._ofCustosPedido || {};
+window._ofCustosCarregar = (conta, BACKEND, aoChegar) => {
+  if (window._ofCustos[conta] || window._ofCustosPedido[conta]) return;
+  window._ofCustosPedido[conta] = true;
+  fetch(`${BACKEND}/api/ml-vendas?action=custos-ofertas&conta=${conta}`).then(r => r.json())
+    .then(d => { if (d.ok) { window._ofCustos[conta] = d.itens || {}; aoChegar?.(); } })
+    .catch(() => {}).finally(() => { window._ofCustosPedido[conta] = false; });
+  if (!estoqueBlingData && !estoqueBlingLoading && !window._fetchBlingProdutosRunning && tokenValido(state.bling_token))
+    fetchBlingProdutos().then(() => aoChegar?.()).catch(() => {});
+};
+// Margem de vender a um preço final: preço − tarifa (a parte do ML reduz a tarifa) − frete da faixa − custo no Bling
+window._ofMargem = (conta, it, final, meli) => {
+  if (!(final > 0)) return null;
+  const c = window._ofCustos[conta]?.[it.item_id];
+  const custo = estoqueBlingData ? estoqueBlingData[normSku(it.sku)] : undefined;
+  if (!c || c.tarifa_pct == null) return { falta: "sem vendas recentes" };
+  if (!(custo > 0)) return { falta: estoqueBlingData ? "sem custo" : "…" };
+  const F = c.fretes || {}, faixa = window.PromoMotor.faixaDe(final);
+  let frete = F[faixa]?.media, estimado = false;
+  if (frete == null) {
+    const k = Object.keys(F).map(Number).sort((a, b) => Math.abs(a - faixa) - Math.abs(b - faixa))[0];
+    if (k == null) return { falta: "sem frete medido" };
+    frete = F[k].media; estimado = true;
+  }
+  const m = final - final * c.tarifa_pct + (meli || 0) - frete - custo;
+  return { m, pct: m / final, estimado };
+};
+
 window._renderOfertasML = async function(container, token, BACKEND, forcar) {
   const st = window.promState;
   const conta = st.conta;
@@ -16494,6 +16524,7 @@ window._renderOfertasML = async function(container, token, BACKEND, forcar) {
   // - Relâmpago sem redução some quando existe a relâmpago com redução (o ML não mostra as duas)
   // - Entre as iniciadas, só a de menor preço está valendo (Ativa); as outras ficam Programada
   if (!window._campDatas) await window._campCarregar();
+  window._ofCustosCarregar(conta, BACKEND, () => { if (window.promState.conta === conta) window._renderOfertasML(container, token, BACKEND); });
   window._campBuscarFaltantes(conta, itensTodos, BACKEND, () => { if (window.promState.conta === conta) window._renderOfertasML(container, token, BACKEND); });
   const prepOfertas = it => {
     const ofs = (it.ofertas || []).map((o, i) => ({ ...window._ofComDatas(o), _idx: i }));
@@ -16641,11 +16672,36 @@ window._renderOfertasML = async function(container, token, BACKEND, forcar) {
       const vis = todos ? ordem : ordem.slice(0, 3), resto = ordem.length - vis.length;
       return `<div data-of-painel="${esc(gk)}|${a.item_id}" style="${a.item_id === ativo ? "" : "display:none;"}">
         <div style="font-size:11px;color:${T.text2};">${a.item_id}${a.estoque != null ? ` · ${a.estoque} un` : ""}${anuncios.length === 1 ? ` · ${nomeAba(a)}` : ""}</div>
-        ${vis.map(o => linha(a, o, o._idx)).join("")}
+        ${vis.map(o => linha(a, o, o._idx)).join("")}${linhaSemPromo(a)}
         ${resto > 0 ? `<button data-of-mais="${esc(mk)}" style="display:block;width:100%;margin-top:8px;background:none;border:none;color:${T.text2};font:500 12px Inter,sans-serif;cursor:pointer;padding:6px;">+ ${resto} ${resto === 1 ? "proposta" : "propostas"}</button>` : ""}
       </div>`;
     }).join("");
     return `<div style="padding:4px 14px 14px;border-top:0.5px solid ${T.border};padding-top:12px;">${abas}${paineis}</div>`;
+  };
+
+  // Selo de margem (mesma regra da aba Vendas: verde a partir de 25%)
+  const celMargem = (it, final, meli) => {
+    const r = window._ofMargem(conta, it, final, meli);
+    if (!r) return `<span style="color:${T.text2};">—</span>`;
+    if (r.falta) return `<span style="font-size:10px;color:${T.text2};">${r.falta}</span>`;
+    const cor = r.m < 0 ? vermelho : r.pct >= 0.25 ? verde : amarelo;
+    const txt = r.m < 0 ? "prejuízo" : `${r.estimado ? "~" : ""}${Math.round(r.pct * 100)}%`;
+    return `<span style="display:inline-block;font:600 11px Inter,sans-serif;padding:2px 8px;border-radius:6px;background:${cor}1f;color:${cor};">${txt}</span>
+      <div style="font:400 11px Inter,sans-serif;color:${T.text2};margin-top:3px;">${r.estimado ? "~" : ""}${fmtR(r.m)}/venda</div>`;
+  };
+  const margemTxt = (it, final, meli) => { const r = window._ofMargem(conta, it, final, meli); return r && !r.falta ? ` · margem ${r.m < 0 ? "prejuízo" : (r.estimado ? "~" : "") + Math.round(r.pct * 100) + "%"}` : ""; };
+
+  const linhaSemPromo = (it) => {
+    if (it.sem_dados || !(it.preco > 0)) return "";
+    if (celular) return `<div style="border-radius:10px;padding:10px 12px;margin-top:6px;border:0.5px dashed ${T.border};font-size:12px;color:${T.text2};">Sem promoção · ${fmtR(it.preco)}${margemTxt(it, it.preco, 0)}</div>`;
+    return `<div style="display:grid;grid-template-columns:minmax(0,1.7fr) 80px 100px minmax(0,1.2fr) 96px 96px;gap:10px;align-items:center;padding:10px 14px;border-top:0.5px solid ${T.border};">
+      <div style="min-width:0;"><div style="font-size:12px;color:${T.text2};">Sem promoção</div><div style="font-size:11px;color:${T.text2};margin-top:1px;">preço cheio, pra comparar</div></div>
+      <div style="font-size:12px;color:${T.text2};">—</div>
+      <div style="font:600 13px Inter,sans-serif;color:${T.text2};">${fmtR(it.preco)}</div>
+      <div></div>
+      <div>${celMargem(it, it.preco, 0)}</div>
+      <div></div>
+    </div>`;
   };
 
   const linha = (it, o, idx) => {
@@ -16684,12 +16740,12 @@ window._renderOfertasML = async function(container, token, BACKEND, forcar) {
       const btnCel = btn.replace("padding:6px 12px;", "padding:9px 12px;width:100%;margin-top:8px;font-size:12px;");
       return `<div class="of-row" style="background:${o.status === "candidate" ? azul + "0d" : T.bg3};border-radius:10px;padding:10px 12px;margin-top:6px;">
         <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;">${statusPill}${isBF ? pill("Black Friday", T.isLight ? "#111" : "#000", true) : ""}</div>
-        <div style="font-size:12px;color:${T.text};margin-top:6px;line-height:1.5;">${esc(nomeLinha)} · ${descPct != null ? (o._ate ? "até " : "") + descPct + "%" : "—"} · ${o._ate && final ? "até " : ""}${fmtR(final)} · ${o.meli_pct > 0 ? `<span style="color:${verde};font-weight:600;">ML paga ${fmtR(meliR)}</span>` : `<span style="color:${T.text2};">você paga tudo</span>`}</div>
+        <div style="font-size:12px;color:${T.text};margin-top:6px;line-height:1.5;">${esc(nomeLinha)} · ${descPct != null ? (o._ate ? "até " : "") + descPct + "%" : "—"} · ${o._ate && final ? "até " : ""}${fmtR(final)} · ${o.meli_pct > 0 ? `<span style="color:${verde};font-weight:600;">ML paga ${fmtR(meliR)}</span>` : `<span style="color:${T.text2};">você paga tudo</span>`}${margemTxt(it, o._ate && o.preco_sugerido ? o.preco_sugerido : final, meliR)}</div>
         ${periodo ? `<div style="font-size:11px;color:${T.text2};margin-top:2px;">${periodo}</div>` : ""}
         ${btnCel}<div data-of-msg="${key}" style="font-size:11px;margin-top:4px;${avisoLinha ? `color:${amarelo};` : ""}">${avisoLinha ? esc(avisoLinha) : ""}</div>
       </div>`;
     }
-    return `<div class="of-row" style="display:grid;grid-template-columns:minmax(0,1.7fr) 80px 100px minmax(0,1.2fr) 96px;gap:10px;align-items:center;padding:10px 14px;border-top:0.5px solid ${T.border};${o.status==='candidate'?`background:${azul}0d;`:''}">
+    return `<div class="of-row" style="display:grid;grid-template-columns:minmax(0,1.7fr) 80px 100px minmax(0,1.2fr) 96px 96px;gap:10px;align-items:center;padding:10px 14px;border-top:0.5px solid ${T.border};${o.status==='candidate'?`background:${azul}0d;`:''}">
       <div style="min-width:0;">
         <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;">${statusPill}${isBF ? pill("Black Friday", T.isLight ? "#111" : "#000", true) : ""}</div>
         <div style="font-size:12px;color:${T.text};margin-top:4px;">${esc(nomeLinha)}${o.meli_pct > 0 ? ` <span style="color:${verde};font-size:11px;">· com redução de tarifa</span>` : ""}</div>
@@ -16698,6 +16754,7 @@ window._renderOfertasML = async function(container, token, BACKEND, forcar) {
       <div class="of-desc" data-lbl="Desconto" style="font:600 13px Inter,sans-serif;color:${T.text};">${descPct != null ? (o._ate ? "até " : "") + descPct + "%" : "—"}${descR != null ? `<div style="font:400 11px Inter,sans-serif;color:${T.text2};">${fmtR(descR)}</div>` : ""}</div>
       <div class="of-final" data-lbl="Preço final" style="font:600 13px Inter,sans-serif;color:${T.text};">${o._ate && final ? "até " : ""}${fmtR(final)}${o._ate && o.preco_sugerido ? `<div style="font:400 11px Inter,sans-serif;color:${T.text2};">sugerido ${fmtR(o.preco_sugerido)}</div>` : ""}</div>
       <div class="of-quem" data-lbl="Quem paga" style="font-size:11px;min-width:0;">${quem}</div>
+      <div class="of-marg" data-lbl="Margem">${celMargem(it, o._ate && o.preco_sugerido ? o.preco_sugerido : final, meliR)}</div>
       <div class="of-acao" style="text-align:right;">${btn}<div data-of-msg="${key}" style="font-size:11px;margin-top:4px;${avisoLinha ? `color:${amarelo};` : ""}">${avisoLinha ? esc(avisoLinha) : ""}</div></div>
     </div>`;
   };
@@ -16735,12 +16792,12 @@ window._renderOfertasML = async function(container, token, BACKEND, forcar) {
           </div>
           <div class="of-corpo" style="${aberto ? "" : "display:none;"}">
           ${celular ? corpoCelular(g, gk) : `
-          <div class="of-head" style="display:grid;grid-template-columns:minmax(0,1.7fr) 80px 100px minmax(0,1.2fr) 96px;gap:10px;padding:6px 14px;border-top:0.5px solid ${T.border};font-size:11px;color:${T.text2};">
-            <span>Promoção</span><span>Desconto</span><span>Preço final</span><span>Quem paga</span><span></span>
+          <div class="of-head" style="display:grid;grid-template-columns:minmax(0,1.7fr) 80px 100px minmax(0,1.2fr) 96px 96px;gap:10px;padding:6px 14px;border-top:0.5px solid ${T.border};font-size:11px;color:${T.text2};">
+            <span>Promoção</span><span>Desconto</span><span>Preço final</span><span>Quem paga</span><span>Margem</span><span></span>
           </div>
           ${g.map(a => `${varios ? `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:7px 14px;border-top:0.5px solid ${T.border};background:${T.bg3};font-size:11px;color:${T.text2};">
               <span style="font-weight:600;color:${T.text};">${a.item_id}</span>${tipoAnuncio(a) ? `<span>${tipoAnuncio(a)}</span>` : ""}<span>${fmtR(a.preco)}</span>${a.estoque != null ? `<span>${a.estoque} un</span>` : ""}
-            </div>` : ""}${a._of.map(o => linha(a, o, o._idx)).join("")}`).join("")}`}
+            </div>` : ""}${a._of.map(o => linha(a, o, o._idx)).join("")}${linhaSemPromo(a)}`).join("")}`}
           </div>
         </div>`; }).join("") : `<div style="font-size:13px;color:${T.text2};padding:20px 0;text-align:center;">Nenhuma oferta com esse filtro.</div>`}
     </div>`;
