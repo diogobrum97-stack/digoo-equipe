@@ -15574,6 +15574,11 @@ window._ofertasLive = { filial: { itens: null, meta: null }, matriz: { itens: nu
 window._dashMargemDesenhar = async (card) => {
   const hoje = new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString().slice(0, 10);
   const fmtR0 = (n) => "R$ " + Math.round(n).toLocaleString("pt-BR");
+  const C = window._dashMargemCache;
+  if (C && C.dia === hoje && !card.dataset.margemOk) {
+    card.dataset.margemOk = "1";
+    window._dashMargemAplicar(card, C);
+  }
   if (!estoqueBlingData && !estoqueBlingLoading && !window._fetchBlingProdutosRunning && tokenValido(state.bling_token)) {
     fetchBlingProdutos().then(() => { const c = document.getElementById("dash-kpi-margem"); if (c) window._dashMargemDesenhar(c); }).catch(() => {});
   }
@@ -15610,6 +15615,32 @@ window._dashMargemDesenhar = async (card) => {
   // Card dividido: à esquerda o lucro bruto (R$) com a mesma estrutura dos outros cards (rótulo, valor e etiqueta
   // na mesma altura); à direita a margem (%), centralizada na largura e na altura da sua metade.
   // SP, RS e quantas vendas entraram ficam no clique, junto com os mais lucrativos.
+  const res = { dia: hoje, n: tot.n, valor: tot.n ? fmtR0(tot.margem) : "—", pct: !tot.n ? "—" : tot.margem < 0 ? "prejuízo" : `${pT}%`, cor: tot.n ? corP : T.text2, drawer: null };
+  if (tot.n) {
+    const conta = (x) => x.n ? `${fmtR0(x.margem)} · ${pct(x)}%` : "—";
+    const resumoContas = `<div style="font-size:12px;color:${T.text};">
+        <div style="display:flex;justify-content:space-between;padding:4px 0;"><span style="color:${T.text2};">Filial SP</span><span>${conta(F)}</span></div>
+        <div style="display:flex;justify-content:space-between;padding:4px 0;"><span style="color:${T.text2};">Matriz RS</span><span>${conta(M)}</span></div>
+        <div style="font-size:10px;color:${T.text3};margin-top:4px;">${tot.n} de ${tot.total} vendas com custo e líquido</div>
+      </div><div style="border-top:0.5px solid ${T.border};margin:10px 0;"></div>`;
+    const lista = Object.values({ ...F.porSku, ...Object.fromEntries(Object.entries(M.porSku).map(([k, v]) => [k, F.porSku[k] ? { ...v, qty: v.qty + F.porSku[k].qty, revenue: v.revenue + F.porSku[k].revenue } : v])) })
+      .sort((a, b) => b.revenue - a.revenue).slice(0, 5);
+    res.drawer = resumoContas + `<div style="font-size:10px;font-weight:600;letter-spacing:.6px;text-transform:uppercase;color:${T.text2};margin-bottom:10px;">Mais lucrativos hoje</div>` +
+      (lista.length ? lista.map((x, i) => `<div style="display:flex;align-items:center;gap:10px;padding:8px 0;${i < lista.length - 1 ? `border-bottom:0.5px solid ${T.border};` : ""}">
+          <span style="font-size:11px;font-weight:700;width:18px;text-align:center;color:${i === 0 ? "#019391" : T.text2};">${i + 1}</span>
+          <span style="flex:1;min-width:0;font-size:12px;color:${T.text};overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${x.sku}</span>
+          <div style="text-align:right;"><div style="font-size:12px;font-weight:700;color:${T.text};">${fmtR0(x.revenue)}</div><div style="font-size:10px;color:${T.text3};">${x.qty} un</div></div>
+        </div>`).join("") : `<div style="font-size:11px;color:${T.text3};padding:8px 0;">Sem vendas com custo hoje</div>`);
+  }
+  // Só mexe na tela se algo mudou (o card já foi desenhado com o último resultado, sem piscar)
+  const igual = C && JSON.stringify(C) === JSON.stringify(res);
+  window._dashMargemCache = res;
+  const atual = document.getElementById("dash-kpi-margem");
+  if (atual && (!igual || !atual.dataset.margemOk)) { atual.dataset.margemOk = "1"; window._dashMargemAplicar(atual, res); }
+};
+
+// Escreve o resultado no card (lucro bruto à esquerda, margem à direita e o detalhe na gaveta)
+window._dashMargemAplicar = (card, res) => {
   const valorEl = card.children[1];
   card.style.position = "relative";
   let lado = card.querySelector(".dash-margem-lado");
@@ -15623,32 +15654,13 @@ window._dashMargemDesenhar = async (card) => {
     card.appendChild(lado);
   }
   // a metade da margem ocupa só a parte de cima do card (não desce junto quando a lista abre)
-  const ajustarAltura = () => { const tag = card.children[2]; if (tag) lado.style.height = (tag.offsetTop + tag.offsetHeight + 14) + "px"; };
-  requestAnimationFrame(ajustarAltura);
+  const tag = card.children[2]; if (tag && tag.offsetHeight) lado.style.height = (tag.offsetTop + tag.offsetHeight + 14) + "px";
+  else requestAnimationFrame(() => { const t = card.children[2]; if (t) lado.style.height = (t.offsetTop + t.offsetHeight + 14) + "px"; });
+  if (valorEl) valorEl.textContent = res.valor;
   const pctEl = lado.querySelector(".dash-margem-pct");
-  if (!tot.n) {
-    valorEl.textContent = "—";
-    pctEl.textContent = "—"; pctEl.style.color = T.text2;
-    return;
-  }
-  valorEl.textContent = fmtR0(tot.margem);
-  pctEl.textContent = tot.margem < 0 ? "prejuízo" : `${pT}%`;
-  pctEl.style.color = corP;
-  const conta = (x) => x.n ? `${fmtR0(x.margem)} · ${pct(x)}%` : "—";
-  const resumoContas = `<div style="font-size:12px;color:${T.text};">
-      <div style="display:flex;justify-content:space-between;padding:4px 0;"><span style="color:${T.text2};">Filial SP</span><span>${conta(F)}</span></div>
-      <div style="display:flex;justify-content:space-between;padding:4px 0;"><span style="color:${T.text2};">Matriz RS</span><span>${conta(M)}</span></div>
-      <div style="font-size:10px;color:${T.text3};margin-top:4px;">${tot.n} de ${tot.total} vendas com custo e líquido</div>
-    </div><div style="border-top:0.5px solid ${T.border};margin:10px 0;"></div>`;
-  const lista = Object.values({ ...F.porSku, ...Object.fromEntries(Object.entries(M.porSku).map(([k, v]) => [k, F.porSku[k] ? { ...v, qty: v.qty + F.porSku[k].qty, revenue: v.revenue + F.porSku[k].revenue } : v])) })
-    .sort((a, b) => b.revenue - a.revenue).slice(0, 5);
+  pctEl.textContent = res.pct; pctEl.style.color = res.cor;
   const dr = card.querySelector(".dash-kpi-drawer > div");
-  if (dr) dr.innerHTML = resumoContas + `<div style="font-size:10px;font-weight:600;letter-spacing:.6px;text-transform:uppercase;color:${T.text2};margin-bottom:10px;">Mais lucrativos hoje</div>` +
-    (lista.length ? lista.map((x, i) => `<div style="display:flex;align-items:center;gap:10px;padding:8px 0;${i < lista.length - 1 ? `border-bottom:0.5px solid ${T.border};` : ""}">
-        <span style="font-size:11px;font-weight:700;width:18px;text-align:center;color:${i === 0 ? "#019391" : T.text2};">${i + 1}</span>
-        <span style="flex:1;min-width:0;font-size:12px;color:${T.text};overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${x.sku}</span>
-        <div style="text-align:right;"><div style="font-size:12px;font-weight:700;color:${T.text};">${fmtR0(x.revenue)}</div><div style="font-size:10px;color:${T.text3};">${x.qty} un</div></div>
-      </div>`).join("") : `<div style="font-size:11px;color:${T.text3};padding:8px 0;">Sem vendas com custo hoje</div>`);
+  if (dr && res.drawer) dr.innerHTML = res.drawer;
 };
 
 // ── Notificações no celular (Web Push). A VPS (processo "avisos") manda; aqui o aparelho se inscreve. ──
