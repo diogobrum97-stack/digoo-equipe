@@ -4233,7 +4233,7 @@ function renderDashboard(panel, color) {
   // Lê o resumo do dia (/vendas_dia/{conta}/{hoje}, que a VPS mantém); vendas sem líquido ainda ou sem custo ficam de fora.
   {
     const COR_MARGEM = "#019391";
-    const cardM = mkKpiCard("dash-kpi-margem", "Margem hoje · SP + RS", "—", "antes dos impostos", COR_MARGEM + "18", COR_MARGEM, COR_MARGEM, [], "Mais lucrativos hoje");
+    const cardM = mkKpiCard("dash-kpi-margem", "Lucro bruto hoje", "—", "antes dos impostos · SP + RS", COR_MARGEM + "18", COR_MARGEM, COR_MARGEM, [], "Mais lucrativos hoje");
     vendasGrid.appendChild(cardM);
     window._dashMargemDesenhar?.(cardM);
   }
@@ -15607,20 +15607,30 @@ window._dashMargemDesenhar = async (card) => {
   const tot = { margem: F.margem + M.margem, bruto: F.bruto + M.bruto, n: F.n + M.n, total: F.total + M.total };
   const pct = (x) => x.bruto > 0 ? Math.round(x.margem / x.bruto * 100) : null;
   const pT = pct(tot), corP = tot.margem < 0 ? "#ff3d3d" : pT >= 25 ? "#34c759" : "#ff9f0a";
-  const valorEl = card.children[1], tagEl = card.children[2];
+  // Card dividido: à esquerda o lucro bruto (R$), à direita a margem (%), centralizada no espaço dela.
+  // SP, RS e quantas vendas entraram ficam no clique, junto com os mais lucrativos.
+  const rotEl = card.children[0], valorEl = card.children[1];
+  const rot = (t) => `<div style="font-size:10px;font-weight:600;letter-spacing:.8px;text-transform:uppercase;color:${T.text3};margin-bottom:3px;">${t}</div>`;
+  rotEl.style.display = "none";
+  const metades = (lucro, margem, corMargem) => `<div style="display:grid;grid-template-columns:1fr 1fr;align-items:end;">
+      <div style="padding-right:12px;">${rot("Lucro bruto hoje")}<div>${lucro}</div></div>
+      <div style="padding-left:12px;border-left:0.5px solid ${T.border};text-align:center;">${rot("Margem")}<div style="color:${corMargem};">${margem}</div></div>
+    </div>`;
   if (!tot.n) {
-    valorEl.textContent = "—";
-    tagEl.innerHTML = `<span style="font-size:10px;color:${T.text3};">${tot.total ? `${tot.total} vendas aguardando o líquido` : "sem vendas no resumo ainda"}</span>`;
+    valorEl.innerHTML = metades("—", "—", T.text2);
     return;
   }
-  valorEl.innerHTML = `<span>${fmtR0(tot.margem)}</span> <span style="display:inline-block;vertical-align:middle;margin-left:6px;padding:2px 8px;border-radius:6px;font-size:12px;font-weight:700;letter-spacing:0;background:${corP}1f;color:${corP};">${tot.margem < 0 ? "prejuízo" : pT + "%"}</span>`;
-  const conta = (nome, x) => x.n ? `${nome} ${fmtR0(x.margem)} · ${pct(x)}%` : `${nome} —`;
-  tagEl.innerHTML = `<div style="font-size:11px;color:${T.text2};">${conta("SP", F)} &nbsp;·&nbsp; ${conta("RS", M)}</div>
-    <div style="font-size:10px;color:${T.text3};margin-top:2px;">antes dos impostos · ${tot.n} de ${tot.total} vendas</div>`;
+  valorEl.innerHTML = metades(fmtR0(tot.margem), tot.margem < 0 ? "prejuízo" : `${pT}%`, corP);
+  const conta = (x) => x.n ? `${fmtR0(x.margem)} · ${pct(x)}%` : "—";
+  const resumoContas = `<div style="font-size:12px;color:${T.text};">
+      <div style="display:flex;justify-content:space-between;padding:4px 0;"><span style="color:${T.text2};">Filial SP</span><span>${conta(F)}</span></div>
+      <div style="display:flex;justify-content:space-between;padding:4px 0;"><span style="color:${T.text2};">Matriz RS</span><span>${conta(M)}</span></div>
+      <div style="font-size:10px;color:${T.text3};margin-top:4px;">${tot.n} de ${tot.total} vendas com custo e líquido</div>
+    </div><div style="border-top:0.5px solid ${T.border};margin:10px 0;"></div>`;
   const lista = Object.values({ ...F.porSku, ...Object.fromEntries(Object.entries(M.porSku).map(([k, v]) => [k, F.porSku[k] ? { ...v, qty: v.qty + F.porSku[k].qty, revenue: v.revenue + F.porSku[k].revenue } : v])) })
     .sort((a, b) => b.revenue - a.revenue).slice(0, 5);
   const dr = card.querySelector(".dash-kpi-drawer > div");
-  if (dr) dr.innerHTML = `<div style="font-size:10px;font-weight:600;letter-spacing:.6px;text-transform:uppercase;color:${T.text2};margin-bottom:10px;">Mais lucrativos hoje</div>` +
+  if (dr) dr.innerHTML = resumoContas + `<div style="font-size:10px;font-weight:600;letter-spacing:.6px;text-transform:uppercase;color:${T.text2};margin-bottom:10px;">Mais lucrativos hoje</div>` +
     (lista.length ? lista.map((x, i) => `<div style="display:flex;align-items:center;gap:10px;padding:8px 0;${i < lista.length - 1 ? `border-bottom:0.5px solid ${T.border};` : ""}">
         <span style="font-size:11px;font-weight:700;width:18px;text-align:center;color:${i === 0 ? "#019391" : T.text2};">${i + 1}</span>
         <span style="flex:1;min-width:0;font-size:12px;color:${T.text};overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${x.sku}</span>
