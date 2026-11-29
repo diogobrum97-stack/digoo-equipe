@@ -15607,20 +15607,33 @@ window._dashMargemDesenhar = async (card) => {
   const tot = { margem: F.margem + M.margem, bruto: F.bruto + M.bruto, n: F.n + M.n, total: F.total + M.total };
   const pct = (x) => x.bruto > 0 ? Math.round(x.margem / x.bruto * 100) : null;
   const pT = pct(tot), corP = tot.margem < 0 ? "#ff3d3d" : pT >= 25 ? "#34c759" : "#ff9f0a";
-  // Card dividido: à esquerda o lucro bruto (R$), à direita a margem (%), centralizada no espaço dela.
+  // Card dividido: à esquerda o lucro bruto (R$) com a mesma estrutura dos outros cards (rótulo, valor e etiqueta
+  // na mesma altura); à direita a margem (%), centralizada na largura e na altura da sua metade.
   // SP, RS e quantas vendas entraram ficam no clique, junto com os mais lucrativos.
-  const rotEl = card.children[0], valorEl = card.children[1];
-  const rot = (t) => `<div style="font-size:10px;font-weight:600;letter-spacing:.8px;text-transform:uppercase;color:${T.text3};margin-bottom:3px;">${t}</div>`;
-  rotEl.style.display = "none";
-  const metades = (lucro, margem, corMargem) => `<div style="display:grid;grid-template-columns:1fr 1fr;align-items:end;">
-      <div style="padding-right:12px;">${rot("Lucro bruto hoje")}<div>${lucro}</div></div>
-      <div style="padding-left:12px;border-left:0.5px solid ${T.border};text-align:center;">${rot("Margem")}<div style="color:${corMargem};">${margem}</div></div>
-    </div>`;
+  const valorEl = card.children[1];
+  card.style.position = "relative";
+  let lado = card.querySelector(".dash-margem-lado");
+  if (!lado) {
+    lado = document.createElement("div");
+    lado.className = "dash-margem-lado";
+    lado.style.cssText = `position:absolute;left:50%;right:0;top:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;`;
+    lado.innerHTML = `<div class="dash-margem-div" style="position:absolute;left:0;top:14px;bottom:14px;width:0.5px;background:${T.border};"></div>
+      <div style="font-size:10px;font-weight:600;letter-spacing:.8px;text-transform:uppercase;color:${T.text3};margin-bottom:3px;">Margem</div>
+      <div class="dash-margem-pct" style="font-size:24px;font-weight:800;letter-spacing:-1px;line-height:1;"></div>`;
+    card.appendChild(lado);
+  }
+  // a metade da margem ocupa só a parte de cima do card (não desce junto quando a lista abre)
+  const ajustarAltura = () => { const tag = card.children[2]; if (tag) lado.style.height = (tag.offsetTop + tag.offsetHeight + 14) + "px"; };
+  requestAnimationFrame(ajustarAltura);
+  const pctEl = lado.querySelector(".dash-margem-pct");
   if (!tot.n) {
-    valorEl.innerHTML = metades("—", "—", T.text2);
+    valorEl.textContent = "—";
+    pctEl.textContent = "—"; pctEl.style.color = T.text2;
     return;
   }
-  valorEl.innerHTML = metades(fmtR0(tot.margem), tot.margem < 0 ? "prejuízo" : `${pT}%`, corP);
+  valorEl.textContent = fmtR0(tot.margem);
+  pctEl.textContent = tot.margem < 0 ? "prejuízo" : `${pT}%`;
+  pctEl.style.color = corP;
   const conta = (x) => x.n ? `${fmtR0(x.margem)} · ${pct(x)}%` : "—";
   const resumoContas = `<div style="font-size:12px;color:${T.text};">
       <div style="display:flex;justify-content:space-between;padding:4px 0;"><span style="color:${T.text2};">Filial SP</span><span>${conta(F)}</span></div>
