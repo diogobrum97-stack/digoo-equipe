@@ -4194,7 +4194,7 @@ function renderDashboard(panel, color) {
 
   const vendasGrid = document.createElement("div");
   vendasGrid.className = "m-kpi-grid";
-  vendasGrid.style.cssText = "display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:12px;";
+  vendasGrid.style.cssText = "display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:10px;margin-bottom:12px;";
   // Card 1: Total consolidado hoje
   vendasGrid.appendChild(mkKpiCard(
     "dash-kpi-total",
@@ -4229,6 +4229,14 @@ function renderDashboard(panel, color) {
     "↑ Em tempo real", "#8b5cf618", "#8b5cf6", "#8b5cf6",
     top5RS, "Mais vendidos hoje · RS"
   ));
+  // Card 4: Margem de hoje (SP + RS) — mesma conta da aba Vendas: líquido de cada venda − custo no Bling, antes dos impostos.
+  // Lê o resumo do dia (/vendas_dia/{conta}/{hoje}, que a VPS mantém); vendas sem líquido ainda ou sem custo ficam de fora.
+  {
+    const COR_MARGEM = "#019391";
+    const cardM = mkKpiCard("dash-kpi-margem", "Margem hoje · SP + RS", "—", "antes dos impostos", COR_MARGEM + "18", COR_MARGEM, COR_MARGEM, [], "Mais lucrativos hoje");
+    vendasGrid.appendChild(cardM);
+    window._dashMargemDesenhar?.(cardM);
+  }
   if (window._dashKpiAberto === "dash-kpi-sp") vendasGrid.classList.add("m-foco-sp");
   if (window._dashKpiAberto === "dash-kpi-rs") vendasGrid.classList.add("m-foco-rs");
 
@@ -15561,6 +15569,64 @@ window._ofertasLive = { filial: { itens: null, meta: null }, matriz: { itens: nu
   // Saída feita pelo OPS não vira alerta de "caiu" (a VPS ignora por 30 min)
   window._promoSaidaManual = (conta, itemId) => set(ref(db, `/promo_alertas/${conta}/saida_manual/${itemId}`), Date.now()).catch(() => {});
 }
+
+// ── Dashboard: card "Margem hoje" ──
+window._dashMargemDesenhar = async (card) => {
+  const hoje = new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const fmtR0 = (n) => "R$ " + Math.round(n).toLocaleString("pt-BR");
+  if (!estoqueBlingData && !estoqueBlingLoading && !window._fetchBlingProdutosRunning && tokenValido(state.bling_token)) {
+    fetchBlingProdutos().then(() => { const c = document.getElementById("dash-kpi-margem"); if (c) window._dashMargemDesenhar(c); }).catch(() => {});
+  }
+  let vendas = { filial: [], matriz: [] };
+  try {
+    const [f, m] = await Promise.all(["filial", "matriz"].map(c => get(ref(db, `/vendas_dia/${c}/${hoje}/vendas`)).then(x => x.val()).catch(() => null)));
+    vendas = { filial: Object.values(f || {}), matriz: Object.values(m || {}) };
+  } catch (e) {}
+  const custos = estoqueBlingData || {};
+  const soma = (lista) => {
+    let margem = 0, bruto = 0, n = 0, total = 0; const porSku = {};
+    for (const v of lista) {
+      if (!v || !(v.bruto > 0)) continue;
+      total++;
+      if (v.liquido == null) continue;
+      const its = v.itens || [];
+      if (!its.length || its.some(i => !(custos[normSku(i.sku)] > 0))) continue;
+      const custo = its.reduce((s, i) => s + custos[normSku(i.sku)] * (i.qtd || 1), 0);
+      const m = v.liquido - custo;
+      margem += m; bruto += v.bruto; n++;
+      for (const i of its) {
+        const parte = v.bruto ? (i.preco_unit * (i.qtd || 1)) / v.bruto : 1 / its.length;
+        const k = i.sku || i.titulo || "—";
+        const x = porSku[k] = porSku[k] || { sku: k, qty: 0, revenue: 0 };
+        x.qty += i.qtd || 1; x.revenue += m * parte;
+      }
+    }
+    return { margem, bruto, n, total, porSku };
+  };
+  const F = soma(vendas.filial), M = soma(vendas.matriz);
+  const tot = { margem: F.margem + M.margem, bruto: F.bruto + M.bruto, n: F.n + M.n, total: F.total + M.total };
+  const pct = (x) => x.bruto > 0 ? Math.round(x.margem / x.bruto * 100) : null;
+  const pT = pct(tot), corP = tot.margem < 0 ? "#ff3d3d" : pT >= 25 ? "#34c759" : "#ff9f0a";
+  const valorEl = card.children[1], tagEl = card.children[2];
+  if (!tot.n) {
+    valorEl.textContent = "—";
+    tagEl.innerHTML = `<span style="font-size:10px;color:${T.text3};">${tot.total ? `${tot.total} vendas aguardando o líquido` : "sem vendas no resumo ainda"}</span>`;
+    return;
+  }
+  valorEl.innerHTML = `<span>${fmtR0(tot.margem)}</span> <span style="display:inline-block;vertical-align:middle;margin-left:6px;padding:2px 8px;border-radius:6px;font-size:12px;font-weight:700;letter-spacing:0;background:${corP}1f;color:${corP};">${tot.margem < 0 ? "prejuízo" : pT + "%"}</span>`;
+  const conta = (nome, x) => x.n ? `${nome} ${fmtR0(x.margem)} · ${pct(x)}%` : `${nome} —`;
+  tagEl.innerHTML = `<div style="font-size:11px;color:${T.text2};">${conta("SP", F)} &nbsp;·&nbsp; ${conta("RS", M)}</div>
+    <div style="font-size:10px;color:${T.text3};margin-top:2px;">antes dos impostos · ${tot.n} de ${tot.total} vendas</div>`;
+  const lista = Object.values({ ...F.porSku, ...Object.fromEntries(Object.entries(M.porSku).map(([k, v]) => [k, F.porSku[k] ? { ...v, qty: v.qty + F.porSku[k].qty, revenue: v.revenue + F.porSku[k].revenue } : v])) })
+    .sort((a, b) => b.revenue - a.revenue).slice(0, 5);
+  const dr = card.querySelector(".dash-kpi-drawer > div");
+  if (dr) dr.innerHTML = `<div style="font-size:10px;font-weight:600;letter-spacing:.6px;text-transform:uppercase;color:${T.text2};margin-bottom:10px;">Mais lucrativos hoje</div>` +
+    (lista.length ? lista.map((x, i) => `<div style="display:flex;align-items:center;gap:10px;padding:8px 0;${i < lista.length - 1 ? `border-bottom:0.5px solid ${T.border};` : ""}">
+        <span style="font-size:11px;font-weight:700;width:18px;text-align:center;color:${i === 0 ? "#019391" : T.text2};">${i + 1}</span>
+        <span style="flex:1;min-width:0;font-size:12px;color:${T.text};overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${x.sku}</span>
+        <div style="text-align:right;"><div style="font-size:12px;font-weight:700;color:${T.text};">${fmtR0(x.revenue)}</div><div style="font-size:10px;color:${T.text3};">${x.qty} un</div></div>
+      </div>`).join("") : `<div style="font-size:11px;color:${T.text3};padding:8px 0;">Sem vendas com custo hoje</div>`);
+};
 
 // ── Notificações no celular (Web Push). A VPS (processo "avisos") manda; aqui o aparelho se inscreve. ──
 // /push_config/vapid_public (chave pública, gravada pela VPS) · /push_inscricoes/{usuario}/{id} · /push_prefs/{usuario}
