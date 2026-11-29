@@ -4194,7 +4194,7 @@ function renderDashboard(panel, color) {
 
   const vendasGrid = document.createElement("div");
   vendasGrid.className = "m-kpi-grid";
-  vendasGrid.style.cssText = "display:grid;grid-template-columns:1fr 1fr 1fr 1fr 0.75fr;gap:10px;margin-bottom:12px;";
+  vendasGrid.style.cssText = "display:grid;grid-template-columns:1fr 1fr 1fr 1.75fr;gap:10px;margin-top:20px;margin-bottom:12px;";
   // Card 1: Total consolidado hoje
   vendasGrid.appendChild(mkKpiCard(
     "dash-kpi-total",
@@ -4233,10 +4233,21 @@ function renderDashboard(panel, color) {
   // Lê o resumo do dia (/vendas_dia/{conta}/{hoje}, que a VPS mantém); vendas sem líquido ainda ou sem custo ficam de fora.
   {
     const COR_MARGEM = "#019391";
-    const cardM = mkKpiCard("dash-kpi-margem", "Lucro bruto hoje", "—", "antes dos impostos", COR_MARGEM + "18", COR_MARGEM, COR_MARGEM, [], "Mais lucrativos hoje");
-    vendasGrid.appendChild(cardM);
-    // Card 5: Margem de hoje (% do lucro bruto sobre o faturado), com SP e RS na etiqueta
-    vendasGrid.appendChild(mkKpiCard("dash-kpi-margem-pct", "Margem hoje", "—", "SP — · RS —", COR_MARGEM + "18", COR_MARGEM, COR_MARGEM, [], "Mais lucrativos hoje"));
+    // Lucro bruto e margem: dois cards ligados por uma barra "Resultado hoje" (fica no espaço acima da fileira,
+    // pra fileira não ficar mais alta só nesse ponto)
+    const grupo = document.createElement("div");
+    grupo.id = "dash-resultado";
+    grupo.style.cssText = "position:relative;display:grid;grid-template-columns:1fr 0.75fr;gap:10px;";
+    const cardM = mkKpiCard("dash-kpi-margem", "Lucro bruto", "—", "antes dos impostos", COR_MARGEM + "18", COR_MARGEM, COR_MARGEM, [], "Mais lucrativos hoje");
+    const cardP = mkKpiCard("dash-kpi-margem-pct", "Margem", "—", "SP — · RS —", COR_MARGEM + "18", COR_MARGEM, COR_MARGEM, [], "Mais lucrativos hoje");
+    for (const c of [cardM, cardP]) c.style.borderTop = `0.5px solid ${T.border}`;
+    grupo.append(cardM, cardP);
+    const barra = document.createElement("div");
+    barra.className = "dash-resultado-barra";
+    barra.style.cssText = `position:absolute;left:0;right:0;top:-18px;display:flex;align-items:center;gap:8px;pointer-events:none;`;
+    barra.innerHTML = `<span style="font-size:10px;font-weight:600;letter-spacing:.8px;text-transform:uppercase;color:${COR_MARGEM};white-space:nowrap;">Resultado hoje</span><div style="flex:1;height:2px;border-radius:2px;background:${COR_MARGEM};"></div>`;
+    grupo.appendChild(barra);
+    vendasGrid.appendChild(grupo);
     window._dashMargemDesenhar?.(cardM);
   }
   if (window._dashKpiAberto === "dash-kpi-sp") vendasGrid.classList.add("m-foco-sp");
