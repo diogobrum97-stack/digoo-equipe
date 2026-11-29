@@ -16570,6 +16570,27 @@ window._ofMargem = (conta, it, final, meli) => {
   return { m, pct: m / final, estimado };
 };
 
+// Troca de promoção: o ML deixa uma promoção nova como "programada" enquanto outra estiver ativa. Depois de entrar
+// (e o ML aceitar), encerra as outras iniciadas do anúncio pra nova passar a valer. Entra primeiro e encerra depois:
+// se o ML recusar a nova, o anúncio não fica sem promoção.
+window._ofEncerrarOutras = async (conta, token, BACKEND, itemId, alvo) => {
+  if (alvo.inicio && new Date(alvo.inicio).getTime() > Date.now()) return 0;   // começa no futuro: não mexe na atual
+  const r = await fetch(`${BACKEND}/api/ml-vendas?action=oferta-item-atual&conta=${conta}&item_id=${itemId}`);
+  const d = await r.json();
+  if (!d.ok) return 0;
+  const outras = (d.ofertas || []).filter(x => x.status === "started" && !(x.tipo === alvo.tipo && (x.promotion_id || "") === (alvo.promotion_id || "")));
+  let n = 0;
+  for (const x of outras) {
+    try {
+      const r2 = await fetch(`${BACKEND}/api/ml-vendas?action=sair-oferta`, { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token, item_id: itemId, promotion_id: x.promotion_id, tipo: x.tipo, offer_id: x.offer_id }) });
+      if ((await r2.json()).ok) n++;
+    } catch (e) {}
+  }
+  return n;
+};
+window._ofTemOutraAtiva = (it, o) => (it?.ofertas || []).some(x => x.status === "started" && !(x.tipo === o.tipo && (x.promotion_id || "") === (o.promotion_id || "")));
+
 window._renderOfertasML = async function(container, token, BACKEND, forcar) {
   const st = window.promState;
   const conta = st.conta;
@@ -16822,7 +16843,7 @@ window._renderOfertasML = async function(container, token, BACKEND, forcar) {
       : `<span style="color:${T.text2};">Você paga tudo</span>`;
     const key = `${it.item_id}|${idx}`;
     const btn = o.status === "candidate"
-      ? `<button data-of-acao="participar" data-of-key="${key}" style="font:600 11px Inter,sans-serif;padding:6px 12px;border-radius:7px;border:none;background:${azul};color:#fff;cursor:pointer;white-space:nowrap;">Participar</button>`
+      ? `<button data-of-acao="participar" data-of-key="${key}" title="${window._ofTemOutraAtiva(it, o) ? "Entra nesta e encerra a promoção ativa" : ""}" style="font:600 11px Inter,sans-serif;padding:6px 12px;border-radius:7px;border:none;background:${azul};color:#fff;cursor:pointer;white-space:nowrap;">${window._ofTemOutraAtiva(it, o) ? "Trocar" : "Participar"}</button>`
       : `<button data-of-acao="sair" data-of-key="${key}" style="font:600 11px Inter,sans-serif;padding:6px 12px;border-radius:7px;border:0.5px solid ${vermelho}66;background:transparent;color:${vermelho};cursor:pointer;white-space:nowrap;">Sair</button>`;
     if (celular) {
       // Celular: promoção compacta — selos, uma linha com nome · % · preço · quem paga, botão embaixo
@@ -16971,6 +16992,10 @@ window._renderOfertasML = async function(container, token, BACKEND, forcar) {
       });
       const d = await r.json();
       if (!d.ok) throw new Error((d.error || "Erro") + (d.causa ? " — " + d.causa : ""));
+      if (acao === "participar" && window._ofTemOutraAtiva(it, alvo)) {
+        b.textContent = "Encerrando a anterior...";
+        try { await window._ofEncerrarOutras(conta, token, BACKEND, itemId, alvo); } catch (e) {}
+      }
       // O ML aceitou: a linha muda na hora e o OPS confirma com o ML em 3, 8 e 20 s
       const pk = `${conta}|${itemId}|${alvo.promotion_id || ""}|${alvo.tipo}`;
       const futuro = alvo.inicio && new Date(alvo.inicio).getTime() > Date.now();
@@ -17612,7 +17637,12 @@ function renderListaPromocoes(container, promocoes, BACKEND, fmtVal, fmtData, to
       });
       const d2 = await r2.json();
       if (!d2.ok) throw new Error((d2.error || "Erro") + (d2.causa ? " — " + d2.causa : ""));
-      b.textContent = "✓ Participando";
+      let encerradas = 0;
+      if ((d.ofertas || []).some(x => x.status === "started" && !(x.tipo === alvo.tipo && (x.promotion_id || "") === (alvo.promotion_id || "")))) {
+        b.textContent = "Encerrando a anterior...";
+        try { encerradas = await window._ofEncerrarOutras(conta, token, BACKEND, itemId, alvo); } catch (e) {}
+      }
+      b.textContent = encerradas ? "✓ Participando (anterior encerrada)" : "✓ Participando";
       window._ofToast?.({ ok: true, titulo: "Entrou na campanha", l1: p.titulo, l2: fmtVal(PM.finalDe(alvo)) });
       setTimeout(() => window._ofertasMudou?.(conta, true), 1500);
     } catch (e) {
@@ -17734,7 +17764,7 @@ function renderListaPromocoes(container, promocoes, BACKEND, fmtVal, fmtData, to
         const comp = B.meli > 0;
         tituloS = comp ? "Dá pra ganhar mais: campanha compartilhada com o ML" : `Dá pra ganhar mais: ${B.oferta.nome || "oferta do ML"}`;
         textoS = comp ? `${pctComp}% de desconto pro comprador (${fmtVal(B.buyer)}), mas o ML banca ${Math.round(B.meli / p.preco_original * 100)}%.` : `${pctComp}% de desconto (${fmtVal(B.buyer)}).`;
-        botao = `<button onclick="window._promParticiparSug(${idx},this)" style="${btnSt}">Participar dessa campanha</button>`;
+        botao = `<button onclick="window._promParticiparSug(${idx},this)" style="${btnSt}">${_pAtiva(p) || p.promotion_id || p.tipo_promo ? "Trocar pra essa campanha" : "Participar dessa campanha"}</button>`;
       } else {
         tituloS = `Dá pra ganhar mais: desconto de ${B.desconto}%`;
         textoS = `Renovar com ${B.desconto}% (${fmtVal(B.buyer)}) em vez dos ${Math.round((1 - _pPreco(p) / p.preco_original) * 100)}% que estão valendo agora.`;
@@ -17851,8 +17881,9 @@ function renderListaPromocoes(container, promocoes, BACKEND, fmtVal, fmtData, to
       return { x, lucroUn, vDia, lucroDia: lucroUn != null ? lucroUn * vDia : null, nome, tags };
     });
     const melhor = linhas.filter(l => l.lucroDia != null && l.x.dias >= 2).reduce((a, b) => !a || b.lucroDia > a.lucroDia ? b : a, null);
+    const MOSTRA = 3, extra = linhas.length - MOSTRA;
     const corpo = linhas.map((l, i) => `
-      <div style="display:flex;justify-content:space-between;gap:10px;padding:10px 0;${i < linhas.length - 1 ? `border-bottom:0.5px solid ${T.border};` : ""}">
+      <div class="${i >= MOSTRA ? "prom-hist-extra" : ""}" style="${i >= MOSTRA ? "display:none;" : "display:flex;"}justify-content:space-between;gap:10px;padding:10px 0;${i < linhas.length - 1 ? `border-bottom:0.5px solid ${T.border};` : ""}">
         <div style="min-width:0;">
           <div style="font-size:13px;color:${T.text};font-weight:500;">${l.nome}${l.tags ? ` <span style="font-size:11px;font-weight:400;color:${T.text2};">· ${l.tags}</span>` : ""}</div>
           <div style="font-size:11px;color:${T.text2};margin-top:2px;">${fd(l.x.de)} a ${fd(l.x.ate)} · ${l.x.dias} ${l.x.dias === 1 ? "dia" : "dias"} · ${fmtVal(l.x.preco || 0)}</div>
@@ -17865,7 +17896,10 @@ function renderListaPromocoes(container, promocoes, BACKEND, fmtVal, fmtData, to
     return `<div style="background:${T.bg3};border:0.5px solid ${T.border};border-radius:12px;padding:16px 16px 10px;">
         <div style="font-size:12px;font-weight:600;color:${T.text2};margin:0 0 4px;">Histórico de promoções</div>
         <div style="font-size:11px;color:${T.text2};margin-bottom:4px;">Lucro por dia em cada período (em verde, o que rendeu mais). "Reconstruído" = antes do registro, agrupado pelo preço.</div>
-        ${corpo}</div>`;
+        ${corpo}
+        ${extra > 0 ? `<button onclick="const c=this.parentElement,ab=this.dataset.ab!=='1';c.querySelectorAll('.prom-hist-extra').forEach(e=>e.style.display=ab?'flex':'none');this.dataset.ab=ab?'1':'';this.textContent=ab?'Mostrar menos':'Ver histórico completo (${linhas.length})';"
+          style="width:100%;margin-top:6px;font-size:12px;padding:7px;border-radius:8px;border:0.5px solid ${T.border};background:transparent;color:${T.text2};cursor:pointer;">Ver histórico completo (${linhas.length})</button>` : ""}
+      </div>`;
   }
 
   // Painel lateral da análise: a grade de cards nunca muda de tamanho. O conteúdo é o mesmo da antiga
@@ -17905,6 +17939,7 @@ function renderListaPromocoes(container, promocoes, BACKEND, fmtVal, fmtData, to
     window._loadPromDrawer(itemId, idx);
   };
 
+  window._campCarregar?.();
   // Prazos de reposição por SKU: carrega uma vez e redesenha a análise aberta
   window._promRepCarregar().then(() => Object.keys(_promUltimo).forEach(i => { if (document.getElementById(`prom-drawer-${i}`)) _renderAnalisePromo(+i); }));
 
