@@ -4237,11 +4237,15 @@ function renderDashboard(panel, color) {
     // pra fileira não ficar mais alta só nesse ponto)
     const grupo = document.createElement("div");
     grupo.id = "dash-resultado";
-    grupo.style.cssText = "position:relative;display:grid;grid-template-columns:1fr 0.75fr;gap:10px;";
+    grupo.style.cssText = "position:relative;display:grid;grid-template-columns:minmax(0,1fr) 14px minmax(0,0.75fr);gap:0;align-items:stretch;";
     const cardM = mkKpiCard("dash-kpi-margem", "Lucro bruto", "—", "antes dos impostos", COR_MARGEM + "18", COR_MARGEM, COR_MARGEM, [], "Mais lucrativos hoje");
     const cardP = mkKpiCard("dash-kpi-margem-pct", "Margem", "—", "SP — · RS —", COR_MARGEM + "18", COR_MARGEM, COR_MARGEM, [], "Mais lucrativos hoje");
     for (const c of [cardM, cardP]) c.style.borderTop = `0.5px solid ${T.border}`;
-    grupo.append(cardM, cardP);
+    // ponte: um pedaço do próprio card atravessa o espaço (cobre as bordas laterais pra parecer uma peça só)
+    const ponte = document.createElement("div");
+    ponte.className = "dash-resultado-ponte";
+    ponte.style.cssText = `align-self:center;height:18px;margin:0 -1px;position:relative;z-index:1;background:${T.card};border-top:0.5px solid ${T.border};border-bottom:0.5px solid ${T.border};`;
+    grupo.append(cardM, ponte, cardP);
     const barra = document.createElement("div");
     barra.className = "dash-resultado-barra";
     barra.style.cssText = `position:absolute;left:0;right:0;top:-18px;display:flex;align-items:center;gap:8px;pointer-events:none;`;
