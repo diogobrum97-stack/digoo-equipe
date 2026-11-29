@@ -16871,7 +16871,9 @@ window.PromoMotor = (() => {
     const P = pontos(ctx.hist);
     if (!P.length || !ctx.base || !(ctx.base.buyer > 0) || ctx.base.lucroUn == null) return null;
     const R = ctx.reposicao || 15;
-    const lucroUn = (buyer, meli = 0) => ctx.base.lucroUn + (buyer - ctx.base.buyer) * ctx.fator + meli;
+    // base.meli = parte do ML que já estava no líquido medido (campanha ativa "com redução de tarifa"):
+    // cada opção soma só a diferença, senão a parte do ML entraria duas vezes
+    const lucroUn = (buyer, meli = 0) => ctx.base.lucroUn + (buyer - ctx.base.buyer) * ctx.fator + meli - (ctx.base.meli || 0);
     const opc = (o) => {
       const d = demanda(P, o.buyer);
       if (!d) return null;
@@ -17068,7 +17070,7 @@ function renderListaPromocoes(container, promocoes, BACKEND, fmtVal, fmtData, to
         <div class="m-prom-met" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;">
           <div style="background:${T.bg3};border-radius:8px;padding:10px;">
             <div style="font-size:10px;color:${T.text2};">Preço com desc.</div>
-            <div style="font-size:14px;font-weight:600;color:${T.text};margin-top:3px;">${fmtVal(p.preco_desconto)}</div>
+            <div style="font-size:14px;font-weight:600;color:${T.text};margin-top:3px;">${fmtVal(_pPreco(p))}</div>
             <div style="font-size:10px;color:${T.text2};text-decoration:line-through;">${fmtVal(p.preco_original)}</div>
           </div>
           <div style="background:${T.bg3};border-radius:8px;padding:10px;">
@@ -17126,6 +17128,37 @@ function renderListaPromocoes(container, promocoes, BACKEND, fmtVal, fmtData, to
   // e uma linha de resumo. A conta completa (lucro por venda × vendas por dia), o estoque e as sugestões
   // ficam na análise, que abre ao clicar no card. O período anterior vem do backend, reconstruído pelo
   // preço unitário dos pedidos; o lucro = líquido do resumo diário de vendas − custo do Bling.
+  // Promoção que está valendo no ML: uma campanha ativa passa na frente da sua promo programada.
+  function _pAtiva(p) {
+    const PM = window.PromoMotor, orig = p.preco_original;
+    const live = window._ofertasLive?.[window.promState.conta]?.itens?.[p.item_id];
+    const lista = live ? (Array.isArray(live.ofertas) ? live.ofertas : Object.values(live.ofertas || {})) : [];
+    // mesma regra da aba Ofertas: entre as iniciadas, vale a de menor preço; se for a sua promo, não há outra ativa
+    const iniciadas = lista.filter(x => x.status === "started" && PM.finalDe(x) > 0);
+    const o = iniciadas.length ? iniciadas.reduce((a, b) => PM.finalDe(b) < PM.finalDe(a) ? b : a) : null;
+    if (!o) return null;
+    const ehSua = (o.tipo === p.tipo_promo && (o.promotion_id || "") === (p.promotion_id || "")) || Math.abs(PM.finalDe(o) - p.preco_desconto) <= 0.01;
+    if (ehSua) return null;
+    const meli = PM.meliR(o, orig);
+    return { oferta: o, nome: o.nome || "campanha do ML", buyer: PM.finalDe(o), meli, pct: orig > 0 ? Math.round((1 - PM.finalDe(o) / orig) * 100) : null };
+  }
+  // Preço que o comprador vê agora (campanha ativa > preço do anúncio no ML > sua promo)
+  function _pPreco(p) {
+    const a = _pAtiva(p);
+    if (a) return a.buyer;
+    if (p.preco_ml > 0 && p.preco_ml < p.preco_desconto - 0.01) return p.preco_ml;
+    return p.preco_desconto;
+  }
+  // Aviso quando a sua promo não é a que está valendo
+  function _pAvisoAtiva(p) {
+    const a = _pAtiva(p);
+    if (a && Math.abs(a.buyer - p.preco_desconto) > 0.01)
+      return `Ativa no ML: ${a.nome} (${a.pct}%${a.meli > 0 ? ", compartilhada" : ""}) a ${fmtVal(a.buyer)} · sua promo de ${p.desconto_pct}% está programada`;
+    if (!a && p.preco_ml > 0 && p.preco_ml < p.preco_desconto - 0.01)
+      return `No ML está ${fmtVal(p.preco_ml)}: outra promoção está valendo no lugar da sua de ${p.desconto_pct}%`;
+    return "";
+  }
+
   const _promUltimo = {};
   const _pFmtN = (n, c = 1) => (Math.round((n || 0) * 10 ** c) / 10 ** c).toLocaleString("pt-BR");
   const _pFmtD = (iso) => { const d = new Date(iso); return isNaN(d) ? "—" : String(d.getDate()).padStart(2, "0") + "/" + String(d.getMonth() + 1).padStart(2, "0"); };
@@ -17190,7 +17223,7 @@ function renderListaPromocoes(container, promocoes, BACKEND, fmtVal, fmtData, to
       <div style="font-size:11px;color:${T.text2};margin-top:4px;">${preco}</div>
       <div style="font-size:11px;color:${T.text2};opacity:.75;">${datas}</div>`;
     const esquerda = `<div style="display:flex;justify-content:space-between;gap:8px;padding-right:12px;">
-        <div style="min-width:0;">${col("Nessa promo", c.vendasA, T.text, fmtVal(p.preco_desconto), `${_pFmtD(p.start_date)} a hoje · ${_pDias(c.diasA)}`)}</div>
+        <div style="min-width:0;">${col("Nessa promo", c.vendasA, T.text, fmtVal(_pPreco(p)), `${_pFmtD(p.start_date)} a hoje · ${_pDias(c.diasA)}`)}</div>
         <div style="text-align:right;align-self:center;">${seta}</div></div>`;
     const direita = ant
       ? `<div style="padding-left:12px;border-left:0.5px solid ${T.border};min-width:0;">${col(ant.era_promo === false ? "Preço cheio" : "Promo anterior", ant.vendas, T.text2, fmtVal(ant.preco), `${_pFmtD(ant.de)} a ${_pFmtD(ant.ate)} · ${_pDias(ant.dias)}`)}</div>`
@@ -17212,7 +17245,9 @@ function renderListaPromocoes(container, promocoes, BACKEND, fmtVal, fmtData, to
       resumo = `Vendendo ${vel}${c.semCusto ? " · sem custo no Bling" : ""}`;
     }
     const aberto = !!document.getElementById(`prom-drawer-${idx}`);   // análise aberta no painel lateral
+    const aviso = _pAvisoAtiva(p);
     box.innerHTML = `<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));">${esquerda}${direita}</div>
+      ${aviso ? `<div style="margin-top:10px;font-size:11px;color:${T.cAmarelo};line-height:1.5;">${aviso}</div>` : ""}
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:12px;padding:8px 12px;background:${T.card};border-radius:8px;">
         <span style="font-size:12px;color:${T.text};">${resumo}</span>
         <span id="prom-btn-analise-${idx}" style="font-size:11px;color:${T.text2};border:0.5px solid ${T.border};border-radius:6px;padding:5px 10px;white-space:nowrap;">Ver análise</span>
@@ -17229,13 +17264,17 @@ function renderListaPromocoes(container, promocoes, BACKEND, fmtVal, fmtData, to
     const PM = window.PromoMotor, orig = p.preco_original;
     const live = window._ofertasLive?.[window.promState.conta]?.itens?.[p.item_id];
     const lista = live ? (Array.isArray(live.ofertas) ? live.ofertas : Object.values(live.ofertas || {})) : [];
-    const iniciada = lista.find(o => o.status === "started");
+    const ativa = _pAtiva(p), precoAgora = _pPreco(p);
+    const baseBuyer = v.historico.find(h => h.atual)?.preco || precoAgora;
+    // se o preço médio medido é o da campanha ativa, a parte do ML já está dentro do lucro medido
+    const baseMeli = ativa && Math.abs(baseBuyer - ativa.buyer) / ativa.buyer <= 0.01 ? ativa.meli : 0;
     return {
       hist: v.historico, precoOriginal: orig, estoque: c.estoque, reposicao: window._promRepDe(p.sku),
       fator: PM.fator(live?.tipo_anuncio),
-      base: { buyer: v.historico.find(h => h.atual)?.preco || p.preco_desconto, lucroUn: L.unA },
-      atual: { buyer: p.preco_desconto, meli: iniciada ? PM.meliR(iniciada, orig) : 0 },
-      ofertas: lista.filter(o => o.status === "candidate" && PM.finalDe(o) > 0).map(o => ({ buyer: PM.finalDe(o), meli: PM.meliR(o, orig), oferta: o })),
+      base: { buyer: baseBuyer, lucroUn: L.unA, meli: baseMeli },
+      atual: { buyer: precoAgora, meli: ativa ? ativa.meli : 0 },
+      // mesma limpeza da aba Ofertas: relâmpago sem redução some quando existe a com redução
+      ofertas: lista.filter(o => o.status === "candidate" && PM.finalDe(o) > 0 && !(o.tipo === "LIGHTNING" && lista.some(x => x.tipo === "SMART_LIGHTNING" && x.status === "candidate"))).map(o => ({ buyer: PM.finalDe(o), meli: PM.meliR(o, orig), oferta: o })),
     };
   }
   window._promSug = {};
@@ -17338,7 +17377,7 @@ function renderListaPromocoes(container, promocoes, BACKEND, fmtVal, fmtData, to
       const vendaTxt = (t) => `${vdia(t)} por dia`;
       html += sec(`${tit("Como chegamos nisso")}
         ${passo(1, `${rotAnt} · ${fmtVal(ant.preco)}`, `Cada venda deixava ${_pRs(L.unB)} e vendia ${vendaTxt(c.taxaB)}`, `= ${_pRs(L.diaB)} de lucro por dia`)}
-        ${passo(2, `Promo atual · ${fmtVal(p.preco_desconto)}`, `Cada venda deixa ${_pRs(L.unA)} e vende ${vendaTxt(c.taxaA)}`, `= ${_pRs(L.diaA)} de lucro por dia`)}
+        ${passo(2, `Promo atual · ${fmtVal(_pPreco(p))}`, `Cada venda deixa ${_pRs(L.unA)} e vende ${vendaTxt(c.taxaA)}`, `= ${_pRs(L.diaA)} de lucro por dia`)}
         ${passo(3, "Diferença", `${_pRs(L.diaA)} − ${_pRs(L.diaB)} = ${_pRs(Math.abs(difDia))} ${mais ? "a mais" : "a menos"} por dia`, `× ${_pDias(c.diasA)} = <span style="font-weight:600;color:${corT};">${_pRs(Math.abs(difDia * c.diasA))} ${mais ? "a mais" : "a menos"}</span>`, true)}
         ${rodapeLucro}`);
     } else if (ant) {
@@ -17403,7 +17442,7 @@ function renderListaPromocoes(container, promocoes, BACKEND, fmtVal, fmtData, to
         botao = `<button onclick="window._promParticiparSug(${idx},this)" style="${btnSt}">Participar dessa campanha</button>`;
       } else {
         tituloS = `Dá pra ganhar mais: desconto de ${B.desconto}%`;
-        textoS = `Renovar com ${B.desconto}% (${fmtVal(B.buyer)}) em vez de ${p.desconto_pct}%.`;
+        textoS = `Renovar com ${B.desconto}% (${fmtVal(B.buyer)}) em vez dos ${Math.round((1 - _pPreco(p) / p.preco_original) * 100)}% que estão valendo agora.`;
         botao = `<button onclick="window._promUsarDesconto(${idx},${B.desconto})" style="${btnSt}">Renovar com ${B.desconto}%</button>`;
       }
       textoS += ` Deve render <span style="font-weight:600;color:${T.cVerde};">~${_pRs(Math.round(S.ganho / 10) * 10)} a mais</span> que a promo atual até a reposição (${_pDias(S.R)}).`;
@@ -17444,7 +17483,7 @@ function renderListaPromocoes(container, promocoes, BACKEND, fmtVal, fmtData, to
     if (!S && L && L.lp != null && Math.abs(L.lp) >= 10 && ant) {
       if (L.diaB > L.diaA) {
         sug.push(item("↻", `Se você ${b("repõe")} esse produto: voltar pra perto de ${fmtVal(ant.preco)} rendia ${_pRs(L.diaB - L.diaA)}/dia a mais.`));
-        if (L.unA > L.unB) sug.push(item("▢", `Se ${b("não vai repor")} tão cedo: manter ${fmtVal(p.preco_desconto)}. Cada venda rende ${_pRs(L.unA - L.unB)} a mais${c.estoque ? ` e as ${c.estoque} un tendem a sair de qualquer jeito` : ""}.`));
+        if (L.unA > L.unB) sug.push(item("▢", `Se ${b("não vai repor")} tão cedo: manter ${fmtVal(_pPreco(p))}. Cada venda rende ${_pRs(L.unA - L.unB)} a mais${c.estoque ? ` e as ${c.estoque} un tendem a sair de qualquer jeito` : ""}.`));
       } else {
         sug.push(item("✓", `O preço atual rende ${_pRs(L.diaA - L.diaB)}/dia a mais que o anterior: vale manter na renovação.`));
         if (L.unA < L.unB && cobA != null && cobA > 60) sug.push(item("▢", `Se ${b("não vai repor")} tão cedo: o estoque dura ${_pDias(cobA)} e o preço anterior rendia ${_pRs(L.unB - L.unA)} a mais por venda. Dá pra subir um pouco sem pressa.`));
