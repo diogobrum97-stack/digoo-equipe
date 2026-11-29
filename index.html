@@ -16930,16 +16930,20 @@ window._renderOfertasML = async function(container, token, BACKEND, forcar) {
 // backend reconstrói dos pedidos) e quanto lucro cada opção deixa até a próxima reposição.
 // Usado pelo painel de análise (sugestão única) e pelos modais de nova promoção e de renovar.
 window.PromoMotor = (() => {
-  // Faixas de preço → pontos preço × vendas/dia.
+  // Faixas de preço → pontos preço × vendas/dia, de TODO o histórico (promoções suas, compartilhadas e sem promoção).
   // · faixa com 2+ dias e 2+ vendas, ou recente (ex.: voltou ao preço cheio hoje) com 5+ vendas; taxa com no mínimo 1 dia
-  // · Black Friday infla as vendas: a taxa do período é reduzida em até 35% conforme a parte dele que caiu na semana
-  // · campanhas do ML (registro de promoções) têm vitrine própria: se há 2+ pontos fora de campanha, elas ficam de fora
+  // · Black Friday infla as vendas: a taxa é reduzida em até 35% conforme a parte do período que caiu na semana
+  // · peso = raiz do nº de vendas (mais vendas, ritmo mais confiável) × recência (cai pela metade a cada 14 dias,
+  //   contados do meio do período): o comportamento atual do anúncio manda, e período longo não abafa o resto
   // · preços quase iguais (1,5%) viram um ponto
   function pontos(hist) {
-    let ps = (hist || []).filter(h => h.preco > 0 && ((h.dias >= 2 && h.vendas >= 2) || (h.vendas >= 5 && h.dias > 0)))
-      .map(h => ({ p: h.preco, v: h.vendas / Math.max(1, h.dias) * (1 - 0.35 * (Number(h.bf) || 0)), w: Math.max(0.5, h.dias), camp: !!h.campanha }));
-    if (ps.filter(x => !x.camp).length >= 2) ps = ps.filter(x => !x.camp);
-    ps.sort((a, b) => a.p - b.p);
+    const agora = Date.now();
+    const ps = (hist || []).filter(h => h.preco > 0 && ((h.dias >= 2 && h.vendas >= 2) || (h.vendas >= 5 && h.dias > 0)))
+      .map(h => {
+        const idade = h.ate ? Math.max(0, (agora - new Date(h.ate).getTime()) / 864e5 + (h.dias || 0) / 2) : (h.dias || 0) / 2;
+        return { p: h.preco, v: h.vendas / Math.max(1, h.dias) * (1 - 0.35 * (Number(h.bf) || 0)), w: Math.sqrt(Math.max(1, h.vendas)) * Math.pow(0.5, idade / 14) };
+      })
+      .sort((a, b) => a.p - b.p);
     const m = [];
     for (const x of ps) {
       const u = m.at(-1);
@@ -16948,31 +16952,36 @@ window.PromoMotor = (() => {
     }
     return m;
   }
-  // Vendas/dia estimadas num preço: passa pelos preços já praticados e liga um ao outro (escala log). Se um preço
-  // maior vendeu mais que o vizinho mais barato (ruído, época), o trecho fica plano. Fora dos preços praticados,
-  // segue a inclinação da ponta, limitada (elasticidade entre −4 e −0,3). `boa` = até 3% fora; `dentro` = entre eles.
-  function demanda(P, p) {
-    const r = demandaBruta(P, p);
-    if (!r) return null;
-    // preço menor nunca vende menos que um preço maior já praticado (períodos antigos fracos não afundam a curva)
-    const piso = P.filter(x => x.p >= p * 1.005).reduce((m, x) => Math.max(m, x.v), 0);
-    return piso > r.v ? { ...r, v: piso } : r;
+  // Tendência: preço maior vende menos. Pontos que contrariam (ex.: um período antigo fraco no meio) são juntados
+  // pela média ponderada com o vizinho, sem derrubar a curva. Fica uma escada de blocos que desce com o preço.
+  function tendencia(P) {
+    const B = [];
+    for (const x of P) {
+      B.push({ p: x.p, v: x.v, w: x.w, lo: x.p, hi: x.p });
+      while (B.length > 1 && B.at(-2).v < B.at(-1).v) {
+        const b = B.pop(), a = B.pop(), w = a.w + b.w;
+        B.push({ p: Math.exp((Math.log(a.p) * a.w + Math.log(b.p) * b.w) / w), v: (a.v * a.w + b.v * b.w) / w, w, lo: a.lo, hi: b.hi });
+      }
+    }
+    return B;
   }
-  function demandaBruta(P, p) {
+  // Vendas/dia estimadas num preço, pela tendência (interpolação em escala log entre os blocos). Fora dos preços
+  // praticados, segue a inclinação da ponta, limitada (elasticidade entre −4 e −0,3).
+  // `boa` = até 3% fora dos preços praticados; `dentro` = entre eles; `tendencia` = a mais de 5% de qualquer preço praticado.
+  function demanda(P, p) {
     if (!P.length || !(p > 0)) return null;
+    const lo = P[0].p, hi = P.at(-1).p;
+    const perto = P.some(x => Math.abs(x.p - p) / x.p <= 0.05);
+    const base = { boa: p >= lo * 0.97 && p <= hi * 1.03, dentro: p >= lo * 0.995 && p <= hi * 1.005, tendencia: !perto };
+    const B = tendencia(P);
     const clampE = (e) => Math.max(-4, Math.min(-0.3, isFinite(e) ? e : -2));
-    const incl = (a, b) => Math.log(b.v / a.v) / Math.log(b.p / a.p);
-    const lo = P[0], hi = P.at(-1);
-    const igual = P.find(x => Math.abs(x.p - p) / x.p <= 0.005);
-    if (igual) return { v: igual.v, boa: true, dentro: true };
-    if (P.length === 1) return { v: lo.v * Math.pow(p / lo.p, -2), boa: Math.abs(p / lo.p - 1) <= 0.03, dentro: false };
-    if (p < lo.p) return { v: Math.min(lo.v * Math.pow(p / lo.p, clampE(incl(lo, P[1]))), lo.v * 2), boa: p >= lo.p * 0.97, dentro: false };
-    if (p > hi.p) return { v: hi.v * Math.pow(p / hi.p, clampE(incl(P.at(-2), hi))), boa: p <= hi.p * 1.03, dentro: false };
-    for (let i = 0; i < P.length - 1; i++) {
-      const a = P[i], b = P[i + 1];
-      if (p > b.p) continue;
-      if (b.v > a.v) return { v: (a.v * a.w + b.v * b.w) / (a.w + b.w), boa: true, dentro: true };
-      return { v: a.v * Math.pow(p / a.p, incl(a, b)), boa: true, dentro: true };
+    const incl = (a, b) => b.p === a.p ? -2 : Math.log(b.v / a.v) / Math.log(b.p / a.p);
+    if (B.length === 1) return { ...base, v: B[0].v * (p >= B[0].lo && p <= B[0].hi ? 1 : Math.pow(p / B[0].p, -2)) };
+    if (p <= B[0].p) return { ...base, v: Math.min(B[0].v * Math.pow(p / B[0].p, clampE(incl(B[0], B[1]))), B[0].v * 2) };
+    if (p >= B.at(-1).p) return { ...base, v: B.at(-1).v * Math.pow(p / B.at(-1).p, clampE(incl(B.at(-2), B.at(-1)))) };
+    for (let i = 0; i < B.length - 1; i++) {
+      const a = B[i], b = B[i + 1];
+      if (p <= b.p) return { ...base, v: a.v * Math.pow(p / a.p, Math.min(0, incl(a, b))) };
     }
     return null;
   }
@@ -17018,12 +17027,13 @@ window.PromoMotor = (() => {
     const difFrete = (buyer) => { const fb = freteBase, fn = freteDe(ctx, buyer); return fb && fn ? fb.v - fn.v : 0; };
     const lucroUn = (buyer, meli = 0) => ctx.base.lucroUn + (buyer - ctx.base.buyer) * ctx.fator + meli - (ctx.base.meli || 0) + difFrete(buyer);
     const opc = (o) => {
-      const d = demanda(P, o.buyer);
-      if (!d) return null;
+      const d0 = demanda(P, o.buyer);
+      if (!d0) return null;
+      const d = o.vObs > 0 ? { ...d0, v: o.vObs, boa: true } : d0;
       const un = lucroUn(o.buyer, o.meli || 0);
       const ateRepor = d.v * R;
       const vendas = ctx.estoque != null ? Math.min(ctx.estoque, ateRepor) : ateRepor;
-      return { ...o, v: d.v, boa: d.boa, dentro: d.dentro, un, total: un * vendas, dura: ctx.estoque != null && d.v > 0 ? ctx.estoque / d.v : null };
+      return { ...o, v: d.v, boa: d.boa, dentro: d.dentro, tendencia: !o.vObs && d.tendencia, un, total: un * vendas, dura: ctx.estoque != null && d.v > 0 ? ctx.estoque / d.v : null };
     };
     return { P, R, opc, lucroUn, degrau: (p) => degrau(ctx, p, (x) => lucroUn(x)) };
   }
@@ -17068,7 +17078,8 @@ window.PromoMotor = (() => {
     M = M || modelo(ctx);
     if (!M || !ctx.atual || !(ctx.atual.buyer > 0)) return null;
     const pc = ctx.atual.buyer, hi = Math.max(...M.P.map(x => x.p));
-    const dA = demanda(M.P, pc);
+    const dA0 = demanda(M.P, pc);
+    const dA = ctx.atual.vObs > 0 ? { v: ctx.atual.vObs } : dA0;
     if (!dA || !(dA.v > 0)) return null;
     const unA = M.lucroUn(pc, ctx.atual.meli || 0), diaA = unA * dA.v;
     const cob = ctx.estoque != null ? ctx.estoque / dA.v : null, R = ctx.reposicao || 15;
@@ -17141,7 +17152,7 @@ window._promEstimativaHTML = (ctx, buyer) => {
   const fraco = o && !o.boa;
   return `<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
       ${k("Preço final", rs(buyer))}${k("Lucro por venda", o ? rs(o.un) + pctTxt : "—")}
-      ${k("Vendas estimadas", !o ? "—" : fraco ? "sem histórico nesse preço" : `~${(Math.round(o.v * 10) / 10).toLocaleString("pt-BR")}/dia`, fraco)}${k("Estoque dura", !o || o.dura == null ? "—" : fraco ? "sem histórico nesse preço" : o.dura > 365 ? "mais de 1 ano" : `~${Math.max(1, Math.round(o.dura))} dias`, fraco)}
+      ${k("Vendas estimadas", !o ? "—" : fraco ? "sem histórico nesse preço" : `~${(Math.round(o.v * 10) / 10).toLocaleString("pt-BR")}/dia${o.tendencia ? ` <span style="font-size:10px;font-weight:400;color:${T.text2};">pela tendência</span>` : ""}`, fraco)}${k("Estoque dura", !o || o.dura == null ? "—" : fraco ? "sem histórico nesse preço" : o.dura > 365 ? "mais de 1 ano" : `~${Math.max(1, Math.round(o.dura))} dias`, fraco)}
     </div>
     <div style="margin-top:8px;padding:10px 12px;border-radius:8px;background:${ver.cor}14;border:0.5px solid ${ver.cor}55;color:${ver.cor};font-size:12px;line-height:1.6;">${ver.txt}</div>`;
 };
@@ -17466,7 +17477,8 @@ function renderListaPromocoes(container, promocoes, BACKEND, fmtVal, fmtData, to
       hist: v.historico, precoOriginal: orig, estoque: c.estoque, reposicao: window._promRepDe(p.sku), fretes: v.fretes || {},
       fator: PM.fator(live?.tipo_anuncio),
       base: { buyer: baseBuyer, lucroUn: L.unA, meli: baseMeli },
-      atual: { buyer: precoAgora, meli: ativa ? ativa.meli : 0 },
+      atual: { buyer: precoAgora, meli: ativa ? ativa.meli : 0,
+        vObs: !v.aguardando && c.taxaA > 0 ? c.taxaA * (1 - 0.35 * (Number(v.historico.find(h => h.atual)?.bf) || 0)) : null },
       // mesma limpeza da aba Ofertas: relâmpago sem redução some quando existe a com redução
       ofertas: lista.filter(o => o.status === "candidate" && PM.finalDe(o) > 0 && !(o.tipo === "LIGHTNING" && lista.some(x => x.tipo === "SMART_LIGHTNING" && x.status === "candidate"))).map(o => ({ buyer: PM.finalDe(o), meli: PM.meliR(o, orig), oferta: o })),
     };
