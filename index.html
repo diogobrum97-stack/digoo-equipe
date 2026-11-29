@@ -4194,7 +4194,7 @@ function renderDashboard(panel, color) {
 
   const vendasGrid = document.createElement("div");
   vendasGrid.className = "m-kpi-grid";
-  vendasGrid.style.cssText = "display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:10px;margin-bottom:12px;";
+  vendasGrid.style.cssText = "display:grid;grid-template-columns:1fr 1fr 1fr 1fr 0.75fr;gap:10px;margin-bottom:12px;";
   // Card 1: Total consolidado hoje
   vendasGrid.appendChild(mkKpiCard(
     "dash-kpi-total",
@@ -4233,8 +4233,10 @@ function renderDashboard(panel, color) {
   // Lê o resumo do dia (/vendas_dia/{conta}/{hoje}, que a VPS mantém); vendas sem líquido ainda ou sem custo ficam de fora.
   {
     const COR_MARGEM = "#019391";
-    const cardM = mkKpiCard("dash-kpi-margem", "Lucro bruto hoje", "—", "antes dos impostos · SP + RS", COR_MARGEM + "18", COR_MARGEM, COR_MARGEM, [], "Mais lucrativos hoje");
+    const cardM = mkKpiCard("dash-kpi-margem", "Lucro bruto hoje", "—", "antes dos impostos", COR_MARGEM + "18", COR_MARGEM, COR_MARGEM, [], "Mais lucrativos hoje");
     vendasGrid.appendChild(cardM);
+    // Card 5: Margem de hoje (% do lucro bruto sobre o faturado), com SP e RS na etiqueta
+    vendasGrid.appendChild(mkKpiCard("dash-kpi-margem-pct", "Margem hoje", "—", "SP — · RS —", COR_MARGEM + "18", COR_MARGEM, COR_MARGEM, [], "Mais lucrativos hoje"));
     window._dashMargemDesenhar?.(cardM);
   }
   if (window._dashKpiAberto === "dash-kpi-sp") vendasGrid.classList.add("m-foco-sp");
@@ -15615,7 +15617,9 @@ window._dashMargemDesenhar = async (card) => {
   // Card dividido: à esquerda o lucro bruto (R$) com a mesma estrutura dos outros cards (rótulo, valor e etiqueta
   // na mesma altura); à direita a margem (%), centralizada na largura e na altura da sua metade.
   // SP, RS e quantas vendas entraram ficam no clique, junto com os mais lucrativos.
-  const res = { dia: hoje, n: tot.n, valor: tot.n ? fmtR0(tot.margem) : "—", pct: !tot.n ? "—" : tot.margem < 0 ? "prejuízo" : `${pT}%`, cor: tot.n ? corP : T.text2, drawer: null };
+  const pc = (x) => x.n ? `${pct(x)}%` : "—";
+  const res = { dia: hoje, n: tot.n, valor: tot.n ? fmtR0(tot.margem) : "—", pct: !tot.n ? "—" : tot.margem < 0 ? "prejuízo" : `${pT}%`, cor: tot.n ? corP : T.text2,
+    tag: `SP ${pc(F)} · RS ${pc(M)}`, drawer: null };
   if (tot.n) {
     const conta = (x) => x.n ? `${fmtR0(x.margem)} · ${pct(x)}%` : "—";
     const resumoContas = `<div style="font-size:12px;color:${T.text};">
@@ -15641,26 +15645,13 @@ window._dashMargemDesenhar = async (card) => {
 
 // Escreve o resultado no card (lucro bruto à esquerda, margem à direita e o detalhe na gaveta)
 window._dashMargemAplicar = (card, res) => {
-  const valorEl = card.children[1];
-  card.style.position = "relative";
-  let lado = card.querySelector(".dash-margem-lado");
-  if (!lado) {
-    lado = document.createElement("div");
-    lado.className = "dash-margem-lado";
-    lado.style.cssText = `position:absolute;left:50%;right:0;top:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;`;
-    lado.innerHTML = `<div class="dash-margem-div" style="position:absolute;left:0;top:14px;bottom:14px;width:0.5px;background:${T.border};"></div>
-      <div style="font-size:10px;font-weight:600;letter-spacing:.8px;text-transform:uppercase;color:${T.text3};margin-bottom:3px;">Margem</div>
-      <div class="dash-margem-pct" style="font-size:24px;font-weight:800;letter-spacing:-1px;line-height:1;"></div>`;
-    card.appendChild(lado);
+  if (card.children[1]) card.children[1].textContent = res.valor;
+  const cp = card.parentElement?.querySelector("#dash-kpi-margem-pct") || document.getElementById("dash-kpi-margem-pct");
+  if (cp) {
+    cp.children[1].textContent = res.pct; cp.children[1].style.color = res.cor;
+    const tag = cp.children[2]?.querySelector("span"); if (tag && res.tag) tag.textContent = res.tag;
   }
-  // a metade da margem ocupa só a parte de cima do card (não desce junto quando a lista abre)
-  const tag = card.children[2]; if (tag && tag.offsetHeight) lado.style.height = (tag.offsetTop + tag.offsetHeight + 14) + "px";
-  else requestAnimationFrame(() => { const t = card.children[2]; if (t) lado.style.height = (t.offsetTop + t.offsetHeight + 14) + "px"; });
-  if (valorEl) valorEl.textContent = res.valor;
-  const pctEl = lado.querySelector(".dash-margem-pct");
-  pctEl.textContent = res.pct; pctEl.style.color = res.cor;
-  const dr = card.querySelector(".dash-kpi-drawer > div");
-  if (dr && res.drawer) dr.innerHTML = res.drawer;
+  for (const c of [card, cp]) { const dr = c?.querySelector(".dash-kpi-drawer > div"); if (dr && res.drawer) dr.innerHTML = res.drawer; }
 };
 
 // ── Notificações no celular (Web Push). A VPS (processo "avisos") manda; aqui o aparelho se inscreve. ──
