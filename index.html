@@ -16930,13 +16930,16 @@ window._renderOfertasML = async function(container, token, BACKEND, forcar) {
 // backend reconstrói dos pedidos) e quanto lucro cada opção deixa até a próxima reposição.
 // Usado pelo painel de análise (sugestão única) e pelos modais de nova promoção e de renovar.
 window.PromoMotor = (() => {
-  // Faixas de preço → pontos preço × vendas/dia. Black Friday pesa 30%; preços quase iguais (1,5%) viram um ponto.
+  // Faixas de preço → pontos preço × vendas/dia.
+  // · faixa com 2+ dias e 2+ vendas, ou recente (ex.: voltou ao preço cheio hoje) com 5+ vendas; taxa com no mínimo 1 dia
+  // · Black Friday infla as vendas: a taxa do período é reduzida em até 35% conforme a parte dele que caiu na semana
+  // · campanhas do ML (registro de promoções) têm vitrine própria: se há 2+ pontos fora de campanha, elas ficam de fora
+  // · preços quase iguais (1,5%) viram um ponto
   function pontos(hist) {
-    // faixa com 2+ dias e 2+ vendas, ou recente (ex.: voltou ao preço cheio hoje) com 5+ vendas;
-    // a taxa usa no mínimo 1 dia, senão 13 vendas em meio dia virariam 26/dia
-    const ps = (hist || []).filter(h => h.preco > 0 && ((h.dias >= 2 && h.vendas >= 2) || (h.vendas >= 5 && h.dias > 0)))
-      .map(h => ({ p: h.preco, v: h.vendas / Math.max(1, h.dias), w: Math.max(0.5, h.dias) * (1 - 0.7 * (Number(h.bf) || 0)) }))
-      .sort((a, b) => a.p - b.p);
+    let ps = (hist || []).filter(h => h.preco > 0 && ((h.dias >= 2 && h.vendas >= 2) || (h.vendas >= 5 && h.dias > 0)))
+      .map(h => ({ p: h.preco, v: h.vendas / Math.max(1, h.dias) * (1 - 0.35 * (Number(h.bf) || 0)), w: Math.max(0.5, h.dias), camp: !!h.campanha }));
+    if (ps.filter(x => !x.camp).length >= 2) ps = ps.filter(x => !x.camp);
+    ps.sort((a, b) => a.p - b.p);
     const m = [];
     for (const x of ps) {
       const u = m.at(-1);
@@ -16945,20 +16948,26 @@ window.PromoMotor = (() => {
     }
     return m;
   }
-  // Curva de demanda local: pra cada preço, ajusta vendas/dia = a × preço^e com os pontos de preço PRÓXIMOS pesando
-  // mais (peso cai pela metade a ~18% de distância). Assim um preço cheio distante não distorce a estimativa perto
-  // da promo. A elasticidade e fica entre −8 e −0,3: preço maior vende menos, sem forçar dados que mostram o contrário.
-  // `boa` = até 3% fora dos preços já praticados; `dentro` = entre eles.
+  // Vendas/dia estimadas num preço: passa pelos preços já praticados e liga um ao outro (escala log). Se um preço
+  // maior vendeu mais que o vizinho mais barato (ruído, época), o trecho fica plano. Fora dos preços praticados,
+  // segue a inclinação da ponta, limitada (elasticidade entre −4 e −0,3). `boa` = até 3% fora; `dentro` = entre eles.
   function demanda(P, p) {
     if (!P.length || !(p > 0)) return null;
-    const x0 = Math.log(p), lo = Math.min(...P.map(x => x.p)), hi = Math.max(...P.map(x => x.p));
-    const ks = P.map(x => ({ x: Math.log(x.p), y: Math.log(x.v), k: x.w * Math.exp(-0.5 * ((Math.log(x.p) - x0) / 0.15) ** 2) }));
-    let K = ks.reduce((s, q) => s + q.k, 0);
-    if (K < 1e-9) { ks.forEach(q => q.k = Math.exp(-Math.abs(q.x - x0) * 10)); K = ks.reduce((s, q) => s + q.k, 0); }
-    const mx = ks.reduce((s, q) => s + q.k * q.x, 0) / K, my = ks.reduce((s, q) => s + q.k * q.y, 0) / K;
-    const sxx = ks.reduce((s, q) => s + q.k * (q.x - mx) ** 2, 0), sxy = ks.reduce((s, q) => s + q.k * (q.x - mx) * (q.y - my), 0);
-    const e = sxx > 1e-6 * K ? Math.max(-8, Math.min(-0.3, sxy / sxx)) : -2;
-    return { v: Math.exp(my + e * (x0 - mx)), boa: p >= lo * 0.97 && p <= hi * 1.03, dentro: p >= lo * 0.995 && p <= hi * 1.005, e };
+    const clampE = (e) => Math.max(-4, Math.min(-0.3, isFinite(e) ? e : -2));
+    const incl = (a, b) => Math.log(b.v / a.v) / Math.log(b.p / a.p);
+    const lo = P[0], hi = P.at(-1);
+    const igual = P.find(x => Math.abs(x.p - p) / x.p <= 0.005);
+    if (igual) return { v: igual.v, boa: true, dentro: true };
+    if (P.length === 1) return { v: lo.v * Math.pow(p / lo.p, -2), boa: Math.abs(p / lo.p - 1) <= 0.03, dentro: false };
+    if (p < lo.p) return { v: Math.min(lo.v * Math.pow(p / lo.p, clampE(incl(lo, P[1]))), lo.v * 2), boa: p >= lo.p * 0.97, dentro: false };
+    if (p > hi.p) return { v: hi.v * Math.pow(p / hi.p, clampE(incl(P.at(-2), hi))), boa: p <= hi.p * 1.03, dentro: false };
+    for (let i = 0; i < P.length - 1; i++) {
+      const a = P[i], b = P[i + 1];
+      if (p > b.p) continue;
+      if (b.v > a.v) return { v: (a.v * a.w + b.v * b.w) / (a.w + b.w), boa: true, dentro: true };
+      return { v: a.v * Math.pow(p / a.p, incl(a, b)), boa: true, dentro: true };
+    }
+    return null;
   }
   // Quanto de cada real a mais no preço sobra depois da tarifa do ML (Premium cobra mais que Clássico)
   const fator = (tipoAnuncio) => tipoAnuncio === "gold_pro" ? 0.82 : tipoAnuncio === "gold_special" ? 0.87 : 0.85;
@@ -17045,7 +17054,34 @@ window.PromoMotor = (() => {
     }
     return { atual, best, ganho: atual ? best.total - atual.total : null, R: M.R };
   }
-  return { pontos, demanda, fator, finalDe, meliR, modelo, melhorPropria, sugerir, freteDe, faixaDe };
+  // Teste de preço: quando o anúncio vende bem no maior preço que já praticou (ou o estoque não chega até a
+  // reposição), sugere subir ~7% (terminando em ,90) por 3 dias e diz quantas vendas por dia precisa pra valer.
+  // ctx.atual = preço que vale agora; ctx.teto = maior preço permitido (em promoção, o preço cheio).
+  function testePreco(ctx, M) {
+    M = M || modelo(ctx);
+    if (!M || !ctx.atual || !(ctx.atual.buyer > 0)) return null;
+    const pc = ctx.atual.buyer, hi = Math.max(...M.P.map(x => x.p));
+    const dA = demanda(M.P, pc);
+    if (!dA || !(dA.v > 0)) return null;
+    const unA = M.lucroUn(pc, ctx.atual.meli || 0), diaA = unA * dA.v;
+    const cob = ctx.estoque != null ? ctx.estoque / dA.v : null, R = ctx.reposicao || 15;
+    const estoqueCurto = cob != null && cob < R * 0.9;
+    if (pc < hi * 0.98 && !estoqueCurto) return null;
+    // tenta +7%, +4% e +2%; se o histórico já mostra que nesse preço vende menos que o necessário, tenta um passo menor
+    for (const passo of [1.07, 1.04, 1.02]) {
+      let alvo = Math.floor(pc * passo) + 0.9;
+      if (alvo < pc + 0.5) alvo = Math.round((pc + 1) * 100) / 100;
+      if (ctx.teto > 0 && alvo > ctx.teto) alvo = ctx.teto;
+      if (!(alvo > pc + 0.01)) continue;
+      const unT = M.lucroUn(alvo, 0);
+      if (!(unT > unA) || !(diaA > 0)) continue;
+      const minV = diaA / unT, dT = demanda(M.P, alvo);
+      if (dT?.dentro && dT.v < minV) continue;
+      return { preco: alvo, minV, vAtual: dA.v, unT, unA, ganhoDia: (unT - unA) * dA.v, estoqueCurto, cob };
+    }
+    return null;
+  }
+  return { pontos, demanda, fator, finalDe, meliR, modelo, melhorPropria, sugerir, freteDe, faixaDe, testePreco };
 })();
 
 // Prazo de reposição por SKU (padrão 15 dias), guardado em /promo_reposicao/{sku}
@@ -17144,7 +17180,12 @@ window._promoCarregarSugestao = async (p, jaTentouBling) => {
       <input id="promo-rep" type="number" min="1" max="180" value="${ctx.reposicao}" style="width:60px;padding:5px 8px;border-radius:6px;border:0.5px solid ${T.border};background:${T.card};color:${T.text};font-size:12px;"> dias</div>`;
     box().innerHTML = `<div style="font-size:11px;color:${T.text2};">Sugestão</div>
       <div style="font-size:16px;font-weight:600;color:${T.text};margin-top:4px;">Manter sem promoção · ${rs(best.buyer)}</div>
-      <div style="font-size:12px;color:${T.text2};line-height:1.6;margin-top:4px;">Pelo histórico, nenhum desconto rende mais que o preço cheio até a reposição: vende ~${(Math.round(best.v * 10) / 10).toLocaleString("pt-BR")}/dia e cada venda deixa ${rs(best.un)} (${Math.round(best.un / best.buyer * 100)}%).</div>${rep0}`;
+      <div style="font-size:12px;color:${T.text2};line-height:1.6;margin-top:4px;">Pelo histórico, nenhum desconto rende mais que o preço cheio até a reposição: vende ~${(Math.round(best.v * 10) / 10).toLocaleString("pt-BR")}/dia e cada venda deixa ${rs(best.un)} (${Math.round(best.un / best.buyer * 100)}%).</div>${(() => {
+        const TP = window.PromoMotor.testePreco({ ...ctx, atual: { buyer: p.preco, meli: 0 } });
+        if (!TP) return "";
+        const vd = (x) => (Math.round(x * 10) / 10).toLocaleString("pt-BR");
+        return `<div style="margin-top:10px;padding:10px 12px;border-radius:8px;border:0.5px solid ${T.cAzul}66;font-size:12px;color:${T.text};line-height:1.6;">${TP.estoqueCurto ? "O estoque acaba antes da reposição nesse ritmo. " : "Vende bem no preço cheio. "}Dá pra testar subir o preço do anúncio pra <b>${rs(TP.preco)}</b> por 3 dias: cada venda deixa ${rs(TP.unT)} (${Math.round(TP.unT / TP.preco * 100)}%). Precisa vender pelo menos <b>${vd(TP.minV)}/dia</b> pra valer (hoje ~${vd(TP.vAtual)}/dia).</div>`;
+      })()}${rep0}`;
     const inp0 = document.getElementById("promo-rep");
     if (inp0) inp0.addEventListener("change", () => { const n = Math.round(Number(inp0.value)); if (!(n > 0)) return; window._promRepSalvar(p.sku, n); ctx.reposicao = n; window._promoCarregarSugestao(p); window._promoAtualizarPreview(); });
     window._promoAtualizarPreview();
@@ -17621,7 +17662,22 @@ function renderListaPromocoes(container, promocoes, BACKEND, fmtVal, fmtData, to
       sugTopo = `<div style="border:0.5px solid ${T.cAzul}88;border-radius:10px;padding:12px;margin-bottom:12px;">
           <div style="font-size:13px;font-weight:600;color:${T.text};">${tituloS}</div>
           <div style="font-size:13px;color:${T.text2};line-height:1.6;margin-top:6px;">${textoS}</div>${toggle}${botao}</div>`;
-    } else if (S?.atual) sug.push(item("✓", `A promo atual já é a melhor opção até a reposição (${_pDias(ctxM.reposicao)}).`));
+    } else if (S?.atual) {
+      // Sem opção melhor: se vende bem no maior preço já praticado (ou o estoque não chega até a reposição), sugere testar um preço maior
+      const TP = window.PromoMotor.testePreco({ ...ctxM, teto: p.preco_original });
+      if (TP) {
+        const orig = p.preco_original, dT = Math.round((1 - TP.preco / orig) * 100);
+        const vd = (x) => _pFmtN(x, x < 1 ? 2 : 1), pc = (u, pr) => Math.round(u / pr * 100);
+        const btnSt = `width:100%;margin-top:10px;font-size:13px;padding:9px;border-radius:8px;border:0.5px solid ${T.cAzul};background:${T.cAzul}18;color:${T.cAzul};cursor:pointer;font-weight:500;`;
+        const titulo = TP.estoqueCurto ? `Vende bem e o estoque acaba antes da reposição: teste um preço maior` : `Vende bem no maior preço que já teve: teste subir`;
+        const acao = TP.preco < orig - 0.01 && dT >= 1
+          ? `<button onclick="window._promUsarDesconto(${idx},${dT})" style="${btnSt}">Renovar com ${dT}% (${fmtVal(orig * (1 - dT / 100))})</button>`
+          : `<div style="font-size:12px;color:${T.text2};margin-top:8px;">Pra isso, encerre a promoção e venda no preço cheio (${fmtVal(orig)}).</div>`;
+        sugTopo = `<div style="border:0.5px solid ${T.cAzul}88;border-radius:10px;padding:12px;margin-bottom:12px;">
+            <div style="font-size:13px;font-weight:600;color:${T.text};">${titulo}</div>
+            <div style="font-size:13px;color:${T.text2};line-height:1.6;margin-top:6px;">Teste ${fmtVal(TP.preco)} por 3 dias: cada venda deixa ${_pRs(TP.unT)} (${pc(TP.unT, TP.preco)}%) em vez de ${_pRs(TP.unA)}. Pra valer a pena, precisa vender pelo menos <span style="font-weight:600;color:${T.text};">${vd(TP.minV)}/dia</span> (hoje vende ~${vd(TP.vAtual)}/dia)${TP.estoqueCurto ? `, e o estoque passa a durar mais` : ""}.</div>${acao}</div>`;
+      } else sug.push(item("✓", `A promo atual já é a melhor opção até a reposição (${_pDias(ctxM.reposicao)}).`));
+    }
     if (!S && L && L.lp != null && Math.abs(L.lp) >= 10 && ant) {
       if (L.diaB > L.diaA) {
         sug.push(item("↻", `Se você ${b("repõe")} esse produto: voltar pra perto de ${fmtVal(ant.preco)} rendia ${_pRs(L.diaB - L.diaA)}/dia a mais.`));
@@ -17646,11 +17702,59 @@ function renderListaPromocoes(container, promocoes, BACKEND, fmtVal, fmtData, to
       sug.push(item("◷", `A promo vence em ${_pDias(p.dias_restantes)}: decida o preço antes de renovar.`));
     if (c.semCusto) sug.push(item("!", `Cadastre o custo do SKU ${p.sku || "—"} no Bling pra o lucro entrar na conta.`, T.cAmarelo));
     if (!sug.length && !sugTopo) sug.push(item("✓", "Nada pedindo atenção nessa promo agora."));
+    html += `<div id="prom-hist-${idx}"></div>`;
     html += sec(`${tit("Sugestões")}${sugTopo}<div style="display:flex;flex-direction:column;gap:10px;">${sug.join(`<div style="border-top:0.5px solid ${T.border};"></div>`)}</div>`);
 
     el.innerHTML = html;
+    _promHistCarregar(idx);
   }
   window._renderAnalisePromo = _renderAnalisePromo;
+
+  // Histórico de promoções do anúncio (registro diário + dias reconstruídos pelo preço), uma linha por período
+  window._promHist = window._promHist || {};
+  async function _promHistCarregar(idx) {
+    const p = promocoes[idx];
+    if (!p) return;
+    const conta = window.promState.conta, chave = `${conta}|${p.item_id}`;
+    const desenhar = () => { const el = document.getElementById(`prom-hist-${idx}`); if (el) el.innerHTML = _promHistHTML(p, window._promHist[chave]); };
+    if (window._promHist[chave]) return desenhar();
+    const el = document.getElementById(`prom-hist-${idx}`);
+    if (el) el.innerHTML = `<div style="background:${T.bg3};border:0.5px solid ${T.border};border-radius:12px;padding:16px;font-size:12px;color:${T.text2};">Carregando o histórico de promoções...</div>`;
+    try {
+      const r = await fetch(`${BACKEND}/api/ml-vendas?action=historico-promocoes`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ conta, item_id: p.item_id, dias: 90 }) });
+      const d = await r.json();
+      window._promHist[chave] = d.ok ? d.periodos : [];
+    } catch (e) { window._promHist[chave] = []; }
+    desenhar();
+  }
+  function _promHistHTML(p, periodos) {
+    if (!periodos?.length) return "";
+    const custo = estoqueBlingData ? estoqueBlingData[normSku(p.sku)] : undefined;
+    const fd = (d) => d ? `${d.slice(8, 10)}/${d.slice(5, 7)}` : "—";
+    const linhas = periodos.slice(0, 8).map(x => {
+      const lucroUn = x.u_liq > 0 && custo > 0 ? x.liquido / x.u_liq - custo : null;
+      const vDia = x.vendas / Math.max(1, x.dias);
+      const nome = x.promo ? (x.promo.nome || x.promo.tipo || "Promoção") : x.identificado ? "Sem promoção" : "Período reconstruído";
+      const tags = [x.compartilhada ? "compartilhada" : "", x.promo && x.promo.tipo === "PRICE_DISCOUNT" ? "sua" : ""].filter(Boolean).join(" · ");
+      return { x, lucroUn, vDia, lucroDia: lucroUn != null ? lucroUn * vDia : null, nome, tags };
+    });
+    const melhor = linhas.filter(l => l.lucroDia != null && l.x.dias >= 2).reduce((a, b) => !a || b.lucroDia > a.lucroDia ? b : a, null);
+    const corpo = linhas.map((l, i) => `
+      <div style="display:flex;justify-content:space-between;gap:10px;padding:10px 0;${i < linhas.length - 1 ? `border-bottom:0.5px solid ${T.border};` : ""}">
+        <div style="min-width:0;">
+          <div style="font-size:13px;color:${T.text};font-weight:500;">${l.nome}${l.tags ? ` <span style="font-size:11px;font-weight:400;color:${T.text2};">· ${l.tags}</span>` : ""}</div>
+          <div style="font-size:11px;color:${T.text2};margin-top:2px;">${fd(l.x.de)} a ${fd(l.x.ate)} · ${l.x.dias} ${l.x.dias === 1 ? "dia" : "dias"} · ${fmtVal(l.x.preco || 0)}</div>
+        </div>
+        <div style="text-align:right;flex-shrink:0;">
+          <div style="font-size:13px;color:${l === melhor ? T.cVerde : T.text};font-weight:600;">${l.lucroDia != null ? _pRs(l.lucroDia) + "/dia" : "—"}</div>
+          <div style="font-size:11px;color:${T.text2};margin-top:2px;">${_pFmtN(l.vDia, l.vDia < 1 ? 2 : 1)} vendas/dia${l.lucroUn != null ? ` · ${_pRs(l.lucroUn)} (${Math.round(l.lucroUn / (l.x.preco || 1) * 100)}%)` : ""}</div>
+        </div>
+      </div>`).join("");
+    return `<div style="background:${T.bg3};border:0.5px solid ${T.border};border-radius:12px;padding:16px 16px 10px;">
+        <div style="font-size:12px;font-weight:600;color:${T.text2};margin:0 0 4px;">Histórico de promoções</div>
+        <div style="font-size:11px;color:${T.text2};margin-bottom:4px;">Lucro por dia em cada período (em verde, o que rendeu mais). "Reconstruído" = antes do registro, agrupado pelo preço.</div>
+        ${corpo}</div>`;
+  }
 
   // Painel lateral da análise: a grade de cards nunca muda de tamanho. O conteúdo é o mesmo da antiga
   // gaveta (_loadPromDrawer escreve em #prom-drawer-{idx}, que agora mora dentro do painel).
