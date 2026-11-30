@@ -4134,7 +4134,7 @@ function renderDashboard(panel, color) {
         d.dataset.open = "0";
         d.style.boxShadow = "";
         d.style.transform = "";
-        d.parentElement?.classList.remove("m-foco-sp", "m-foco-rs");
+        d.parentElement?.classList.remove("m-foco-sp", "m-foco-rs", "foco-lucro", "foco-margem");
         if (window._dashKpiAberto === id) window._dashKpiAberto = null;
       } else {
         // No celular: Filial ou Matriz aberto ocupa a largura toda e o outro some (CSS em mobile.css)
@@ -4143,6 +4143,13 @@ function renderDashboard(panel, color) {
           const outro = g?.querySelector(id === "dash-kpi-sp" ? "#dash-kpi-rs" : "#dash-kpi-sp");
           if (outro?.dataset.open === "1") outro.click();
           g?.classList.add(id === "dash-kpi-sp" ? "m-foco-sp" : "m-foco-rs");
+        }
+        // Lucro bruto / Margem: o aberto ocupa a largura do grupo e o outro some (celular e computador)
+        if (id === "dash-kpi-margem" || id === "dash-kpi-margem-pct") {
+          const g = d.parentElement;
+          const outro = g?.querySelector(id === "dash-kpi-margem" ? "#dash-kpi-margem-pct" : "#dash-kpi-margem");
+          if (outro?.dataset.open === "1") outro.click();
+          g?.classList.add(id === "dash-kpi-margem" ? "foco-lucro" : "foco-margem");
         }
         drawer.style.maxHeight = "400px";
         drawer.style.opacity  = "1";
@@ -4251,6 +4258,16 @@ function renderDashboard(panel, color) {
     barra.style.cssText = `position:absolute;left:0;right:0;top:-18px;display:flex;align-items:center;gap:8px;pointer-events:none;`;
     barra.innerHTML = `<span style="font-size:10px;font-weight:600;letter-spacing:.8px;text-transform:uppercase;color:${COR_MARGEM};white-space:nowrap;">Resultado hoje</span><div style="flex:1;height:2px;border-radius:2px;background:${COR_MARGEM};"></div>`;
     grupo.appendChild(barra);
+    if (!document.getElementById("dash-resultado-css")) {
+      const st = document.createElement("style");
+      st.id = "dash-resultado-css";
+      st.textContent = `#dash-resultado.foco-lucro,#dash-resultado.foco-margem{grid-template-columns:minmax(0,1fr)!important}
+        #dash-resultado.foco-lucro #dash-kpi-margem-pct,#dash-resultado.foco-margem #dash-kpi-margem,
+        #dash-resultado.foco-lucro .dash-resultado-ponte,#dash-resultado.foco-margem .dash-resultado-ponte{display:none!important}`;
+      document.head.appendChild(st);
+    }
+    if (window._dashKpiAberto === "dash-kpi-margem") grupo.classList.add("foco-lucro");
+    if (window._dashKpiAberto === "dash-kpi-margem-pct") grupo.classList.add("foco-margem");
     vendasGrid.appendChild(grupo);
     window._dashMargemDesenhar?.(cardM);
   }
