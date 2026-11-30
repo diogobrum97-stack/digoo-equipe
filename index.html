@@ -4483,55 +4483,40 @@ function renderDashboard(panel, color) {
       const fatMesTotal = (dashData.fatMes || 0) + (dashData.matriz?.fatMes || 0);
       mesValues.push(fatMesTotal);
 
-      const bgColors = mesValues.map((_, i) =>
-        i === mesValues.length - 1 ? T.cAzul : (isDark ? "#ffffff14" : "#00000010")
-      );
-      const borderColors = mesValues.map((_, i) =>
-        i === mesValues.length - 1 ? T.cAzul : borderClr
-      );
-
-      new Chart(cv2, {
-        type: "bar",
-        data: {
-          labels: mesLabels,
-          datasets: [{
-            data: mesValues,
-            backgroundColor: bgColors,
-            borderColor: borderColors,
-            borderWidth: 1,
-            borderRadius: 5,
-            borderSkipped: false,
-          }]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: {
-            legend: { display: false },
-            tooltip: {
-              backgroundColor: T.card,
-              borderColor: T.border,
-              borderWidth: 1,
-              titleColor: T.text,
-              bodyColor: T.text2,
-              callbacks: { label: ctx => ` R$ ${ctx.raw.toLocaleString("pt-BR")}` }
-            }
-          },
-          scales: {
-            x: {
-              grid: { display: false },
-              ticks: { font: { size: 10 }, color: text3Clr }
-            },
-            y: {
-              grid: { color: borderClr, lineWidth: 0.5 },
-              ticks: {
-                maxTicksLimit: 4, font: { size: 10 }, color: text3Clr,
-                callback: v => v >= 1e6 ? "R$" + (v/1e6).toLocaleString("pt-BR",{maximumFractionDigits:1}) + " mi" : v >= 1000 ? "R$" + (v/1000).toFixed(0) + "k" : "R$" + v
-              }
-            }
-          }
+      // Estilo "pílulas com trilho": cada mês é uma pílula num trilho de fundo; mês atual em azul,
+      // valor escrito em cima, total do mês e variação contra o anterior no topo do card.
+      {
+        const wrap = cv2.parentElement, card = wrap.parentElement;
+        cv2.style.display = "none";
+        wrap.style.height = "auto";
+        const mx = Math.max(1, ...mesValues);
+        const fmtK = v => v >= 1e6 ? (v / 1e6).toLocaleString("pt-BR", { maximumFractionDigits: 2 }) + " mi" : Math.round(v / 1000).toLocaleString("pt-BR") + "k";
+        const n = mesValues.length, atual = mesValues[n - 1], ant = mesValues[n - 2] || 0;
+        const varPct = ant ? Math.round((atual - ant) / ant * 100) : null;
+        const head = card.firstElementChild;
+        if (head && !head.dataset.pilula) {
+          head.dataset.pilula = "1";
+          head.innerHTML = `<div><div style="font-size:11px;font-weight:600;color:${T.text2};text-transform:uppercase;letter-spacing:1px;">Faturamento mensal</div>
+            <div class="fat-pil-total" style="font-size:22px;font-weight:700;color:${T.text};margin-top:4px;letter-spacing:-.5px;"></div></div>
+            <span style="font-size:10px;color:${T.text3};">SP + RS · 6 meses</span>`;
+          head.style.alignItems = "flex-start";
         }
-      });
+        const tot = card.querySelector(".fat-pil-total");
+        if (tot) tot.innerHTML = `R$ ${fmtK(atual)}${varPct != null ? ` <span style="font-size:12px;font-weight:600;color:${varPct >= 0 ? T.cVerde : T.cVermelho};">${varPct >= 0 ? "+" : ""}${varPct}% vs ${mesLabels[n - 2]}</span>` : ""}`;
+        let area = wrap.querySelector(".fat-pilulas");
+        if (!area) { area = document.createElement("div"); area.className = "fat-pilulas"; wrap.appendChild(area); }
+        area.style.cssText = "display:flex;align-items:flex-end;gap:16px;height:190px;";
+        area.innerHTML = mesValues.map((v, i) => {
+          const a = i === n - 1;
+          return `<div title="${mesLabels[i]}: R$ ${Math.round(v).toLocaleString("pt-BR")}" style="flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;min-width:0;">
+            <span style="font-size:11px;font-weight:${a ? 700 : 500};color:${a ? T.cAzul : T.text2};white-space:nowrap;">${v ? fmtK(v) : "—"}</span>
+            <div style="flex:1;width:min(28px,100%);border-radius:99px;background:${isDark ? "#ffffff0d" : "#0000000a"};display:flex;align-items:flex-end;overflow:hidden;">
+              <div style="width:100%;height:${Math.max(v ? 4 : 0, v / mx * 100)}%;border-radius:99px;background:${a ? T.cAzul : (isDark ? "#ffffff38" : "#00000030")};"></div>
+            </div>
+            <span style="font-size:11px;color:${a ? T.text : T.text3};font-weight:${a ? 600 : 400};">${mesLabels[i]}</span>
+          </div>`;
+        }).join("");
+      }
     });
   }
   // ── fim gráficos ────────────────────────────────────────────────────────────
