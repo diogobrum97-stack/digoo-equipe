@@ -468,22 +468,21 @@ function setupIdentityScreen() {
       const _s = document.getElementById("identity-screen");
       const checkReady = setInterval(() => {
         const firebaseOk = !!state?.ml_token_filial;
-        const dashOk = !!dashData && !dashLoading;
-        if (firebaseOk && dashOk) {
+        if (firebaseOk) {
           clearInterval(checkReady);
           if(_s) _s.remove();
           render();
           setTimeout(() => { window.scrollTo(0, 0); }, 100);
         }
       }, 200);
-      // Timeout de segurança: 6 segundos — abre mesmo sem dados
+      // Timeout de segurança: 4 segundos — abre mesmo sem dados
       setTimeout(() => {
         clearInterval(checkReady);
         if(document.getElementById("identity-screen")) {
           document.getElementById("identity-screen").remove();
           render();
         }
-      }, 6000);
+      }, 4000);
 
     } else if(name === "Resicon") {
       // Resicon vai direto para Contas a Pagar em tela cheia
@@ -1073,8 +1072,11 @@ window._fetchDashboard = async function fetchDashboard() {
     // mantém o histórico já carregado (ele é recalculado logo abaixo, em segundo plano)
     if (_dashAnterior && !_dashAnterior.erro) for (const k of ["historico5m", "dailyMesAtual", "dailyMesAnt", "mesAntDias"]) if (_dashAnterior[k] != null) dashData[k] = _dashAnterior[k];
 
-    // Buscar histórico em background: 5 meses por mês calendário + daily dos 2 últimos meses
-    (async () => {
+    // Buscar histórico em background: 5 meses por mês calendário + daily dos 2 últimos meses.
+    // São ~12 chamadas pesadas ao backend: no máximo a cada 15 min (antes ia a cada minuto junto com o resto)
+    const _histFresco = dashData.historico5m && Date.now() - (window._dashHistEm || 0) < 15 * 60 * 1000;
+    if (!_histFresco && !window._dashHistRodando) (async () => {
+      window._dashHistRodando = true;
       try {
         const agora = new Date();
 
@@ -1144,7 +1146,9 @@ window._fetchDashboard = async function fetchDashboard() {
           window._dashData = dashData;
           window._dashRenderSeMudou();
         }
+        if (rDailyFilial && !rDailyFilial.summary?.parcial) window._dashHistEm = Date.now();   // veio parcial: tenta de novo no próximo ciclo
       } catch(e) { /* histórico não é crítico */ }
+      window._dashHistRodando = false;
     })();
     // Expor dados para o claude-chat.js (escopo externo)
     window._dashData = dashData;
