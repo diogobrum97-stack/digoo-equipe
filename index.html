@@ -9152,7 +9152,11 @@ function render(){
             });
             let cpContainer = panel.querySelector(".cp-container");
             if(!cpContainer){ cpContainer = document.createElement("div"); cpContainer.className="cp-container"; cpContainer.style.cssText="min-height:200px;width:100%;"; panel.appendChild(cpContainer); }
-            renderContasPagar(cpContainer);
+            // digitando no formulário ou com a lista na tela há pouco: não redesenha (evita piscar e perder o que foi digitado)
+            const ae = document.activeElement;
+            const digitando = ae && cpContainer.contains(ae) && /INPUT|TEXTAREA|SELECT/.test(ae.tagName);
+            const recente = cpContainer.childElementCount && Date.now() - (window._cpDesenhadoEm || 0) < 20000;
+            if(!digitando && !recente && !document.getElementById("cp-modal-overlay")){ window._cpDesenhadoEm = Date.now(); renderContasPagar(cpContainer); }
           }else if(window._diogotab==="config"){
             panel.style.maxHeight="none"; panel.style.overflowY="auto";
             renderConfig(panel, color);
@@ -18365,7 +18369,19 @@ window.confirmarRenovacao = async function(item_id, precoOriginal, token, idx) {
   } catch(e) { statusEl.innerHTML = `<span style="color:${T.cVermelho};">Erro: ${e.message}</span>`; }
 };
 
+// Desenha a tela num container novo, fora da tela, e só troca quando estiver pronto: o OPS redesenha
+// tudo quando algo muda no Firebase, e limpar + esperar a busca fazia a lista piscar.
+let _cpSeq = 0;
 async function renderContasPagar(panel) {
+  if (!panel || !panel.isConnected) return _renderContasPagarDentro(panel);
+  const seq = ++_cpSeq;
+  const novo = panel.cloneNode(false);
+  await _renderContasPagarDentro(novo);
+  if (seq !== _cpSeq) return;                       // outro redesenho começou depois deste
+  const atual = panel.isConnected ? panel : document.querySelector(".cp-container");
+  if (atual && atual !== novo) atual.replaceWith(novo);
+}
+async function _renderContasPagarDentro(panel) {
   try {
   panel.innerHTML = "";
   panel.style.cssText = "padding:16px 20px;font-family:'Inter',sans-serif;";
