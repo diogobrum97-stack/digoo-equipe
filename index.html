@@ -4493,16 +4493,33 @@ function renderDashboard(panel, color) {
         const fmtK = v => v >= 1e6 ? (v / 1e6).toLocaleString("pt-BR", { maximumFractionDigits: 2 }) + " mi" : Math.round(v / 1000).toLocaleString("pt-BR") + "k";
         const n = mesValues.length, atual = mesValues[n - 1], ant = mesValues[n - 2] || 0;
         const varPct = ant ? Math.round((atual - ant) / ant * 100) : null;
+        // Layout: resumo à esquerda (total do mês + lista alinhada) e as pílulas à direita; no celular empilha (mobile.css)
         const head = card.firstElementChild;
+        card.classList.add("m-fat-mensal");
+        card.style.display = "grid";
+        card.style.gridTemplateColumns = "minmax(190px, 0.9fr) 2.4fr";
+        card.style.gap = "20px";
         if (head && !head.dataset.pilula) {
           head.dataset.pilula = "1";
-          head.innerHTML = `<div><div style="font-size:11px;font-weight:600;color:${T.text2};text-transform:uppercase;letter-spacing:1px;">Faturamento mensal</div>
-            <div class="fat-pil-total" style="font-size:22px;font-weight:700;color:${T.text};margin-top:4px;letter-spacing:-.5px;"></div></div>
-            <span style="font-size:10px;color:${T.text3};">SP + RS · 6 meses</span>`;
-          head.style.alignItems = "flex-start";
+          head.className = "fat-resumo";
+          head.style.cssText = `display:block;margin:0;padding-right:18px;border-right:0.5px solid ${T.border};`;
+          head.innerHTML = `<div style="font-size:11px;font-weight:600;color:${T.text2};text-transform:uppercase;letter-spacing:1px;">Faturamento mensal</div>
+            <div style="font-size:10px;color:${T.text3};margin-top:2px;">SP + RS · 6 meses</div>
+            <div class="fat-pil-total" style="font-size:24px;font-weight:700;color:${T.text};margin:8px 0 12px;letter-spacing:-.5px;"></div>
+            <div class="fat-pil-lista"></div>`;
         }
         const tot = card.querySelector(".fat-pil-total");
-        if (tot) tot.innerHTML = `R$ ${fmtK(atual)}${varPct != null ? ` <span style="font-size:12px;font-weight:600;color:${varPct >= 0 ? T.cVerde : T.cVermelho};">${varPct >= 0 ? "+" : ""}${varPct}% vs ${mesLabels[n - 2]}</span>` : ""}`;
+        if (tot) tot.textContent = `R$ ${fmtK(atual)}`;
+        const anteriores = mesValues.slice(0, -1).filter(v => v > 0);
+        const media = anteriores.length ? anteriores.reduce((a, b) => a + b, 0) / anteriores.length : 0;
+        const iMelhor = mesValues.indexOf(Math.max(...mesValues));
+        const linha = (rot, val, cor) => `<div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:7px 0;border-top:0.5px solid ${T.border};">
+            <span style="font-size:11px;color:${T.text3};">${rot}</span><span style="font-size:13px;font-weight:600;color:${cor || T.text};white-space:nowrap;">${val}</span></div>`;
+        const lst = card.querySelector(".fat-pil-lista");
+        if (lst) lst.innerHTML =
+          (varPct != null ? linha(`vs ${mesLabels[n - 2]}`, `${varPct >= 0 ? "+" : ""}${varPct}%`, varPct >= 0 ? T.cVerde : T.cVermelho) : "") +
+          (media ? linha("Média mensal", fmtK(media)) : "") +
+          (mesValues[iMelhor] ? linha("Melhor mês", `${mesLabels[iMelhor]} · ${fmtK(mesValues[iMelhor])}`) : "");
         let area = wrap.querySelector(".fat-pilulas");
         if (!area) { area = document.createElement("div"); area.className = "fat-pilulas"; wrap.appendChild(area); }
         area.style.cssText = "display:flex;align-items:flex-end;gap:16px;height:190px;";
@@ -4510,8 +4527,8 @@ function renderDashboard(panel, color) {
           const a = i === n - 1;
           return `<div title="${mesLabels[i]}: R$ ${Math.round(v).toLocaleString("pt-BR")}" style="flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;min-width:0;">
             <span style="font-size:11px;font-weight:${a ? 700 : 500};color:${a ? T.cAzul : T.text2};white-space:nowrap;">${v ? fmtK(v) : "—"}</span>
-            <div style="flex:1;width:min(28px,100%);border-radius:99px;background:${isDark ? "#ffffff0d" : "#0000000a"};display:flex;align-items:flex-end;overflow:hidden;">
-              <div style="width:100%;height:${Math.max(v ? 4 : 0, v / mx * 100)}%;border-radius:99px;background:${a ? T.cAzul : (isDark ? "#ffffff38" : "#00000030")};"></div>
+            <div style="flex:1;width:min(56px,78%);border-radius:10px;background:${isDark ? "#ffffff0d" : "#0000000a"};display:flex;align-items:flex-end;overflow:hidden;">
+              <div style="width:100%;height:${Math.max(v ? 4 : 0, v / mx * 100)}%;border-radius:10px;background:${a ? T.cAzul : (isDark ? "#ffffff38" : "#00000030")};"></div>
             </div>
             <span style="font-size:11px;color:${a ? T.text : T.text3};font-weight:${a ? 600 : 400};">${mesLabels[i]}</span>
           </div>`;
