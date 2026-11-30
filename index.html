@@ -1018,6 +1018,43 @@ async function fetchExperiencia() {
   } catch(e) { console.warn("Experiência de compra:", e.message); }
 }
 
+// ── Dias fechados no Firebase (/ml_dia_tot/{user_id}/{data} = { r, o, u }): o backend fecha cada dia uma vez
+// (de madrugada) e o Dashboard soma daqui, sem pedir meses inteiros ao ML a cada minuto.
+const _dTot = { f: null, m: null, em: 0, pedidoEm: 0 };
+const _diaLocal = (dt) => `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+async function _dashTotCarregar() {
+  if (_dTot.f && Date.now() - _dTot.em < 10 * 60 * 1000) return _dTot;
+  const uF = state.ml_token_filial?.user_id, uM = state.ml_token?.access_token ? state.ml_token?.user_id : null;
+  if (!uF) return null;
+  const ler = (u) => u ? get(ref(db, `/ml_dia_tot/${u}`)).then(s => s.val() || {}).catch(() => null) : Promise.resolve({});
+  const [f, m] = await Promise.all([ler(uF), ler(uM)]);
+  if (!f || !m) return null;
+  Object.assign(_dTot, { f, m, temM: !!uM, em: Date.now() });
+  return _dTot;
+}
+// soma SP + RS entre duas datas (inclusive); null se faltar algum dia (aí o backend é avisado pra preencher)
+function _dashTotSoma(de, ate) {
+  if (!_dTot.f) return null;
+  let r = 0, o = 0, falta = false; const dias = [];
+  for (let dt = new Date(de + "T12:00:00"); _diaLocal(dt) <= ate; dt.setDate(dt.getDate() + 1)) {
+    const d = _diaLocal(dt), a = _dTot.f[d], b = _dTot.temM ? _dTot.m[d] : { r: 0, o: 0 };
+    if (!a || !b) { falta = true; break; }
+    r += a.r || 0; o += a.o || 0; r += b.r || 0; o += b.o || 0;
+    dias.push({ date: d, revenue: Math.round(((a.r || 0) + (b.r || 0)) * 100) / 100, orders: (a.o || 0) + (b.o || 0) });
+  }
+  if (falta) {
+    if (Date.now() - _dTot.pedidoEm > 10 * 60 * 1000) { _dTot.pedidoEm = Date.now(); _dTot.em = 0; fetch(`${VERCEL_BACKEND}/api/ml-vendas?action=dia-agg`).catch(() => {}); }
+    return null;
+  }
+  return { r, o, dias };
+}
+// Abre na hora com os últimos números (guardados no navegador) e atualiza em segundo plano
+try {
+  const c = JSON.parse(localStorage.getItem("digoo_dash_cache") || "null");
+  if (c && c.dia === _diaLocal(new Date()) && !dashData) { dashData = { ...c.dados, _fetchedAt: 0 }; window._dashData = dashData; }
+} catch (e) {}
+const _dashSalvarCache = () => { try { if (dashData && !dashData.erro) localStorage.setItem("digoo_dash_cache", JSON.stringify({ dia: _diaLocal(new Date()), dados: dashData })); } catch (e) {} };
+
 window._fetchDashboard = async function fetchDashboard() {
   if(dashLoading) return;
   dashLoading = true;
@@ -1032,15 +1069,28 @@ window._fetchDashboard = async function fetchDashboard() {
 
     // Buscar Filial e Matriz em paralelo
     const safeJson = r => r.json().catch(() => null);
-    const fetchPromises = [
-      fetch(`${VERCEL_BACKEND}/api/ml-vendas?token=${tokenFilial}&today=1`).then(safeJson).catch(()=>null),
-      fetch(`${VERCEL_BACKEND}/api/ml-vendas?token=${tokenFilial}&days=${diaAtualMes}`).then(safeJson).catch(()=>null),
-    ];
-    if(tokenMatriz) {
-      fetchPromises.push(fetch(`${VERCEL_BACKEND}/api/ml-vendas?token=${tokenMatriz}&today=1`).then(safeJson).catch(()=>null));
-      fetchPromises.push(fetch(`${VERCEL_BACKEND}/api/ml-vendas?token=${tokenMatriz}&days=${diaAtualMes}`).then(safeJson).catch(()=>null));
-    }
-    const [resHoje, resMes, resHojeMatriz, resMesMatriz] = await Promise.all(fetchPromises);
+    // Hoje: 1 chamada leve por conta, a cada minuto. Mês inteiro (só pro "mais vendidos do mês"): a cada 15 min.
+    const _mesVelho = !window._dashMesRes || Date.now() - window._dashMesRes.em > 15 * 60 * 1000 || !window._dashTotOk;   // dias ainda sendo preenchidos: mês pelo jeito antigo
+    const pedir = (tk, q) => tk ? fetch(`${VERCEL_BACKEND}/api/ml-vendas?token=${tk}&${q}`).then(safeJson).catch(()=>null) : Promise.resolve(null);
+    const [resHoje, resHojeMatriz, mesF, mesM] = await Promise.all([
+      pedir(tokenFilial, "today=1"), pedir(tokenMatriz, "today=1"),
+      _mesVelho ? pedir(tokenFilial, `days=${diaAtualMes}`) : Promise.resolve(null),
+      _mesVelho ? pedir(tokenMatriz, `days=${diaAtualMes}`) : Promise.resolve(null),
+      _dashTotCarregar().catch(() => null),
+    ]);
+    if (_mesVelho && mesF) window._dashMesRes = { f: mesF, m: mesM, em: Date.now() };
+    const resMes = window._dashMesRes?.f || null, resMesMatriz = window._dashMesRes?.m || null;
+    // Mês até ontem pelos dias fechados (por conta) + hoje ao vivo
+    const _ini = _diaLocal(new Date(hoje.getFullYear(), hoje.getMonth(), 1)), _ontem = _diaLocal(new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() - 1));
+    const _somaConta = (mapa) => { if (!mapa) return null; let r = 0, o = 0; for (let dt = new Date(_ini + "T12:00:00"); _diaLocal(dt) <= _ontem; dt.setDate(dt.getDate() + 1)) { const x = mapa[_diaLocal(dt)]; if (!x) return null; r += x.r || 0; o += x.o || 0; } return { r, o }; };
+    const _completo = _dashTotSoma(_ini, _ontem) || (hoje.getDate() === 1 ? { r: 0 } : null);
+    const _mF = _completo ? (hoje.getDate() === 1 ? { r: 0, o: 0 } : _somaConta(_dTot.f)) : null;
+    const _mM = _completo && _dTot.temM ? (hoje.getDate() === 1 ? { r: 0, o: 0 } : _somaConta(_dTot.m)) : null;
+    window._dashTotOk = !!_mF;
+    const fatMesF = _mF ? _mF.r + (resHoje?.summary?.totalRevenue || 0) : (resMes?.summary?.totalRevenue || 0);
+    const pedMesF = _mF ? _mF.o + (resHoje?.summary?.totalOrders || 0) : (resMes?.summary?.totalOrders || 0);
+    const fatMesM = _mM ? _mM.r + (resHojeMatriz?.summary?.totalRevenue || 0) : (resMesMatriz?.summary?.totalRevenue || 0);
+    const pedMesM = _mM ? _mM.o + (resHojeMatriz?.summary?.totalOrders || 0) : (resMesMatriz?.summary?.totalOrders || 0);
 
     const minutosDia = 24 * 60;
     const minutosPassados = hoje.getHours() * 60 + hoje.getMinutes();
@@ -1053,8 +1103,8 @@ window._fetchDashboard = async function fetchDashboard() {
     const _dashAnterior = dashData;
     dashData = {
       fatHoje, projecaoDia,
-      fatMes: resMes?.summary?.totalRevenue || 0,
-      pedidosMes: resMes?.summary?.totalOrders || 0,
+      fatMes: fatMesF,
+      pedidosMes: pedMesF,
       percDia: Math.round(percDia * 100),
       hora: hoje.toLocaleTimeString("pt-BR", {hour:"2-digit", minute:"2-digit"}),
       top5hoje: [...(resHoje?.topSellers || [])].sort((a,b)=>(b.revenue||0)-(a.revenue||0)).slice(0,5),
@@ -1063,8 +1113,8 @@ window._fetchDashboard = async function fetchDashboard() {
       matriz: tokenMatriz ? {
         fatHoje: fatHojeMatriz,
         projecaoDia: projecaoMatriz,
-        fatMes: resMesMatriz?.summary?.totalRevenue || 0,
-        pedidosMes: resMesMatriz?.summary?.totalOrders || 0,
+        fatMes: fatMesM,
+        pedidosMes: pedMesM,
         top5hoje: [...(resHojeMatriz?.topSellers || [])].sort((a,b)=>(b.revenue||0)-(a.revenue||0)).slice(0,5),
       } : null,
       _fetchedAt: Date.now(),
@@ -1074,6 +1124,22 @@ window._fetchDashboard = async function fetchDashboard() {
 
     // Buscar histórico em background: 5 meses por mês calendário + daily dos 2 últimos meses.
     // São ~12 chamadas pesadas ao backend: no máximo a cada 15 min (antes ia a cada minuto junto com o resto)
+    {
+      // Pelos dias fechados no Firebase: 5 meses anteriores + diário do mês anterior e do atual (hoje ao vivo)
+      const ag = new Date(), M = (o) => new Date(ag.getFullYear(), ag.getMonth() + o, 1);
+      const fimMes = (o) => _diaLocal(new Date(ag.getFullYear(), ag.getMonth() + o + 1, 0));
+      const meses = [-5, -4, -3, -2, -1].map(o => ({ key: _diaLocal(M(o)).slice(0, 7), s: _dashTotSoma(_diaLocal(M(o)), fimMes(o)) }));
+      const ant = meses[4].s, atual = ag.getDate() === 1 ? { dias: [] } : _dashTotSoma(_diaLocal(M(0)), _ontem);
+      if (meses.every(x => x.s) && atual) {
+        const hojeTot = (dashData.fatHoje || 0) + (dashData.matriz?.fatHoje || 0);
+        dashData.historico5m = meses.map(x => ({ key: x.key, total: Math.round(x.s.r) }));
+        dashData.dailyMesAnt = ant.dias;
+        dashData.dailyMesAtual = [...atual.dias, { date: _diaLocal(ag), revenue: hojeTot, orders: 0 }];
+        dashData.mesAntDias = ant.dias.length;
+        window._dashHistEm = Date.now();
+        window._dashHistFirebase = true;
+      }
+    }
     const _histFresco = dashData.historico5m && Date.now() - (window._dashHistEm || 0) < 15 * 60 * 1000;
     if (!_histFresco && !window._dashHistRodando) (async () => {
       window._dashHistRodando = true;
@@ -1160,6 +1226,7 @@ window._fetchDashboard = async function fetchDashboard() {
   }
   clearTimeout(loadingTimeout);
   dashLoading = false;
+  _dashSalvarCache();
   window._dashRenderSeMudou();
 }
 
