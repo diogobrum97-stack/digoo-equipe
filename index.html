@@ -11,11 +11,12 @@
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <title>Digoo · Equipe</title>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="style.css">
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 </head>
 <body>
   <script>
@@ -159,7 +160,7 @@
 </script>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-import { getDatabase, ref, onValue, onChildAdded, push, remove, update, set, get } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+import { getDatabase, ref, onValue, onChildAdded, onChildChanged, onChildRemoved, query, limitToLast, push, remove, update, set, get } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
 import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 
 const firebaseConfig = {
@@ -872,7 +873,6 @@ onValue(ref(db,"/bling_token"), snap => {
 // ── Listeners: configs e caches (silenciosos — sem render) ───────────────────
 // Esses dados são lidos sob demanda — não precisam reativar a UI.
 onValue(ref(db,"/google_token"),        snap => { state.google_token = snap.val() || null; });
-onValue(ref(db,"/ml_cache"),            snap => { state.ml_cache = snap.val() || null; });
 onValue(ref(db,"/price_changes"),       snap => { state.price_changes = snap.val() || {}; });
 onValue(ref(db,"/last_known_prices"),   snap => { state.last_known_prices = snap.val() || {}; });
 onValue(ref(db,"/nfes_processadas"),    snap => { state.nfes_processadas = snap.val() || {}; });
@@ -12471,7 +12471,7 @@ let _ultimaNotifEmail = Date.now();
 window._emailVencimentos = [];
 window._emailFormularios = [];
 
-onValue(ref(db, "/email_notificacoes"), (snap) => {
+onValue(query(ref(db, "/email_notificacoes"), limitToLast(1)), (snap) => {   // só a última interessa
   const notifs = snap.val();
   if (!notifs) return;
   const chaves = Object.keys(notifs);
@@ -12491,7 +12491,7 @@ onValue(ref(db, "/email_notificacoes"), (snap) => {
 });
 
 // Listener vencimentos (eContador)
-onValue(ref(db, "/email_vencimentos"), (snap) => {
+onValue(query(ref(db, "/email_vencimentos"), limitToLast(150)), (snap) => {
   const dados = snap.val();
   if (!dados) return;
   const novos = Object.entries(dados).map(([id, v]) => ({ id, ...v }))
@@ -12506,7 +12506,7 @@ onValue(ref(db, "/email_vencimentos"), (snap) => {
 });
 
 // Listener formulários (Formspree)
-onValue(ref(db, "/email_formularios"), (snap) => {
+onValue(query(ref(db, "/email_formularios"), limitToLast(150)), (snap) => {
   const dados = snap.val();
   if (!dados) return;
   const novos = Object.entries(dados).map(([id, v]) => ({ id, ...v }))
@@ -15630,8 +15630,9 @@ window._ofertasLive = { filial: { itens: null, meta: null }, matriz: { itens: nu
   const timers = {};
   // Redesenha a aba Ofertas (se estiver aberta nessa conta) sem piscar: espera o usuário
   // terminar de digitar na busca ou uma ação em andamento, e mantém a rolagem.
+  let _promoT = null;
   window._ofertasMudou = (conta, agora) => {
-    window._dashPromoDesenhar?.();
+    clearTimeout(_promoT); _promoT = setTimeout(() => window._dashPromoDesenhar?.(), 1000);
     clearTimeout(timers[conta]);
     const rodar = () => {
       const ctx = window._ofertasCtx, st = window.promState;
@@ -15657,8 +15658,12 @@ window._ofertasLive = { filial: { itens: null, meta: null }, matriz: { itens: nu
   };
   for (const conta of ["filial", "matriz"]) {
     const L = window._ofertasLive[conta];
-    onValue(ref(db, `/ofertas_ml_cache/${conta}/itens`), snap => { L.itens = snap.val() || {}; window._ofertasMudou(conta); },
-      e => console.warn("[ofertas ML] listener itens:", e.message));
+    // Item a item: antes cada mudança da VPS remontava a lista inteira das duas contas (travava a tela)
+    const rItens = ref(db, `/ofertas_ml_cache/${conta}/itens`), errI = e => console.warn("[ofertas ML] listener itens:", e.message);
+    L.itens = L.itens || {};
+    onChildAdded(rItens, s => { L.itens[s.key] = s.val(); window._ofertasMudou(conta); }, errI);
+    onChildChanged(rItens, s => { L.itens[s.key] = s.val(); window._ofertasMudou(conta); }, errI);
+    onChildRemoved(rItens, s => { delete L.itens[s.key]; window._ofertasMudou(conta); }, errI);
     onValue(ref(db, `/ofertas_ml_cache/${conta}/meta`), snap => { L.meta = snap.val(); window._ofertasMudou(conta); },
       e => console.warn("[ofertas ML] listener meta:", e.message));
   }

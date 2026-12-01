@@ -1,4 +1,4 @@
-const CACHE = 'digoo-v4';
+const CACHE = 'digoo-v5';
 const SHELL = [
   '/digoo-equipe/',
   '/digoo-equipe/index.html',
@@ -36,7 +36,15 @@ self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
 
   // Navegação (abrir o app) vai direto, sem opções extras — o Safari do iPhone é chato com isso
-  const buscar = e.request.mode === 'navigate' ? fetch(e.request) : fetch(e.request, { cache: 'no-cache' });
+  const navegar = e.request.mode === 'navigate';
+  const buscar = navegar ? fetch(e.request) : fetch(e.request, { cache: 'no-cache' });
+  // Abrir o app: se a rede demorar mais de 4 s, usa a cópia guardada (a rede continua e atualiza a cópia pra próxima)
+  if (navegar) {
+    const rede = buscar.then(res => { if (res.ok) { const c = res.clone(); caches.open(CACHE).then(x => x.put('/digoo-equipe/index.html', c)); } return res; });
+    const guardada = new Promise(ok => setTimeout(ok, 4000)).then(() => caches.match('/digoo-equipe/index.html')).then(c => c || rede);
+    e.respondWith(Promise.race([rede.catch(() => guardada), guardada]).catch(() => caches.match('/digoo-equipe/index.html')));
+    return;
+  }
   e.respondWith(
     buscar
       .then(res => {
