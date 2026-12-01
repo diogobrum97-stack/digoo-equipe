@@ -17147,6 +17147,12 @@ window._renderOfertasML = async function(container, token, BACKEND, forcar) {
   const visao = `${conta}|${st.ofertasFiltro}|${busca}`;
   if (window._ofVisao !== visao) { window._ofVisao = visao; window._ofFixos = {}; window._ofOrdem = null; }
   const fixos = window._ofFixos || (window._ofFixos = {});
+  // Entrou e o ML confirmou (não está mais "confirmando"): o anúncio sai da lista (se não tiver outra proposta nova)
+  for (const [id, f] of Object.entries(fixos)) {
+    if (f._acao !== "participar" || pend[f._pk]) continue;
+    const o = (prep.get(id) || []).find(x => `${conta}|${id}|${x.promotion_id || ""}|${x.tipo}` === f._pk);
+    if (!o || o.status !== "candidate") delete fixos[id];
+  }
   const listaBase = [...itensTodos];
   for (const [id, f] of Object.entries(fixos)) if (!listaBase.some(i => i.item_id === id)) { listaBase.push({ ...f, ofertas: [] }); prep.set(id, []); }
   const itens = listaBase
@@ -17155,7 +17161,8 @@ window._renderOfertasML = async function(container, token, BACKEND, forcar) {
       const _of = fixos[i.item_id] ? (prep.get(i.item_id) || []) : ofertasNoFiltro(prep.get(i.item_id) || [], st.ofertasFiltro);
       return { ...i, _of: _of.slice().sort((a, b) => (a.status === "candidate") - (b.status === "candidate")), _fixo: !!fixos[i.item_id] };
     })
-    .filter(i => (i._of.length || i._fixo) && (!busca || ((i.titulo || "") + " " + (i.sku || "") + " " + i.item_id).toLowerCase().includes(busca)));
+    // só anúncios com proposta nova (o que já está ativo não precisa mais de decisão aqui)
+    .filter(i => ((i._of.length && (prep.get(i.item_id) || []).some(o => o.status === "candidate")) || i._fixo) && (!busca || ((i.titulo || "") + " " + (i.sku || "") + " " + i.item_id).toLowerCase().includes(busca)));
   const nAnunc = n => `${n} ${n === 1 ? "anúncio" : "anúncios"}`;
   const explicaFiltro = {
     todas: `Todas as promoções de ${nAnunc(itens.length)}.`,
@@ -17175,8 +17182,8 @@ window._renderOfertasML = async function(container, token, BACKEND, forcar) {
   let grupos = [...gruposMap.values()]
     .map(g => g.sort((a, b) => novasDe(b) - novasDe(a) || (a.catalogo === true) - (b.catalogo === true)))
     .sort((a, b) => b.reduce((n, i) => n + novasDe(i), 0) - a.reduce((n, i) => n + novasDe(i), 0));
-  // Depois de uma ação, mantém a ordem de antes (o card não pula de lugar)
-  if (Object.keys(fixos).length && window._ofOrdem) {
+  // Ordem estável: as atualizações automáticas (a cada 1-2 min) não mudam os cards de lugar; novos entram no fim
+  if (window._ofOrdem) {
     const pos = new Map(window._ofOrdem.map((k, i) => [k, i]));
     grupos = grupos.slice().sort((a, b) => (pos.has(chaveG(a)) ? pos.get(chaveG(a)) : 1e9) - (pos.has(chaveG(b)) ? pos.get(chaveG(b)) : 1e9));
   }
@@ -17474,7 +17481,7 @@ window._renderOfertasML = async function(container, token, BACKEND, forcar) {
       const futuro = alvo.inicio && new Date(alvo.inicio).getTime() > Date.now();
       if (acao === "sair") window._promoSaidaManual?.(conta, itemId);
       if (acao === "participar" && !futuro) remove(ref(db, `/promo_alertas/${conta}/caidas/${itemId}`)).catch(() => {});
-      (window._ofFixos || (window._ofFixos = {}))[itemId] = { ...it };
+      (window._ofFixos || (window._ofFixos = {}))[itemId] = { ...it, _acao: acao, _pk: `${conta}|${itemId}|${alvo.promotion_id || ""}|${alvo.tipo}` };
       window._ofertasPend[pk] = { acao, status: acao === "participar" ? (futuro ? "pending" : "started") : "candidate", desde: Date.now() };
       fim();
       {
