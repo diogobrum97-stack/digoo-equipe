@@ -8179,6 +8179,7 @@ function montarMenuCards(subs, abaAtual, aoEscolher) {
 function render(){
   window._renderTab = render;
   if(!currentUser) return;
+  if (window._diogotab !== "nf-full" && window._diogotab !== "nf-full-v2") window._nfFullUltimaAba = null;   // voltar pra aba redesenha
   // Redesenho automático não pode mexer na rolagem (qualquer aba): guarda onde estava e volta pra lá
   // assim que o conteúdo (inclusive o que carrega depois, como as Ofertas) estiver de volta. Se a pessoa rolar, desiste.
   {
@@ -9208,7 +9209,12 @@ function render(){
             panel.style.maxHeight="none"; panel.style.overflowY="auto";
             let nfFullContainer = panel.querySelector(".nf-full-container");
             if(!nfFullContainer){ nfFullContainer = document.createElement("div"); nfFullContainer.className="nf-full-container"; panel.appendChild(nfFullContainer); }
-            renderNfTransferenciaFull(nfFullContainer, color, window._diogotab==="nf-full-v2");
+            // Redesenho automático (mudança no Firebase de outra coisa): não refaz a tela que já está aberta.
+            // As ações da própria tela redesenham sozinhas; entrar na aba de novo sempre redesenha.
+            const _abaNf = window._diogotab==="nf-full-v2" ? "v2" : "v1";
+            const _jaAberta = nfFullContainer.childElementCount && window._nfFullDesenhadoAba === _abaNf && window._nfFullUltimaAba === window._diogotab;
+            window._nfFullUltimaAba = window._diogotab;
+            if (!_jaAberta) renderNfTransferenciaFull(nfFullContainer, color, _abaNf === "v2");
           }else if(window._diogotab==="nf-importacao"){
             panel.style.maxHeight="none"; panel.style.overflowY="auto";
             let nfImpContainer = panel.querySelector(".nf-importacao-container");
@@ -14828,7 +14834,18 @@ function _nfV2Dir() {
     <button id="nf-full-preview-btn" style="width:100%;margin-top:12px;padding:10px;border-radius:8px;background:${T.text};border:none;color:${T.card};font:600 13px Inter,sans-serif;cursor:pointer;">Conferir e emitir</button>` };
 }
 
+// Monta a tela num container fora da página e só troca quando estiver pronta (limpar + esperar o Firebase fazia piscar)
+let _nfFullSeq = 0;
 async function renderNfTransferenciaFull(container, color, v2) {
+  if (!container || !container.isConnected) return _renderNfTransferenciaFullDentro(container, color, v2);
+  const seq = ++_nfFullSeq, novo = container.cloneNode(false);
+  await _renderNfTransferenciaFullDentro(novo, color, v2);
+  if (seq !== _nfFullSeq) return;
+  const atual = container.isConnected ? container : document.querySelector(".nf-full-container");
+  if (atual && atual !== novo) atual.replaceWith(novo);
+  window._nfFullDesenhadoEm = Date.now(); window._nfFullDesenhadoAba = v2 ? "v2" : "v1";
+}
+async function _renderNfTransferenciaFullDentro(container, color, v2) {
   container.innerHTML = "";
   await nfFullCarregarCmp();
   const wrap = document.createElement("div");
