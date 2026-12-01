@@ -14990,8 +14990,10 @@ async function renderNfTransferenciaFull(container, color, v2) {
           const kv = (k, v) => `<span style="color:${T.text3};">${k}</span><span style="color:${T.text};">${v}</span>`;
           const btn = `font:500 12px Inter,sans-serif;padding:5px 12px;border-radius:6px;border:0.5px solid ${T.border};background:transparent;color:${T.text};cursor:pointer;`;
           const bloco = (k, v) => `<div style="background:${T.bg3};border-radius:8px;padding:8px 12px;"><div style="font-size:11px;color:${T.text3};">${k}</div><div style="font-size:15px;font-weight:600;color:${T.text};margin-top:2px;">${v}</div></div>`;
-          return `<div data-v2-hist="${nf.chave}" style="display:grid;grid-template-columns:70px 1fr auto 14px;gap:10px;align-items:center;padding:8px 0;border-top:0.5px solid ${T.border};font-size:12px;cursor:pointer;">
-            <span style="font-weight:600;color:${T.text};">${nf.chave.replace(/_/g, "/")}</span>
+          return `<div data-v2-hist="${nf.chave}" style="display:grid;grid-template-columns:auto 1fr auto 14px;gap:12px;align-items:center;padding:7px 0;border-top:0.5px solid ${T.border};font-size:12px;cursor:pointer;">
+            <span style="display:inline-flex;flex-direction:column;align-items:center;min-width:58px;padding:3px 8px;border-radius:7px;background:${T.bg3};border:0.5px solid ${T.border};">
+              <span style="font-size:9px;font-weight:600;letter-spacing:.8px;color:${T.text3};line-height:1.2;">NF</span>
+              <span style="font-size:13px;font-weight:700;color:${T.text};line-height:1.3;">${nf.chave.replace(/_/g, "/")}</span></span>
             <span style="color:${T.text3};font-size:11px;">${dt.toLocaleDateString("pt-BR")} · ${dt.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</span>
             ${nf.nfComplementarNumero ? `<span style="display:inline-block;padding:4px 11px;border-radius:8px;background:#15803d;color:#fff;font-size:12px;font-weight:700;white-space:nowrap;">Compl. ${nf.nfComplementarNumero}</span>`
               : `<span style="display:inline-block;padding:4px 11px;border-radius:8px;background:${T.isLight ? "#e4e4e7" : "#2c2c30"};color:${T.text2};font-size:12px;font-weight:600;white-space:nowrap;">Sem complementar</span>`}
@@ -14999,10 +15001,10 @@ async function renderNfTransferenciaFull(container, color, v2) {
           <div data-v2-hist-det="${nf.chave}" style="display:none;padding:4px 0 14px;">
             <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;">
               ${bloco("Valor da nota", valor ? "R$ " + _nfV2Fmt(valor) : "—")}${bloco("Unidades", un ? un.toLocaleString("pt-BR") : "—")}${itens.length ? `<div data-v2-prods="${nf.chave}" style="background:${T.bg3};border-radius:8px;padding:8px 12px;cursor:pointer;border:0.5px solid transparent;" onmouseenter="this.style.borderColor='${T.border2}'" onmouseleave="this.style.borderColor='transparent'">
-                <div style="display:flex;justify-content:space-between;font-size:11px;color:${T.text3};"><span>Produtos</span><span data-v2-prods-seta>ver ▾</span></div>
+                <div style="display:flex;justify-content:space-between;font-size:11px;color:${T.text3};"><span>Produtos</span><span>ver ↗</span></div>
                 <div style="font-size:15px;font-weight:600;color:${T.text};margin-top:2px;">${itens.length}</div></div>` : bloco("Produtos", "—")}
             </div>
-            ${itens.length ? `<div data-v2-prods-lista="${nf.chave}" style="display:none;margin-top:10px;max-height:260px;overflow-y:auto;">
+            ${itens.length ? `<div data-v2-prods-lista="${nf.chave}" data-v2-un="${un.toLocaleString("pt-BR")}" data-v2-n="${itens.length}" style="display:none;">
               <div style="display:grid;grid-template-columns:minmax(0,1fr) 70px 100px;gap:10px;font-size:11px;color:${T.text3};padding:4px 0;"><span>Produto</span><span style="text-align:right;">Qtd</span><span style="text-align:right;">Valor</span></div>
               ${[...itens].sort((a, b) => Number(b.quantidade || 0) - Number(a.quantidade || 0)).map(it => `
               <div style="display:grid;grid-template-columns:minmax(0,1fr) 70px 100px;gap:10px;align-items:center;font-size:12px;padding:6px 0;border-top:0.5px solid ${T.border};">
@@ -15032,8 +15034,25 @@ async function renderNfTransferenciaFull(container, color, v2) {
       histWrap.querySelectorAll("[data-v2-prods]").forEach(b => b.onclick = (e) => {
         e.stopPropagation();
         const l = histWrap.querySelector(`[data-v2-prods-lista="${b.dataset.v2Prods}"]`); if (!l) return;
-        const ab = l.style.display === "none"; l.style.display = ab ? "block" : "none";
-        b.querySelector("[data-v2-prods-seta]").textContent = ab ? "fechar ▴" : "ver ▾";
+        document.getElementById("v2-prods-modal")?.remove();
+        const ov = document.createElement("div"); ov.id = "v2-prods-modal";
+        ov.style.cssText = "position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:20px;";
+        ov.innerHTML = `<div style="background:${T.card};border:0.5px solid ${T.border};border-radius:12px;width:min(620px,100%);max-height:80vh;display:flex;flex-direction:column;padding:16px 18px;box-shadow:0 20px 60px rgba(0,0,0,.4);">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px;">
+            <div style="display:flex;align-items:center;gap:10px;">
+              <span style="display:inline-flex;flex-direction:column;align-items:center;min-width:58px;padding:3px 8px;border-radius:7px;background:${T.bg3};border:0.5px solid ${T.border};">
+                <span style="font-size:9px;font-weight:600;letter-spacing:.8px;color:${T.text3};line-height:1.2;">NF</span>
+                <span style="font-size:13px;font-weight:700;color:${T.text};line-height:1.3;">${b.dataset.v2Prods.replace(/_/g, "/")}</span></span>
+              <div><div style="font-size:14px;font-weight:600;color:${T.text};">Produtos enviados</div><div style="font-size:11px;color:${T.text3};">${l.dataset.v2N} produtos · ${l.dataset.v2Un} un</div></div>
+            </div>
+            <button data-fechar style="background:none;border:none;color:${T.text3};font-size:18px;cursor:pointer;line-height:1;">✕</button>
+          </div>
+          <div style="overflow-y:auto;">${l.innerHTML}</div></div>`;
+        const fechar = () => { ov.remove(); document.removeEventListener("keydown", esc); };
+        const esc = (ev) => { if (ev.key === "Escape") fechar(); };
+        ov.onclick = (ev) => { if (ev.target === ov || ev.target.closest("[data-fechar]")) fechar(); };
+        document.addEventListener("keydown", esc);
+        document.body.appendChild(ov);
       });
       histWrap.querySelectorAll("[data-v2-irnfe]").forEach(b => b.onclick = (e) => {
         e.stopPropagation();
