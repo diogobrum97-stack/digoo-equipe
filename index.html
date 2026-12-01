@@ -17387,8 +17387,8 @@ window._renderOfertasML = async function(container, token, BACKEND, forcar) {
     const an = analiseAnuncio(it);
     const marcaMelhor = an.sugerida && (an.sugerida === o || (an.sugerida.promotion_id === o.promotion_id && an.sugerida.tipo === o.tipo))
       ? `<span style="position:relative;display:inline-block;margin-right:8px;">
-          <span style="display:inline-block;font-size:12px;font-weight:600;padding:4px 12px;border-radius:10px;background:#2563eb;color:#fff;white-space:nowrap;">Sugestão do OPS${an.ganho != null ? ` · +${fmtR(an.ganho)} ${an.porDia ? "por dia" : "por venda"}` : ""}</span>
-          <button data-of-porque="${it.item_id}" aria-label="Por que essa promoção" title="Por que essa?" style="position:absolute;top:-8px;right:-8px;width:18px;height:18px;border-radius:50%;border:1.5px solid ${T.card};background:#2563eb;color:#fff;font:700 11px/1 Inter,sans-serif;padding:0;cursor:pointer;display:flex;align-items:center;justify-content:center;">?</button>
+          <span style="display:inline-block;font-size:11px;font-weight:600;padding:3px 10px;border-radius:9px;background:#2563eb;color:#fff;white-space:nowrap;">Sugestão do OPS${an.ganho != null ? ` · +${fmtR(an.ganho)} ${an.porDia ? "por dia" : "por venda"}` : ""}</span>
+          <button data-of-porque="${it.item_id}" aria-label="Por que essa promoção" title="Por que essa?" style="position:absolute;top:-7px;right:-7px;width:16px;height:16px;border-radius:50%;border:1.5px solid ${T.card};background:#2563eb;color:#fff;font:700 10px/1 Inter,sans-serif;padding:0;cursor:pointer;display:flex;align-items:center;justify-content:center;">?</button>
         </span>`
       : an.atualEhMelhor && an.atual && (an.atual === o || (an.atual.promotion_id === o.promotion_id && an.atual.tipo === o.tipo)) ? pill("✓ Já é a melhor opção", verde, true) : "";
     const statusPill = (o.status === "candidate" ? pill("Nova proposta", amarelo) : o._programada ? pill("Programada", azul) : pill("Ativa", verde))
@@ -17408,14 +17408,14 @@ window._renderOfertasML = async function(container, token, BACKEND, forcar) {
     const key = `${it.item_id}|${idx}`;
     // "Desconto por porcentagem": dá pra criar o seu próprio desconto (abre a Nova promoção já com o anúncio escolhido)
     const meuDesc = o.status === "candidate" && (o.tipo === "PRICE_DISCOUNT" || /desconto por porcentagem/i.test(o.nome || ""))
-      ? `<button data-of-meudesc="${it.item_id}" style="font:600 11px Inter,sans-serif;padding:6px 12px;border-radius:7px;border:none;background:${azul};color:#fff;cursor:pointer;white-space:nowrap;">Meu desconto</button>` : "";
+      ? `<button data-of-meudesc="${it.item_id}" style="font:600 11px Inter,sans-serif;padding:6px 0;width:96px;box-sizing:border-box;text-align:center;border-radius:7px;border:none;background:${azul};color:#fff;cursor:pointer;white-space:nowrap;">Meu desconto</button>` : "";
     const btn = meuDesc || (o.status === "candidate"
-      ? `<button data-of-acao="participar" data-of-key="${key}" title="${window._ofTemOutraAtiva(it, o) ? "Entra nesta e encerra a promoção ativa" : ""}" style="font:600 11px Inter,sans-serif;padding:6px 12px;border-radius:7px;border:none;background:${azul};color:#fff;cursor:pointer;white-space:nowrap;">${window._ofTemOutraAtiva(it, o) ? "Trocar" : "Participar"}</button>`
-      : `<button data-of-acao="sair" data-of-key="${key}" style="font:600 11px Inter,sans-serif;padding:6px 12px;border-radius:7px;border:0.5px solid ${vermelho}66;background:transparent;color:${vermelho};cursor:pointer;white-space:nowrap;">Sair</button>`);
+      ? `<button data-of-acao="participar" data-of-key="${key}" title="${window._ofTemOutraAtiva(it, o) ? "Entra nesta e encerra a promoção ativa" : ""}" style="font:600 11px Inter,sans-serif;padding:6px 0;width:96px;box-sizing:border-box;text-align:center;border-radius:7px;border:none;background:${azul};color:#fff;cursor:pointer;white-space:nowrap;">${window._ofTemOutraAtiva(it, o) ? "Trocar" : "Participar"}</button>`
+      : `<button data-of-acao="sair" data-of-key="${key}" style="font:600 11px Inter,sans-serif;padding:6px 0;width:96px;box-sizing:border-box;text-align:center;border-radius:7px;border:0.5px solid ${vermelho}66;background:transparent;color:${vermelho};cursor:pointer;white-space:nowrap;">Sair</button>`);
 
     if (celular) {
       // Celular: promoção compacta — selos, uma linha com nome · % · preço · quem paga, botão embaixo
-      const btnCel = btn.replace("padding:6px 12px;", "padding:9px 12px;width:100%;margin-top:8px;font-size:12px;");
+      const btnCel = btn.replace("padding:6px 0;width:96px;", "padding:9px 12px;width:100%;margin-top:8px;font-size:12px;");
       return `<div class="of-row" style="background:${o.status === "candidate" ? azul + "0d" : T.bg3};border-radius:10px;padding:10px 12px;margin-top:6px;">
         <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;">${statusPill}${isBF ? pill("Black Friday", T.isLight ? "#111" : "#000", true) : ""}</div>
         <div style="font-size:12px;color:${T.text};margin-top:6px;line-height:1.5;">${esc(nomeLinha)} · ${descPct != null ? (o._ate ? "até " : "") + descPct + "%" : "—"} · ${o._ate && final ? "até " : ""}${fmtR(final)} · ${o.meli_pct > 0 ? `<span style="color:${verde};font-weight:600;">ML paga ${fmtR(meliR)}</span>` : `<span style="color:${T.text2};">você paga tudo</span>`}${margemTxt(it, o._ate && o.preco_sugerido ? o.preco_sugerido : final, meliR)}</div>
