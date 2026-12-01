@@ -6326,7 +6326,7 @@ function renderCalcIpiPanel(container, task){
     }
     return box;
   };
-  inputsRow.appendChild(campoInput("Frete (R$)", calc.frete, v=>calc.frete=v));
+  inputsRow.appendChild(campoInput("Frete da transferência (R$)", calc.frete, v=>calc.frete=v));
   inputsRow.appendChild(campoInput("IPI da NF Original (R$)", calc.ipiOriginal, v=>calc.ipiOriginal=v, calc.ipiOriginal > 0));
 
   // Botão e status do frete médio por componente
@@ -6379,7 +6379,20 @@ function renderCalcIpiPanel(container, task){
     }
   });
   freteMLWrap.appendChild(freteMLBtn);
+  // "?" com a explicação do frete médio ML (pra não esquecer pra que serve)
+  const ajudaFrete = document.createElement("button");
+  ajudaFrete.textContent = "?"; ajudaFrete.title = "O que é isso?"; ajudaFrete.setAttribute("aria-label", "O que é o frete médio ML");
+  ajudaFrete.style.cssText = `width:18px;height:18px;border-radius:50%;border:none;background:${T.text3};color:${T.card};font:700 11px/1 Inter,sans-serif;padding:0;cursor:pointer;flex-shrink:0;`;
+  const ajudaBox = document.createElement("div");
+  ajudaBox.style.cssText = `display:none;flex-basis:100%;background:${T.isLight ? "#f4f4f5" : "#1c1c1f"};border:0.5px solid ${T.border2};border-radius:8px;padding:10px 12px;font-size:11px;color:${T.text2};line-height:1.6;`;
+  ajudaBox.innerHTML = `<b style="color:${T.text};">Frete médio ML — reduz a base do IPI da complementar.</b><br>
+    Busca suas vendas no ML do período escolhido, vê quanto você pagou de frete em cada uma (kits são desmembrados nos componentes) e calcula o frete médio por unidade de cada SKU.<br>
+    Esse valor é descontado do preço de venda na conta: <b style="color:${T.text};">(preço de venda − frete) × 90% − valor da NF</b>. Sem ele, a base fica maior e o IPI sai mais alto.<br>
+    Não entra no custo do produto (CMV) e não é o "Frete da transferência", que é o frete da própria nota.`;
+  ajudaFrete.onclick = () => { ajudaBox.style.display = ajudaBox.style.display === "none" ? "block" : "none"; };
+  freteMLWrap.appendChild(ajudaFrete);
   freteMLWrap.appendChild(freteMLStatus);
+  freteMLWrap.appendChild(ajudaBox);
   wrap.appendChild(freteMLWrap);
   wrap.appendChild(inputsRow);
 
