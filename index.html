@@ -17157,8 +17157,11 @@ window._renderOfertasML = async function(container, token, BACKEND, forcar) {
     : f === "oportunidades" ? ofs.filter(o => o.status === "candidate" && o.meli_pct > 0)
     : ofs;
   const _semAtiva = ofs => !ofs.some(o => o.status === "started" && !o._programada);
+  // Produto (SKU) com promoção ativa em qualquer um dos anúncios dele (Tradicional ou Catálogo) sai inteiro da lista
+  const skuDe = i => (i.sku || "").trim().toUpperCase() || i.item_id;
+  const skusAtivos = new Set(itensTodos.filter(i => !_semAtiva(prep.get(i.item_id) || [])).map(skuDe));
   const contagem = Object.fromEntries(["todas", "oportunidades", "voce"].map(f =>
-    [f, itensTodos.filter(i => { const ofs = prep.get(i.item_id); return ofertasNoFiltro(ofs, f).length && ofs.some(o => o.status === "candidate") && (f === "voce" || _semAtiva(ofs)); }).length]));
+    [f, itensTodos.filter(i => { const ofs = prep.get(i.item_id); return ofertasNoFiltro(ofs, f).length && ofs.some(o => o.status === "candidate") && (f === "voce" || !skusAtivos.has(skuDe(i))); }).length]));
   const busca = (st.ofertasBusca || "").toLowerCase();
   // Anúncio em que você acabou de entrar/sair fica na lista, no mesmo lugar, até trocar o filtro ou a busca
   const visao = `${conta}|${st.ofertasFiltro}|${busca}`;
@@ -17184,7 +17187,7 @@ window._renderOfertasML = async function(container, token, BACKEND, forcar) {
       const ofs = prep.get(i.item_id) || [];
       const temAtiva = ofs.some(o => o.status === "started" && !o._programada);
       // buscando um anúncio específico (ou pelo "Ver" do aviso): mostra tudo dele, inclusive o que está ativo
-      const ok = busca ? i._of.length : i._of.length && ofs.some(o => o.status === "candidate") && (st.ofertasFiltro === "voce" || !temAtiva);
+      const ok = busca ? i._of.length : i._of.length && ofs.some(o => o.status === "candidate") && (st.ofertasFiltro === "voce" || (!temAtiva && !skusAtivos.has(skuDe(i))));
       return (ok || i._fixo) && (!busca || ((i.titulo || "") + " " + (i.sku || "") + " " + i.item_id).toLowerCase().includes(busca));
     });
   const nAnunc = n => `${n} ${n === 1 ? "anúncio" : "anúncios"}`;
