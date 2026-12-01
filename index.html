@@ -8113,12 +8113,12 @@ const MENU_INFO = {
   "estoque": ["packages", "OPERAÇÃO"], "picking": ["box", "OPERAÇÃO"], "kits-full": ["stack-2", "OPERAÇÃO"], "ajuste-filial": ["adjustments-horizontal", "OPERAÇÃO"],
   "perguntas": ["message-question", "ATENDIMENTO"], "reclamacoes-ml": ["alert-triangle", "ATENDIMENTO"], "cancelamentos": ["circle-x", "ATENDIMENTO"], "experiencia": ["mood-smile", "ATENDIMENTO"],
   "promocoes": ["discount", "ANÚNCIOS"], "clonar": ["copy", "ANÚNCIOS"],
-  "nf-full": ["truck-delivery", "FISCAL"], "nf-importacao": ["file-import", "FISCAL"], "nfs-emitidas": ["file-invoice", "FISCAL"], "painel-fiscal": ["report-money", "FISCAL"],
+  "nf-full": ["truck-delivery", "FISCAL"], "nf-full-v2": ["truck-delivery", "FISCAL"], "nf-importacao": ["file-import", "FISCAL"], "nfs-emitidas": ["file-invoice", "FISCAL"], "painel-fiscal": ["report-money", "FISCAL"],
   "conferencia": ["scale", "FINANCEIRO"], "contas-pagar": ["credit-card", "FINANCEIRO"],
   "concluidas": ["checks", "EQUIPE"], "conversas": ["messages", "EQUIPE"], "email": ["mail", "GERAL"], "config": ["settings", "GERAL"], "_ideias": ["bulb", "GERAL"],
 };
 // Ordem dos itens dentro do painel (por grupo); o que não está aqui segue a ordem original
-const MENU_ORDEM = ["vendas", "anuncios", "saldo-mp", "conf-icms", "estoque", "picking", "kits-full", "ajuste-filial", "perguntas", "reclamacoes-ml", "cancelamentos", "experiencia", "promocoes", "clonar", "nf-full", "nf-importacao", "nfs-emitidas", "painel-fiscal", "conferencia", "contas-pagar"];
+const MENU_ORDEM = ["vendas", "anuncios", "saldo-mp", "conf-icms", "estoque", "picking", "kits-full", "ajuste-filial", "perguntas", "reclamacoes-ml", "cancelamentos", "experiencia", "promocoes", "clonar", "nf-full", "nf-full-v2", "nf-importacao", "nfs-emitidas", "painel-fiscal", "conferencia", "contas-pagar"];
 function menuCss() {
   if (document.getElementById("menu-cards-css")) return;
   const st = document.createElement("style");
@@ -8437,7 +8437,7 @@ function render(){
             { label: "Tarefas", tab: "tarefas", subs: [] },
             { label: "Equipe", tab: null, subs: [{label:"Concluídas",tab:"concluidas"},{label:"Conversas",tab:"conversas"}] },
             { label: "Mercado Livre", tab: null, subs: [{label:"Vendas",tab:"vendas"},{label:"Anúncios",tab:"anuncios"},{label:"Saldo MP",tab:"saldo-mp"},{label:"ICMS (temp)",tab:"conf-icms"},{label:"Estoque",tab:"estoque"},{label:"Cancelamentos",tab:"cancelamentos"},{label:"Experiência de Compra",tab:"experiencia"},{label:"Clonar Anúncio",tab:"clonar"},{label:"Perguntas",tab:"perguntas"},{label:"Reclamações",tab:"reclamacoes-ml"},{label:"Picking & Packing",tab:"picking"},{label:"Promoções",tab:"promocoes"},{label:"Kits Full",tab:"kits-full"},{label:"⚠ Ajuste Filial",tab:"ajuste-filial"}] },
-            { label: "Gestão", tab: null, subs: [{label:"Conferência",tab:"conferencia"},{label:"NF Transferência Full",tab:"nf-full"},{label:"NF Importação",tab:"nf-importacao"},{label:"Contas a Pagar",tab:"contas-pagar"},{label:"NFs Emitidas",tab:"nfs-emitidas"},{label:"Painel Fiscal",tab:"painel-fiscal"}] },
+            { label: "Gestão", tab: null, subs: [{label:"Conferência",tab:"conferencia"},{label:"NF Transferência Full",tab:"nf-full"},{label:"Transferência Full V2 · teste",tab:"nf-full-v2"},{label:"NF Importação",tab:"nf-importacao"},{label:"Contas a Pagar",tab:"contas-pagar"},{label:"NFs Emitidas",tab:"nfs-emitidas"},{label:"Painel Fiscal",tab:"painel-fiscal"}] },
             { label: "Email", tab: "email", subs: [] },
           ].filter(g => {
             // Resicon só vê Gestão → Contas a Pagar
@@ -9201,11 +9201,11 @@ function render(){
             if(!kfContainer){ kfContainer=document.createElement("div"); kfContainer.className="kits-full-container"; panel.appendChild(kfContainer); }
             window._lastColor = color;
             renderKitsFull(kfContainer, color);
-          }else if(window._diogotab==="nf-full"){
+          }else if(window._diogotab==="nf-full" || window._diogotab==="nf-full-v2"){
             panel.style.maxHeight="none"; panel.style.overflowY="auto";
             let nfFullContainer = panel.querySelector(".nf-full-container");
             if(!nfFullContainer){ nfFullContainer = document.createElement("div"); nfFullContainer.className="nf-full-container"; panel.appendChild(nfFullContainer); }
-            renderNfTransferenciaFull(nfFullContainer, color);
+            renderNfTransferenciaFull(nfFullContainer, color, window._diogotab==="nf-full-v2");
           }else if(window._diogotab==="nf-importacao"){
             panel.style.maxHeight="none"; panel.style.overflowY="auto";
             let nfImpContainer = panel.querySelector(".nf-importacao-container");
@@ -14730,7 +14730,102 @@ function renderKitsFull(container, color) {
   container.innerHTML = html;
 }
 
-async function renderNfTransferenciaFull(container, color) {
+
+// ── NF Transferência Full V2 (em teste): mesmo processo e mesmos botões da V1, layout mais limpo ──
+const _nfV2Card = () => `background:${T.card};border:0.5px solid ${T.border};border-radius:10px;padding:18px;box-sizing:border-box;`;
+const _nfV2Fmt = (v) => Number(v || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+function _nfV2Esq() {
+  const st = nfFullState, modo = st.v2Modo || "pdf", pdfs = st.pdfs || [];
+  const btnSeg = (k, t) => `<button data-v2-modo="${k}" style="flex:1;font:500 12px Inter,sans-serif;padding:6px;border:none;border-radius:6px;cursor:pointer;background:${modo === k ? T.card : "transparent"};color:${modo === k ? T.text : T.text3};">${t}</button>`;
+  const linha = `border-top:0.5px solid ${T.border};`;
+  const cmp = st.cmpData && !st.cmpMostrarUpload
+    ? `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
+        <div><div style="font-size:12px;color:${T.text};">Custo médio</div><div style="font-size:11px;color:${T.text3};">${st.cmpAplicado ? "aplicado nos itens · " : ""}atualizado em ${new Date(st.cmpAtualizado).toLocaleDateString("pt-BR")}</div></div>
+        <div style="display:flex;gap:6px;">
+          ${(st.itens || []).length && !st.cmpAplicado ? `<button id="nf-full-cmp-nao" style="font:500 12px Inter,sans-serif;padding:5px 12px;border-radius:6px;border:0.5px solid ${T.border};background:transparent;color:${T.text};cursor:pointer;">Aplicar</button>` : ""}
+          <button id="nf-full-cmp-sim" style="font:500 12px Inter,sans-serif;padding:5px 12px;border-radius:6px;border:0.5px solid ${T.border};background:transparent;color:${T.text2};cursor:pointer;">Atualizar</button>
+        </div></div>`
+    : `<div style="font-size:12px;color:${T.text};margin-bottom:6px;">Custo médio <span style="font-size:11px;color:${T.text3};">· CSV do Bling</span></div>
+       <div style="display:flex;gap:6px;">
+        <label style="flex:1;min-width:0;cursor:pointer;"><input type="file" id="nf-full-cmp-csv" accept=".csv" style="display:none;">
+          <div id="nf-full-cmp-label" style="padding:7px 10px;border:0.5px solid ${T.border};border-radius:6px;font-size:12px;color:${T.text3};overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Selecionar CSV</div></label>
+        <button id="nf-full-cmp-aplicar" disabled style="font:500 12px Inter,sans-serif;padding:6px 12px;border-radius:6px;border:0.5px solid ${T.border};background:transparent;color:${T.text2};cursor:pointer;">Salvar e aplicar</button>
+       </div>`;
+  return `
+    <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:14px;">
+      <div style="font-size:16px;font-weight:600;color:${T.text};">Transferência Full <span style="font-size:10px;font-weight:600;color:#ff9f0a;border:0.5px solid #ff9f0a66;border-radius:5px;padding:1px 6px;margin-left:6px;vertical-align:2px;">V2 · em teste</span></div>
+      <div style="font-size:11px;color:${T.text3};">Matriz RS → Filial SP</div>
+    </div>
+    ${st.fase === "concluido" && st.nfEmitida ? `
+    <div style="border:0.5px solid ${T.border};border-radius:8px;padding:12px;margin-bottom:14px;">
+      <div style="font-size:13px;font-weight:600;color:#34c759;margin-bottom:6px;">Transferência emitida</div>
+      <div style="display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:12px;">
+        <span style="color:${T.text3};">Número</span><span style="color:${T.text};font-weight:600;">${st.nfEmitida.numero || "—"}</span>
+        <span style="color:${T.text3};">Chave</span><span style="color:${T.text2};font-size:11px;word-break:break-all;">${st.nfEmitida.chave || "—"}</span>
+      </div>
+      <button data-v2-nova="1" style="margin-top:10px;width:100%;font:500 12px Inter,sans-serif;padding:7px;border-radius:6px;border:0.5px solid ${T.border};background:transparent;color:${T.text};cursor:pointer;">Nova transferência</button>
+    </div>` : ""}
+    <div style="display:flex;gap:3px;background:${T.bg3};padding:3px;border-radius:8px;margin-bottom:10px;">${btnSeg("pdf", "PDF do envio")}${btnSeg("lista", "Lista manual")}</div>
+    <div style="display:${modo === "pdf" ? "block" : "none"};">
+      ${pdfs.map((f, i) => `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 0;${i ? linha : ""}font-size:12px;color:${T.text};">
+        <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${f.envio ? `Envio ${f.envio}` : f.nome}</span>
+        <button data-nf-pdf-tirar="${i}" title="Tirar" style="background:none;border:none;color:${T.text3};font-size:15px;cursor:pointer;line-height:1;">×</button></div>`).join("")}
+      <label id="nf-full-label" style="display:block;border:1px dashed ${T.border2};border-radius:8px;padding:${pdfs.length ? "8px" : "22px"};text-align:center;cursor:pointer;margin-top:${pdfs.length ? "6px" : "0"};">
+        <input type="file" id="nf-full-pdf" accept="application/pdf" multiple style="display:none;">
+        <div style="font-size:12px;color:${T.text2};">${pdfs.length ? "+ adicionar PDF" : "Selecionar PDFs do envio"}</div>
+      </label>
+    </div>
+    <textarea id="nf-full-manual" rows="6" placeholder="SKU · quantidade" style="display:${modo === "lista" ? "block" : "none"};width:100%;background:${T.bg3};border:0.5px solid ${T.border};border-radius:8px;padding:10px 12px;color:${T.text};font-size:12px;font-family:Inter,sans-serif;outline:none;box-sizing:border-box;resize:vertical;">${st.v2Lista || ""}</textarea>
+    <button id="nf-full-processar" style="width:100%;margin-top:12px;padding:10px;border-radius:8px;background:${T.text};border:none;color:${T.card};font:600 13px Inter,sans-serif;cursor:pointer;">
+      ${st.processando ? "Processando..." : pdfs.length > 1 ? `Processar ${pdfs.length} envios` : "Processar"}</button>
+    ${st.erro ? `<div style="margin-top:10px;font-size:12px;color:#ff6b63;">${st.erro}</div>` : ""}
+    <div style="margin-top:16px;padding-top:14px;${linha}">${cmp}<div id="nf-full-cmp-status" style="font-size:11px;color:${T.text3};margin-top:6px;"></div></div>`;
+}
+function _nfV2Dir() {
+  const st = nfFullState, itens = st.itens || [];
+  if (!itens.length) return { css: `border:1px dashed ${T.border2};border-radius:10px;display:flex;align-items:center;justify-content:center;align-self:stretch;`,
+    html: `<div style="font-size:12px;color:${T.text3};">Itens da transferência</div>` };
+  const un = itens.reduce((s, i) => s + Number(i.quantidade || 0), 0), total = itens.reduce((s, i) => s + Number(i.custo || 0) * Number(i.quantidade || 0), 0);
+  const pend = (it) => !it.ncm ? "Sem NCM no Bling" : !(Number(it.custo) > 0) ? "Sem custo" : null;
+  const nPend = itens.filter(pend).length;
+  const ordem = itens.map((it, idx) => ({ it, idx })).sort((a, b) => (pend(b.it) ? 1 : 0) - (pend(a.it) ? 1 : 0));
+  const envs = st.envios || [], det = st.enviosDetalhe;
+  const num = (r, v) => `<div><div style="font-size:11px;color:${T.text3};">${r}</div><div style="font-size:18px;font-weight:600;color:${T.text};margin-top:2px;">${v}</div></div>`;
+  const inp = `background:${T.bg};border:0.5px solid ${T.border};border-radius:5px;padding:4px 6px;color:${T.text};font-size:12px;text-align:right;font-family:Inter,sans-serif;`;
+  return { css: _nfV2Card() + "height:100%;display:flex;flex-direction:column;", html: `
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding-bottom:12px;">
+      ${num("Produtos", itens.length)}${num("Unidades", un.toLocaleString("pt-BR"))}${num("Valor da nota", "R$ " + _nfV2Fmt(total))}
+    </div>
+    ${envs.length ? `<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:8px 0;border-top:0.5px solid ${T.border};">
+      ${envs.map(e => `<span style="font-size:11px;padding:2px 8px;border-radius:5px;border:0.5px solid ${T.border};color:${T.text2};">${e.envio ? "Envio " + e.envio : e.nome} · ${e.unidades} un</span>`).join("")}
+      ${det ? `<button data-v2-envios="1" style="margin-left:auto;background:none;border:none;font-size:11px;color:${T.text3};cursor:pointer;">por envio ${st.v2PorEnvio ? "▴" : "▾"}</button>` : ""}
+    </div>` : ""}
+    ${det && st.v2PorEnvio ? `<div style="max-height:180px;overflow-y:auto;padding-bottom:8px;"><table style="width:100%;border-collapse:collapse;font-size:11px;color:${T.text2};">
+      <tr style="color:${T.text3};"><td style="padding:3px 0;">SKU</td>${envs.map((_, i) => `<td style="text-align:center;">E${i + 1}</td>`).join("")}<td style="text-align:right;">Total</td></tr>
+      ${det.map(d => `<tr style="border-top:0.5px solid ${T.border};"><td style="padding:4px 0;color:${T.text};">${d.sku}</td>${d.porEnvio.map(q => `<td style="text-align:center;">${q || "—"}</td>`).join("")}<td style="text-align:right;color:${T.text};">${d.total}</td></tr>`).join("")}
+    </table></div>` : ""}
+    <div style="display:flex;justify-content:space-between;padding:8px 0 4px;border-top:0.5px solid ${T.border};font-size:11px;">
+      <span style="color:${nPend ? "#ff9f0a" : T.text3};">${nPend ? `${nPend} ${nPend > 1 ? "itens" : "item"} com pendência` : "Itens"}</span><span style="color:${T.text3};">qtd · custo un</span>
+    </div>
+    <div style="flex:1;max-height:calc(100vh - 340px);overflow-y:auto;">
+      ${ordem.map(({ it, idx }) => { const p = pend(it); return `
+      <div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 0 8px ${p ? "8px" : "0"};border-top:0.5px solid ${T.border};${p ? "border-left:2px solid #ff9f0a;" : ""}">
+        <div style="min-width:0;">
+          <div style="font-size:12px;color:${T.text};overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${it.descricao}</div>
+          <div style="font-size:11px;color:${T.text3};overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${it.sku}${it.kitOrigem ? ` ← ${it.kitOrigem}` : ""} · ${it.ncm || "sem NCM"}</div>
+          ${p ? `<div style="font-size:11px;color:#ff9f0a;">${p}</div>` : ""}
+        </div>
+        <div style="text-align:right;white-space:nowrap;">
+          <input type="number" value="${it.quantidade}" min="1" data-idx="${idx}" class="nf-full-qtd" style="${inp}width:58px;">
+          <input type="number" value="${Number(it.custo || 0).toFixed(2)}" step="0.01" min="0" data-idx="${idx}" class="nf-full-custo" style="${inp}width:78px;">
+          <div style="font-size:11px;color:${T.text3};margin-top:2px;">R$ ${_nfV2Fmt(Number(it.custo || 0) * Number(it.quantidade || 0))}</div>
+        </div>
+      </div>`; }).join("")}
+    </div>
+    <button id="nf-full-preview-btn" style="width:100%;margin-top:12px;padding:10px;border-radius:8px;background:${T.text};border:none;color:${T.card};font:600 13px Inter,sans-serif;cursor:pointer;">Conferir e emitir</button>` };
+}
+
+async function renderNfTransferenciaFull(container, color, v2) {
   container.innerHTML = "";
   await nfFullCarregarCmp();
   const wrap = document.createElement("div");
@@ -14799,6 +14894,7 @@ async function renderNfTransferenciaFull(container, color) {
       <div id="nf-full-cmp-status" style="font-size:10px;color:${T.text3};margin-top:6px;"></div>
     </div>
   `;
+  if (v2) { cardEsq.innerHTML = _nfV2Esq(); cardEsq.style.cssText = _nfV2Card(); }
   const colEsq = document.createElement("div");
   colEsq.style.cssText = "display:flex;flex-direction:column;gap:12px;";
   colEsq.appendChild(cardEsq);
@@ -14865,6 +14961,7 @@ async function renderNfTransferenciaFull(container, color) {
     `;
   }
 
+  if (v2) { const h = _nfV2Dir(); cardDir.innerHTML = h.html; cardDir.style.cssText = h.css; }
   wrap.appendChild(cardDir);
   container.appendChild(wrap);
 
@@ -14881,6 +14978,19 @@ async function renderNfTransferenciaFull(container, color) {
     const histWrap = document.createElement("div");
     histWrap.style.cssText = `background:${T.card};border:0.5px solid ${T.border};border-radius:10px;padding:16px;box-sizing:border-box;`;
     histWrap.innerHTML = `<div style="font-size:12px;font-weight:600;color:${T.text2};margin-bottom:10px;">Emissões recentes</div>`;
+    if (v2) {
+      histWrap.style.cssText = _nfV2Card();
+      const semComp = histNfs.filter(nf => !nf.nfComplementarNumero).length;
+      histWrap.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px;"><span style="font-size:13px;font-weight:600;color:${T.text};">Emissões recentes</span>${semComp ? `<span style="font-size:11px;color:${T.text3};">${semComp} sem complementar</span>` : ""}</div>` +
+        histNfs.map(nf => { const dt = new Date(nf.processedAt);
+          return `<div style="display:grid;grid-template-columns:70px 1fr auto;gap:10px;align-items:center;padding:8px 0;border-top:0.5px solid ${T.border};font-size:12px;">
+            <span style="font-weight:600;color:${T.text};">${nf.chave.replace(/_/g, "/")}</span>
+            <span style="color:${T.text3};font-size:11px;">${dt.toLocaleDateString("pt-BR")} · ${dt.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</span>
+            ${nf.nfComplementarNumero ? `<span style="font-size:11px;padding:1px 8px;border-radius:5px;border:0.5px solid ${T.border};color:${T.text2};">compl. ${nf.nfComplementarNumero}</span>`
+              : `<span style="font-size:11px;padding:1px 8px;border-radius:5px;border:0.5px solid #ff453a55;color:#ff6b63;">sem complementar</span>`}</div>`; }).join("");
+      colEsq.appendChild(histWrap);
+      histNfs.length = 0;   // não desenha as linhas antigas abaixo
+    }
     histNfs.forEach(nf => {
       const dt = new Date(nf.processedAt);
       const dataStr = dt.toLocaleDateString("pt-BR") + " · " + dt.toLocaleTimeString("pt-BR", {hour:"2-digit",minute:"2-digit"});
@@ -14917,12 +15027,12 @@ async function renderNfTransferenciaFull(container, color) {
     })));
     nfFullState.pdfs = [...(nfFullState.pdfs || [])];
     for (const f of lidos) if (f && !nfFullState.pdfs.some(x => x.nome === f.nome)) nfFullState.pdfs.push(f);
-    renderNfTransferenciaFull(container, color);
+    renderNfTransferenciaFull(container, color, v2);
   });
   container.querySelectorAll("[data-nf-pdf-tirar]").forEach(b => b.onclick = ev => {
     ev.preventDefault(); ev.stopPropagation();
     nfFullState.pdfs.splice(Number(b.dataset.nfPdfTirar), 1);
-    renderNfTransferenciaFull(container, color);
+    renderNfTransferenciaFull(container, color, v2);
   });
 
   // Processar
@@ -14949,7 +15059,7 @@ async function renderNfTransferenciaFull(container, color) {
       } catch(e) {
         nfFullState.processando = false;
         nfFullState.erro = `Erro ao ler ${pdfs[i].nome}: ${e.message}`;
-        renderNfTransferenciaFull(container, color);
+        renderNfTransferenciaFull(container, color, v2);
         return;
       }
     }
@@ -14979,7 +15089,7 @@ async function renderNfTransferenciaFull(container, color) {
     if (!itensParaProcessar.length) {
       nfFullState.processando = false;
       nfFullState.erro = "Nenhum item encontrado. Verifique o PDF ou o formato do texto manual.";
-      renderNfTransferenciaFull(container, color);
+      renderNfTransferenciaFull(container, color, v2);
       return;
     }
 
@@ -15006,13 +15116,13 @@ async function renderNfTransferenciaFull(container, color) {
       nfFullState.cmpAplicado = false; // ainda não aplicou nessa rodada
       btnProcessar.textContent = "Processar e desmembrar kits";
       btnProcessar.disabled = false;
-      renderNfTransferenciaFull(container, color);
+      renderNfTransferenciaFull(container, color, v2);
     } catch(e) {
       nfFullState.processando = false;
       nfFullState.erro = e.message;
       btnProcessar.textContent = "Processar e desmembrar kits";
       btnProcessar.disabled = false;
-      renderNfTransferenciaFull(container, color);
+      renderNfTransferenciaFull(container, color, v2);
     }
   });
 
@@ -15020,7 +15130,7 @@ async function renderNfTransferenciaFull(container, color) {
   container.querySelectorAll(".nf-full-qtd").forEach(inp => {
     inp.addEventListener("change", () => {
       const idx = Number(inp.dataset.idx);
-      if (nfFullState.itens[idx]) { nfFullState.itens[idx].quantidade = Number(inp.value) || 1; renderNfTransferenciaFull(container, color); }
+      if (nfFullState.itens[idx]) { nfFullState.itens[idx].quantidade = Number(inp.value) || 1; renderNfTransferenciaFull(container, color, v2); }
     });
   });
 
@@ -15028,7 +15138,7 @@ async function renderNfTransferenciaFull(container, color) {
   container.querySelectorAll(".nf-full-custo").forEach(inp => {
     inp.addEventListener("change", () => {
       const idx = Number(inp.dataset.idx);
-      if (nfFullState.itens[idx]) { nfFullState.itens[idx].custo = Number(inp.value) || 0; renderNfTransferenciaFull(container, color); }
+      if (nfFullState.itens[idx]) { nfFullState.itens[idx].custo = Number(inp.value) || 0; renderNfTransferenciaFull(container, color, v2); }
     });
   });
 
@@ -15043,14 +15153,14 @@ async function renderNfTransferenciaFull(container, color) {
         if (custo !== undefined) { it.custo = custo; atualizados++; }
       });
       nfFullState.cmpAplicado = true;
-      renderNfTransferenciaFull(container, color);
+      renderNfTransferenciaFull(container, color, v2);
       const st = container.querySelector("#nf-full-cmp-status");
       if (st) st.textContent = `✓ CMP aplicado em ${atualizados} produtos`;
     }
   });
   container.querySelector("#nf-full-cmp-sim")?.addEventListener("click", () => {
     nfFullState.cmpMostrarUpload = true;
-    renderNfTransferenciaFull(container, color);
+    renderNfTransferenciaFull(container, color, v2);
   });
 
   // Upload CSV de CMP
@@ -15100,9 +15210,18 @@ async function renderNfTransferenciaFull(container, color) {
       if (custo !== undefined) { it.custo = custo; atualizados++; }
     });
     if (cmpStatus) cmpStatus.textContent = `✓ CMP salvo e aplicado em ${atualizados} produtos`;
-    renderNfTransferenciaFull(container, color);
+    renderNfTransferenciaFull(container, color, v2);
   });
 
+  if (v2) {
+    container.querySelectorAll("[data-v2-modo]").forEach(b => b.onclick = () => { nfFullState.v2Modo = b.dataset.v2Modo; renderNfTransferenciaFull(container, color, v2); });
+    container.querySelector("#nf-full-manual")?.addEventListener("input", e => { nfFullState.v2Lista = e.target.value; });
+    container.querySelector("[data-v2-envios]")?.addEventListener("click", () => { nfFullState.v2PorEnvio = !nfFullState.v2PorEnvio; renderNfTransferenciaFull(container, color, v2); });
+    container.querySelector("[data-v2-nova]")?.addEventListener("click", () => {
+      Object.assign(nfFullState, { fase: "upload", itens: [], nfEmitida: null, cmpAplicado: false, pdfs: [], envios: [], enviosDetalhe: null, erro: null });
+      renderNfTransferenciaFull(container, color, v2);
+    });
+  }
   // Preview e emitir
   container.querySelector("#nf-full-preview-btn")?.addEventListener("click", () => {
     renderNfFullEmitirModal(nfFullState.itens);
