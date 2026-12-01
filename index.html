@@ -9221,7 +9221,7 @@ function render(){
             // Redesenho automático (mudança no Firebase de outra coisa): não refaz a tela que já está aberta.
             // As ações da própria tela redesenham sozinhas; entrar na aba de novo sempre redesenha.
             const _abaNf = window._diogotab==="nf-full-v2" ? "v2" : "v1";
-            const _jaAberta = nfFullContainer.childElementCount && window._nfFullDesenhadoAba === _abaNf && window._nfFullUltimaAba === window._diogotab;
+            const _jaAberta = window._nfFullDesenhadoAba === _abaNf && window._nfFullUltimaAba === window._diogotab;
             window._nfFullUltimaAba = window._diogotab;
             if (!_jaAberta) renderNfTransferenciaFull(nfFullContainer, color, _abaNf === "v2");
           }else if(window._diogotab==="nf-importacao"){
@@ -14959,14 +14959,16 @@ function _nfV2Dir() {
 let _nfFullSeq = 0;
 window._nfFullAtualizar = () => { window._nfFullUltimaAba = null; render(); };
 async function renderNfTransferenciaFull(container, color, v2) {
-  if (!container || !container.isConnected) return _renderNfTransferenciaFullDentro(container, color, v2);
+  // Marca já no começo: o redesenho geral (que chega a cada poucos segundos) vê que a tela está aberta e não refaz
+  window._nfFullDesenhadoEm = Date.now(); window._nfFullDesenhadoAba = v2 ? "v2" : "v1";
+  // Tela vazia (primeira vez): desenha direto. Com conteúdo: monta a nova fora e troca pronta (nada some no meio).
+  if (!container || !container.parentNode || !container.childElementCount) return _renderNfTransferenciaFullDentro(container, color, v2);
   const seq = ++_nfFullSeq, novo = container.cloneNode(false);
   await _renderNfTransferenciaFullDentro(novo, color, v2);
   if (seq !== _nfFullSeq) return;
-  const atual = container.isConnected ? container : document.querySelector(".nf-full-container");
+  const atual = container.parentNode ? container : document.querySelector(".nf-full-container");
   if (atual && atual !== novo) atual.replaceWith(novo);
   if (window._nfFullShell === container || window._nfFullShell === atual) window._nfFullShell = novo;
-  window._nfFullDesenhadoEm = Date.now(); window._nfFullDesenhadoAba = v2 ? "v2" : "v1";
 }
 async function _renderNfTransferenciaFullDentro(container, color, v2) {
   container.innerHTML = "";
