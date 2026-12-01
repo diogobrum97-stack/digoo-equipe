@@ -6350,7 +6350,7 @@ function renderCalcIpiPanel(container, task){
   freteMLWrap.appendChild(diasSelect);
   const freteMLStatus = document.createElement("div");
   freteMLStatus.style.cssText = `font-size:10px;color:${T.text3};`;
-  freteMLStatus.textContent = temFrete ? `${skusComFrete} de ${calc.produtos.length} produtos com frete — deduzindo da base IPI` : "Calcula o frete médio pago por produto no período selecionado";
+  freteMLStatus.textContent = temFrete ? `${skusComFrete} de ${calc.produtos.length} produtos com frete — deduzindo da base IPI` : "";
   freteMLBtn.addEventListener("click", async () => {
     const dias = parseInt(diasSelect.value) || 60;
     freteMLBtn.textContent = "Calculando...";
@@ -6378,19 +6378,23 @@ function renderCalcIpiPanel(container, task){
       diasSelect.disabled = false;
     }
   });
-  freteMLWrap.appendChild(freteMLBtn);
+  // botão com o "?" encaixado no canto (igual ao da Sugestão do OPS)
+  const freteMLBtnWrap = document.createElement("span");
+  freteMLBtnWrap.style.cssText = "position:relative;display:inline-block;";
+  freteMLBtnWrap.appendChild(freteMLBtn);
+  freteMLWrap.appendChild(freteMLBtnWrap);
   // "?" com a explicação do frete médio ML (pra não esquecer pra que serve)
   const ajudaFrete = document.createElement("button");
   ajudaFrete.textContent = "?"; ajudaFrete.title = "O que é isso?"; ajudaFrete.setAttribute("aria-label", "O que é o frete médio ML");
-  ajudaFrete.style.cssText = `width:18px;height:18px;border-radius:50%;border:none;background:${T.text3};color:${T.card};font:700 11px/1 Inter,sans-serif;padding:0;cursor:pointer;flex-shrink:0;`;
+  ajudaFrete.style.cssText = `position:absolute;top:-7px;right:-7px;width:16px;height:16px;border-radius:50%;border:1.5px solid ${T.card};background:${T.text2};color:${T.card};font:700 10px/1 Inter,sans-serif;padding:0;cursor:pointer;display:flex;align-items:center;justify-content:center;`;
   const ajudaBox = document.createElement("div");
   ajudaBox.style.cssText = `display:none;flex-basis:100%;background:${T.isLight ? "#f4f4f5" : "#1c1c1f"};border:0.5px solid ${T.border2};border-radius:8px;padding:10px 12px;font-size:11px;color:${T.text2};line-height:1.6;`;
   ajudaBox.innerHTML = `<b style="color:${T.text};">Frete médio ML — reduz a base do IPI da complementar.</b><br>
     Busca suas vendas no ML do período escolhido, vê quanto você pagou de frete em cada uma (kits são desmembrados nos componentes) e calcula o frete médio por unidade de cada SKU.<br>
     Esse valor é descontado do preço de venda na conta: <b style="color:${T.text};">(preço de venda − frete) × 90% − valor da NF</b>. Sem ele, a base fica maior e o IPI sai mais alto.<br>
     Não entra no custo do produto (CMV) e não é o "Frete da transferência", que é o frete da própria nota.`;
-  ajudaFrete.onclick = () => { ajudaBox.style.display = ajudaBox.style.display === "none" ? "block" : "none"; };
-  freteMLWrap.appendChild(ajudaFrete);
+  ajudaFrete.onclick = (e) => { e.stopPropagation(); ajudaBox.style.display = ajudaBox.style.display === "none" ? "block" : "none"; };
+  freteMLBtnWrap.appendChild(ajudaFrete);
   freteMLWrap.appendChild(freteMLStatus);
   freteMLWrap.appendChild(ajudaBox);
   wrap.appendChild(freteMLWrap);
