@@ -6075,6 +6075,13 @@ async function criarTarefaTransferencia(chave, { dataEmissao, natureza, itens, m
   });
 }
 
+// A complementar de IPI também sai com CFOP 6152 e chegou a ser registrada como transferência: some das listas
+window._nfEhComplementar = (chave, v, todos) => {
+  if (/complement/i.test(String(v?.natureza || ""))) return true;
+  const num = String(chave || "").replace(/^0+/, "");
+  return Object.values(todos || {}).some(o => o && o !== v && o.nfComplementarNumero && String(o.nfComplementarNumero).replace(/^0+/, "") === num);
+};
+
 async function checkTransferenciasNF() {
   if (nfCheckDone) return;
   nfCheckDone = true;
@@ -15106,7 +15113,7 @@ async function _renderNfTransferenciaFullDentro(container, color, v2) {
   const histDados = histSnap.val() || {};
   const histNfs = Object.entries(histDados)
     .map(([k, v]) => ({ chave: k, ...v }))
-    .filter(v => v.processedAt && (v.itens?.length || v.natureza))
+    .filter(v => v.processedAt && (v.itens?.length || v.natureza) && !window._nfEhComplementar(v.chave, v, histDados))
     .sort((a, b) => (b.processedAt || 0) - (a.processedAt || 0))
     .slice(0, 10);
 
@@ -19804,6 +19811,7 @@ async function renderNfsEmitidas(panel) {
   const dados = snap.val() || {};
 
   const nfs = Object.entries(dados).map(([chave, v]) => ({ chave, ...v }))
+    .filter(nf => !window._nfEhComplementar(nf.chave, nf, dados))
     .sort((a, b) => {
       // processedAt > dataEmissao > número da chave (desc)
       const tsA = a.processedAt || (a.dataEmissao ? new Date(a.dataEmissao + "T12:00:00").getTime() : 0);
