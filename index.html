@@ -17346,9 +17346,13 @@ window._renderOfertasML = async function(container, token, BACKEND, forcar) {
       ? `<span class="q-ml" style="color:${verde};font-weight:600;">ML paga ${fmtR(meliR)}</span><span class="q-sep" style="color:${T.text2};"> · </span><span class="q-voce" style="color:${T.text2};">você ${fmtR(voceR)}</span><div class="q-pv" style="color:${T.text2};font-size:11px;">por venda</div>`
       : `<span style="color:${T.text2};">Você paga tudo</span>`;
     const key = `${it.item_id}|${idx}`;
-    const btn = o.status === "candidate"
+    // "Desconto por porcentagem": dá pra criar o seu próprio desconto (abre a Nova promoção já com o anúncio escolhido)
+    const meuDesc = o.status === "candidate" && (o.tipo === "PRICE_DISCOUNT" || /desconto por porcentagem/i.test(o.nome || ""))
+      ? `<button data-of-meudesc="${it.item_id}" style="font:500 11px Inter,sans-serif;padding:6px 10px;border-radius:7px;border:0.5px solid ${T.border2};background:transparent;color:${T.text};cursor:pointer;white-space:nowrap;display:block;margin:5px 0 0 auto;">Meu desconto</button>` : "";
+    const btn = (o.status === "candidate"
       ? `<button data-of-acao="participar" data-of-key="${key}" title="${window._ofTemOutraAtiva(it, o) ? "Entra nesta e encerra a promoção ativa" : ""}" style="font:600 11px Inter,sans-serif;padding:6px 12px;border-radius:7px;border:none;background:${azul};color:#fff;cursor:pointer;white-space:nowrap;">${window._ofTemOutraAtiva(it, o) ? "Trocar" : "Participar"}</button>`
-      : `<button data-of-acao="sair" data-of-key="${key}" style="font:600 11px Inter,sans-serif;padding:6px 12px;border-radius:7px;border:0.5px solid ${vermelho}66;background:transparent;color:${vermelho};cursor:pointer;white-space:nowrap;">Sair</button>`;
+      : `<button data-of-acao="sair" data-of-key="${key}" style="font:600 11px Inter,sans-serif;padding:6px 12px;border-radius:7px;border:0.5px solid ${vermelho}66;background:transparent;color:${vermelho};cursor:pointer;white-space:nowrap;">Sair</button>`) + meuDesc;
+
     if (celular) {
       // Celular: promoção compacta — selos, uma linha com nome · % · preço · quem paga, botão embaixo
       const btnCel = btn.replace("padding:6px 12px;", "padding:9px 12px;width:100%;margin-top:8px;font-size:12px;");
@@ -17463,11 +17467,19 @@ window._renderOfertasML = async function(container, token, BACKEND, forcar) {
           </div>
         </div>`; }).join("") : `<div style="font-size:13px;color:${T.text2};padding:20px 0;text-align:center;">Nenhuma oferta com esse filtro.</div>`}
     </div>`;
+  if (!document.getElementById("of-hover-css")) { const cs = document.createElement("style"); cs.id = "of-hover-css";
+    cs.textContent = `.of-row{transition:background .12s} .of-row:hover{background:${T.isLight ? "rgba(0,0,0,.035)" : "rgba(255,255,255,.045)"} !important}`; document.head.appendChild(cs); }
   if (container.dataset.ofVisao === _visaoOf && container.querySelector("[data-of-grupo], .of-row")) morphHTML(container, _htmlOf);
   else container.innerHTML = _htmlOf;
   container.dataset.ofVisao = _visaoOf;
 
   container.querySelectorAll("[data-of-filtro]").forEach(b => b.onclick = () => { st.ofertasFiltro = b.dataset.ofFiltro; window._renderOfertasML(container, token, BACKEND); });
+  container.querySelectorAll("[data-of-meudesc]").forEach(b => b.onclick = () => {
+    const it = itensTodos.find(x => x.item_id === b.dataset.ofMeudesc); const m = document.getElementById("modal-nova-promo");
+    if (!it || !m || !window._promoRenderModal) return;
+    window._promoProdutoSel = { id: it.item_id, titulo: it.titulo, sku: it.sku, preco: it.preco, estoque: it.estoque, thumbnail: it.foto };
+    window._promoStep = "configurar"; window._promoRenderModal(); m.style.display = "flex";
+  });
   container.querySelectorAll("[data-of-esc]").forEach(b => b.onclick = () => {
     const partes = b.dataset.ofEsc.split("|"); const id = partes.pop(); escSel[partes.join("|")] = id;
     window._renderOfertasML(container, token, BACKEND);
