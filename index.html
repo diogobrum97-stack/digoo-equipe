@@ -6264,6 +6264,26 @@ function renderCalcIpiPanel(container, task){
 
   const wrap = document.createElement("div");
   wrap.style.cssText = "background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:12px;";
+  // V2 (Transferência Full V2): mesmo layout e mesmas contas, com as cores do sistema novo (cinza, borda fina, sem roxo/verde)
+  const v2 = !!calc.v2;
+  if (v2) {
+    wrap.classList.add("ipi-v2");
+    wrap.style.cssText = "background:transparent;border:none;padding:0;";
+    if (!document.getElementById("ipi-v2-css")) {
+      const cs = document.createElement("style"); cs.id = "ipi-v2-css";
+      const cinza = T.isLight ? "#f4f4f5" : "#1c1c1f";
+      cs.textContent = `
+        .ipi-v2 input,.ipi-v2 select{background:${T.isLight ? "#fff" : "#141416"} !important;border:0.5px solid ${T.border2} !important;border-radius:6px !important}
+        .ipi-v2 .celulaCmv{color:${T.text2} !important}
+        .ipi-v2 .ipi-table th{font-size:11px !important;color:${T.text3} !important}
+        .ipi-v2 .ipi-table tr{border-color:${T.border} !important}
+        .ipi-v2 .ipi-total{background:${cinza};border:0.5px solid ${T.border2} !important;border-radius:10px;padding:12px 14px !important}
+        .ipi-v2 .ipi-cmp-wrap{background:transparent !important;border:none !important;border-top:0.5px solid ${T.border} !important;border-radius:0 !important;padding:14px 0 0 !important}
+        .ipi-v2 .ipi-cmp-wrap > div:first-child > div:first-child{letter-spacing:0 !important;font-size:12px !important;color:${T.text} !important}
+        .ipi-v2 .ipi-cmp-btn{border:0.5px solid ${T.border2} !important;color:${T.text} !important;border-radius:6px !important;padding:5px 12px !important}`;
+      document.head.appendChild(cs);
+    }
+  }
 
   if(calc.erro){
     const erroBox = document.createElement("div");
@@ -6402,6 +6422,7 @@ function renderCalcIpiPanel(container, task){
 
   const totalRow = document.createElement("div");
   totalRow.style.cssText = "margin-top:12px;padding-top:10px;border-top:1px solid var(--sep);display:flex;justify-content:space-between;align-items:center;";
+  totalRow.className = "ipi-total";
   const totalSpan = document.createElement("span");
   totalSpan.style.cssText = "font-size:18px;font-weight:600;color:var(--text);";
   totalSpan.textContent = "R$ 0,00";
@@ -6565,6 +6586,15 @@ function renderCalcIpiPanel(container, task){
       const d = porAliquota.get(aliq);
       const card = document.createElement("div");
       card.style.cssText = "flex:1;min-width:130px;background:var(--bg);border-radius:8px;overflow:hidden;";
+      if (v2) {
+        const brl = v => "R$ " + v.toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2});
+        card.style.cssText = `flex:1;min-width:130px;border-radius:10px;overflow:hidden;text-align:center;background:${T.isLight ? "#f4f4f5" : "#1c1c1f"};border:0.5px solid ${T.border2};`;
+        card.innerHTML = `<div style="padding:7px;font-size:13px;font-weight:600;color:${T.text};background:${T.card};border-bottom:0.5px solid ${T.border2};">${(aliq*100).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2})}%</div>
+          <div style="padding:8px 6px;"><div style="font-size:11px;color:${T.text3};">Base</div><div style="font-size:13px;font-weight:600;color:${T.text};margin-top:1px;">${brl(d.base)}</div></div>
+          <div style="padding:8px 6px;border-top:0.5px solid ${T.border};"><div style="font-size:11px;color:${T.text3};">Valor</div><div style="font-size:13px;font-weight:600;color:${d.valor > 0 ? T.text : T.text3};margin-top:1px;">${brl(d.valor)}</div></div>`;
+        cardsWrap.appendChild(card);
+        return;
+      }
       card.innerHTML = `
         <div style="background:${T.bg};padding:6px;text-align:center;font-size:11px;font-weight:600;color:${T.text};">${(aliq*100).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2})}%</div>
         <div style="padding:7px;text-align:center;border-top:1px solid var(--sep);">
@@ -6600,6 +6630,7 @@ function renderCalcIpiPanel(container, task){
 
   const cmpWrap = document.createElement("div");
   cmpWrap.style.cssText = "margin-top:16px;background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:12px;";
+  cmpWrap.className = "ipi-cmp-wrap";
 
   const cmpHeader = document.createElement("div");
   cmpHeader.style.cssText = "display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;";
@@ -6613,6 +6644,7 @@ function renderCalcIpiPanel(container, task){
   const cmpBuscarBtn = document.createElement("button");
   cmpBuscarBtn.textContent = "↻ Calcular CMP";
   cmpBuscarBtn.style.cssText = "background:none;border:1px solid #10b98166;color:#10b981;border-radius:4px;padding:4px 12px;font-size:11px;cursor:pointer;font-family:inherit;";
+  cmpBuscarBtn.className = "ipi-cmp-btn";
 
   cmpRightBtns.appendChild(cmpBuscarBtn);
   cmpHeader.appendChild(cmpTitle); cmpHeader.appendChild(cmpRightBtns);
@@ -15582,7 +15614,7 @@ function renderNfFullEmitirModal(itens) {
         precoVenda: precoSalvo != null ? precoSalvo : (precoRef != null ? precoRef : null), automatico: true,
         aliquotaValor: sug.conhecido ? sug.valor : null, freteML: freteManual != null ? freteManual : null };
     });
-    calcIpiState[taskPrev.id] = { produtos, frete: 0, ipiOriginal: 0, ipiOriginalAuto: false, chaveAcesso: null, erro: null, nfUsada: null, freteComponentes: null };
+    calcIpiState[taskPrev.id] = { v2: window._diogotab === "nf-full-v2", produtos, frete: 0, ipiOriginal: 0, ipiOriginalAuto: false, chaveAcesso: null, erro: null, nfUsada: null, freteComponentes: null };
     try { const fr = (await get(ref(db, "/frete_medio_componentes"))).val(); if (fr?.dados) { calcIpiState[taskPrev.id].freteComponentes = fr.dados; calcIpiState[taskPrev.id].freteAtualizadoEm = fr.atualizadoEm; } } catch (_) {}
     const ov = document.createElement("div");
     ov.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:10001;overflow-y:auto;display:flex;align-items:flex-start;justify-content:center;padding:20px;";
@@ -15686,6 +15718,7 @@ function renderNfFullEmitirModal(itens) {
         if (!calcIpiState[taskFake.id]) {
           await initCalcIpi(taskFake, numeroNF);
         }
+        if (calcIpiState[taskFake.id]) calcIpiState[taskFake.id].v2 = window._diogotab === "nf-full-v2";
         // Preenche ipiOriginal com o total de IPI da NF recém-emitida (vem direto dos itens do nfFullState)
         if (calcIpiState[taskFake.id]) {
           const ipiDaEmissao = (itens || []).reduce((s, it) => s + Number(it.valorIPI || 0), 0);
