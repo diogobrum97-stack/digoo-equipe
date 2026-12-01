@@ -16902,6 +16902,10 @@ window.renderPromocoes = async function renderPromocoes(panel) {
         if (d.ok) {
           statusEl.innerHTML = `<span style="color:#00a63e;">✓ Promoção aplicada! R$ ${Number(dealPrice).toLocaleString('pt-BR',{minimumFractionDigits:2})}</span>`;
           window.promState.promocoes[window.promState.conta] = null;
+          // Ofertas do ML: pede ao ML as promoções desse anúncio agora (o backend grava no Firebase e a lista atualiza
+          // na hora, sem esperar a próxima volta da VPS); repete em 5 e 15 s porque o ML demora um pouco pra mostrar
+          { const cta = window.promState.conta;
+            for (const sgs of [1, 5, 15]) setTimeout(() => fetch(`https://digoo-backend.vercel.app/api/ml-vendas?action=oferta-item-atual&conta=${cta}&item_id=${p.id}`).catch(() => {}), sgs * 1000); }
           setTimeout(() => {
             document.getElementById('modal-nova-promo').style.display = 'none';
             renderPromocoes(document.querySelector('.prom-container'));
@@ -17351,10 +17355,10 @@ window._renderOfertasML = async function(container, token, BACKEND, forcar) {
     const key = `${it.item_id}|${idx}`;
     // "Desconto por porcentagem": dá pra criar o seu próprio desconto (abre a Nova promoção já com o anúncio escolhido)
     const meuDesc = o.status === "candidate" && (o.tipo === "PRICE_DISCOUNT" || /desconto por porcentagem/i.test(o.nome || ""))
-      ? `<button data-of-meudesc="${it.item_id}" style="font:500 11px Inter,sans-serif;padding:6px 10px;border-radius:7px;border:0.5px solid ${T.border2};background:transparent;color:${T.text};cursor:pointer;white-space:nowrap;display:block;margin:5px 0 0 auto;">Meu desconto</button>` : "";
-    const btn = (o.status === "candidate"
+      ? `<button data-of-meudesc="${it.item_id}" style="font:600 11px Inter,sans-serif;padding:6px 12px;border-radius:7px;border:none;background:${azul};color:#fff;cursor:pointer;white-space:nowrap;">Meu desconto</button>` : "";
+    const btn = meuDesc || (o.status === "candidate"
       ? `<button data-of-acao="participar" data-of-key="${key}" title="${window._ofTemOutraAtiva(it, o) ? "Entra nesta e encerra a promoção ativa" : ""}" style="font:600 11px Inter,sans-serif;padding:6px 12px;border-radius:7px;border:none;background:${azul};color:#fff;cursor:pointer;white-space:nowrap;">${window._ofTemOutraAtiva(it, o) ? "Trocar" : "Participar"}</button>`
-      : `<button data-of-acao="sair" data-of-key="${key}" style="font:600 11px Inter,sans-serif;padding:6px 12px;border-radius:7px;border:0.5px solid ${vermelho}66;background:transparent;color:${vermelho};cursor:pointer;white-space:nowrap;">Sair</button>`) + meuDesc;
+      : `<button data-of-acao="sair" data-of-key="${key}" style="font:600 11px Inter,sans-serif;padding:6px 12px;border-radius:7px;border:0.5px solid ${vermelho}66;background:transparent;color:${vermelho};cursor:pointer;white-space:nowrap;">Sair</button>`);
 
     if (celular) {
       // Celular: promoção compacta — selos, uma linha com nome · % · preço · quem paga, botão embaixo
