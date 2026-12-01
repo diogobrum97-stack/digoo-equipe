@@ -15799,9 +15799,15 @@ window._ofertasLive = { filial: { itens: null, meta: null }, matriz: { itens: nu
     // Item a item: antes cada mudança da VPS remontava a lista inteira das duas contas (travava a tela)
     const rItens = ref(db, `/ofertas_ml_cache/${conta}/itens`), errI = e => console.warn("[ofertas ML] listener itens:", e.message);
     L.itens = L.itens || {};
-    onChildAdded(rItens, s => { L.itens[s.key] = s.val(); window._ofertasMudou(conta); }, errI);
-    onChildChanged(rItens, s => { L.itens[s.key] = s.val(); window._ofertasMudou(conta); }, errI);
-    onChildRemoved(rItens, s => { delete L.itens[s.key]; window._ofertasMudou(conta); }, errI);
+    // Quando o ML falha ao devolver as promoções de um anúncio numa rodada, a VPS tira ele do cache e ele volta na
+    // rodada seguinte — o card sumia enquanto você analisava. Agora ele só sai depois de 5 min fora do cache.
+    const sumidos = {};
+    onChildAdded(rItens, s => { delete sumidos[s.key]; L.itens[s.key] = s.val(); window._ofertasMudou(conta); }, errI);
+    onChildChanged(rItens, s => { delete sumidos[s.key]; L.itens[s.key] = s.val(); window._ofertasMudou(conta); }, errI);
+    onChildRemoved(rItens, s => {
+      const k = s.key, em = sumidos[k] = Date.now();
+      setTimeout(() => { if (sumidos[k] === em) { delete sumidos[k]; delete L.itens[k]; window._ofertasMudou(conta); } }, 5 * 60 * 1000);
+    }, errI);
     onValue(ref(db, `/ofertas_ml_cache/${conta}/meta`), snap => { L.meta = snap.val(); window._ofertasMudou(conta); },
       e => console.warn("[ofertas ML] listener meta:", e.message));
   }
