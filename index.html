@@ -17141,8 +17141,9 @@ window._renderOfertasML = async function(container, token, BACKEND, forcar) {
   const ofertasNoFiltro = (ofs, f) => f === "voce" ? (pagandoTudoComOpcao(ofs) ? ofs : [])
     : f === "oportunidades" ? ofs.filter(o => o.status === "candidate" && o.meli_pct > 0)
     : ofs;
+  const _semAtiva = ofs => !ofs.some(o => o.status === "started" && !o._programada);
   const contagem = Object.fromEntries(["todas", "oportunidades", "voce"].map(f =>
-    [f, itensTodos.filter(i => ofertasNoFiltro(prep.get(i.item_id), f).length).length]));
+    [f, itensTodos.filter(i => { const ofs = prep.get(i.item_id); return ofertasNoFiltro(ofs, f).length && ofs.some(o => o.status === "candidate") && (f === "voce" || _semAtiva(ofs)); }).length]));
   const busca = (st.ofertasBusca || "").toLowerCase();
   // Anúncio em que você acabou de entrar/sair fica na lista, no mesmo lugar, até trocar o filtro ou a busca
   const visao = `${conta}|${st.ofertasFiltro}|${busca}`;
@@ -17162,8 +17163,15 @@ window._renderOfertasML = async function(container, token, BACKEND, forcar) {
       const _of = fixos[i.item_id] ? (prep.get(i.item_id) || []) : ofertasNoFiltro(prep.get(i.item_id) || [], st.ofertasFiltro);
       return { ...i, _of: _of.slice().sort((a, b) => (a.status === "candidate") - (b.status === "candidate")), _fixo: !!fixos[i.item_id] };
     })
-    // só anúncios com proposta nova (o que já está ativo não precisa mais de decisão aqui)
-    .filter(i => ((i._of.length && (prep.get(i.item_id) || []).some(o => o.status === "candidate")) || i._fixo) && (!busca || ((i.titulo || "") + " " + (i.sku || "") + " " + i.item_id).toLowerCase().includes(busca)));
+    // Só anúncios sem promoção ativa e com proposta nova. Anúncio com promoção valendo sai daqui
+    // (pra trocar uma ativa paga só por você por uma compartilhada, use o filtro "Pago tudo, mas tem compartilhada").
+    .filter(i => {
+      const ofs = prep.get(i.item_id) || [];
+      const temAtiva = ofs.some(o => o.status === "started" && !o._programada);
+      // buscando um anúncio específico (ou pelo "Ver" do aviso): mostra tudo dele, inclusive o que está ativo
+      const ok = busca ? i._of.length : i._of.length && ofs.some(o => o.status === "candidate") && (st.ofertasFiltro === "voce" || !temAtiva);
+      return (ok || i._fixo) && (!busca || ((i.titulo || "") + " " + (i.sku || "") + " " + i.item_id).toLowerCase().includes(busca));
+    });
   const nAnunc = n => `${n} ${n === 1 ? "anúncio" : "anúncios"}`;
   const explicaFiltro = {
     todas: `Todas as promoções de ${nAnunc(itens.length)}.`,
