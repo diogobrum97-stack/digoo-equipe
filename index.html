@@ -14989,27 +14989,33 @@ async function renderNfTransferenciaFull(container, color, v2) {
           const envs = Array.isArray(nf.envios) ? nf.envios : [];
           const kv = (k, v) => `<span style="color:${T.text3};">${k}</span><span style="color:${T.text};">${v}</span>`;
           const btn = `font:500 12px Inter,sans-serif;padding:5px 12px;border-radius:6px;border:0.5px solid ${T.border};background:transparent;color:${T.text};cursor:pointer;`;
+          const bloco = (k, v) => `<div style="background:${T.bg3};border-radius:8px;padding:8px 12px;"><div style="font-size:11px;color:${T.text3};">${k}</div><div style="font-size:15px;font-weight:600;color:${T.text};margin-top:2px;">${v}</div></div>`;
           return `<div data-v2-hist="${nf.chave}" style="display:grid;grid-template-columns:70px 1fr auto 14px;gap:10px;align-items:center;padding:8px 0;border-top:0.5px solid ${T.border};font-size:12px;cursor:pointer;">
             <span style="font-weight:600;color:${T.text};">${nf.chave.replace(/_/g, "/")}</span>
             <span style="color:${T.text3};font-size:11px;">${dt.toLocaleDateString("pt-BR")} · ${dt.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</span>
-            ${nf.nfComplementarNumero ? `<span style="font-size:11px;padding:1px 8px;border-radius:5px;border:0.5px solid ${T.border};color:${T.text2};">compl. ${nf.nfComplementarNumero}</span>`
-              : `<span style="font-size:11px;padding:1px 8px;border-radius:5px;border:0.5px solid #ff453a55;color:#ff6b63;">sem complementar</span>`}
+            ${nf.nfComplementarNumero ? `<span style="display:inline-block;padding:4px 11px;border-radius:8px;background:#15803d;color:#fff;font-size:12px;font-weight:700;white-space:nowrap;">Compl. ${nf.nfComplementarNumero}</span>`
+              : `<span style="display:inline-block;padding:4px 11px;border-radius:8px;background:${T.isLight ? "#e4e4e7" : "#2c2c30"};color:${T.text2};font-size:12px;font-weight:600;white-space:nowrap;">Sem complementar</span>`}
             <span data-v2-seta style="color:${T.text3};font-size:11px;">▾</span></div>
-          <div data-v2-hist-det="${nf.chave}" style="display:none;padding:2px 0 12px 80px;">
-            <div style="display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:12px;">
-              ${valor ? kv("Valor", "R$ " + _nfV2Fmt(valor)) : ""}
-              ${envs.length ? kv("Envios", envs.map(e => e.envio || e.nome).filter(Boolean).join(", ") + ` · ${un.toLocaleString("pt-BR")} un`) : un ? kv("Unidades", un.toLocaleString("pt-BR")) : ""}
-              ${itens.length ? kv("Produtos", itens.length) : ""}
-              ${kv("Complementar", nf.nfComplementarNumero || "—")}
+          <div data-v2-hist-det="${nf.chave}" style="display:none;padding:4px 0 14px;">
+            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;">
+              ${bloco("Valor da nota", valor ? "R$ " + _nfV2Fmt(valor) : "—")}${bloco("Unidades", un ? un.toLocaleString("pt-BR") : "—")}${bloco("Produtos", itens.length || "—")}
             </div>
-            <div style="display:flex;gap:6px;margin-top:10px;">
-              ${nf.nfComplementarNumero ? "" : `<button data-v2-irnfe="${nf.chave}" data-v2-comp="1" style="${btn}">Gerar complementar</button>`}
-              <button data-v2-irnfe="${nf.chave}" style="${btn}color:${T.text2};">Ver em NFs Emitidas ↗</button>
+            ${envs.length ? `<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:10px;"><span style="font-size:11px;color:${T.text3};">Envios</span>
+              ${envs.map(e => `<span style="font-size:11px;padding:2px 8px;border-radius:5px;background:${T.bg3};color:${T.text2};">${e.envio || e.nome}${e.unidades ? ` · ${e.unidades} un` : ""}</span>`).join("")}</div>` : ""}
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:12px;padding-top:10px;border-top:0.5px solid ${T.border};">
+              <span style="font-size:11px;color:${T.text3};">${nf.nfComplementarNumero ? `Complementar emitida · NF ${nf.nfComplementarNumero}` : "Complementar ainda não emitida"}</span>
+              <span style="display:flex;gap:6px;">
+                ${nf.nfComplementarNumero ? "" : `<button data-v2-irnfe="${nf.chave}" data-v2-comp="1" style="${btn}">Gerar complementar</button>`}
+                <button data-v2-irnfe="${nf.chave}" style="${btn}color:${T.text2};">NFs Emitidas ↗</button>
+              </span>
             </div>
           </div>`; }).join("");
       histWrap.querySelectorAll("[data-v2-hist]").forEach(r => r.onclick = () => {
         const d = histWrap.querySelector(`[data-v2-hist-det="${r.dataset.v2Hist}"]`); if (!d) return;
-        const ab = d.style.display === "none"; d.style.display = ab ? "block" : "none";
+        const ab = d.style.display === "none";
+        histWrap.querySelectorAll("[data-v2-hist-det]").forEach(x => x.style.display = "none");
+        histWrap.querySelectorAll("[data-v2-seta]").forEach(x => x.textContent = "▾");
+        d.style.display = ab ? "block" : "none";
         r.querySelector("[data-v2-seta]").textContent = ab ? "▴" : "▾";
       });
       histWrap.querySelectorAll("[data-v2-irnfe]").forEach(b => b.onclick = (e) => {
