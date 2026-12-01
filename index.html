@@ -17274,7 +17274,26 @@ window._renderOfertasML = async function(container, token, BACKEND, forcar) {
     const melhorCand = cands.length ? cands.reduce((m, o) => valor(o) > valor(m) + 0.005 || (Math.abs(valor(o) - valor(m)) <= 0.005 && meliDe(a, o) > meliDe(a, m)) ? o : m) : null;
     const ganho = melhorCand && atual ? valor(melhorCand) - valor(atual) : null;
     const sugerida = melhorCand && (!atual || ganho > 0.005) ? melhorCand : null;
-    const r = { atual, sugerida, ganho: sugerida && atual ? ganho : null, porDia: usaDia, atualEhMelhor: !!atual && !sugerida && (cands.length > 0 || meliDe(a, atual) > 0) };
+    // Explicação (aparece ao passar o mouse na "Sugestão do OPS")
+    let porque = "";
+    if (sugerida) {
+      const nm = o => o.nome || OFERTA_TIPOS[o.tipo] || o.tipo;
+      const outras = cands.filter(o => o !== sugerida).sort((x, y) => valor(y) - valor(x));
+      const seg = outras[0];
+      const rS = window._ofMargem(conta, a, sugerida._final, meliDe(a, sugerida));
+      const lucroTxt = rS && !rS.falta ? fmtR(rS.m) : fmtR(sobra(sugerida));
+      if (usaDia) {
+        const vd = PM.demanda(P, sugerida._final).v;
+        porque = `Escolhida por deixar mais lucro por DIA: vende a ${fmtR(sugerida._final)}, ~${vd.toFixed(1).replace(".", ",")} vendas/dia (pelo histórico do anúncio) × ${lucroTxt} por venda = ~${fmtR(valor(sugerida))}/dia.`
+          + (seg ? ` A segunda melhor, ${nm(seg)}, deixaria ~${fmtR(valor(seg))}/dia.` : "");
+      } else {
+        porque = `Escolhida por deixar mais lucro por VENDA: ${lucroTxt} vendendo a ${fmtR(sugerida._final)} (o ML paga ${fmtR(meliDe(a, sugerida))}). Sem histórico suficiente pra estimar vendas por dia.`
+          + (seg ? (() => { const r2 = window._ofMargem(conta, a, seg._final, meliDe(a, seg)); return ` A segunda melhor, ${nm(seg)}, deixaria ${r2 && !r2.falta ? fmtR(r2.m) : fmtR(sobra(seg))} por venda.`; })() : "");
+      }
+      if (atual) porque += ` Comparada com a que está valendo (${nm(atual)}): +${fmtR(ganho)} ${usaDia ? "por dia" : "por venda"}.`;
+      porque += " Relâmpago e Black Friday não entram na sugestão; só propostas em que o ML paga parte.";
+    }
+    const r = { atual, sugerida, porque, ganho: sugerida && atual ? ganho : null, porDia: usaDia, atualEhMelhor: !!atual && !sugerida && (cands.length > 0 || meliDe(a, atual) > 0) };
     _melhorCache.set(a.item_id, r);
     return r;
   };
@@ -17361,7 +17380,7 @@ window._renderOfertasML = async function(container, token, BACKEND, forcar) {
     const nomeLinha = isBF ? (OFERTA_TIPOS[o.tipo] || o.tipo) : nome;
     const an = analiseAnuncio(it);
     const marcaMelhor = an.sugerida && (an.sugerida === o || (an.sugerida.promotion_id === o.promotion_id && an.sugerida.tipo === o.tipo))
-      ? pill(`Sugestão do OPS${an.ganho != null ? ` · +${fmtR(an.ganho)} ${an.porDia ? "por dia" : "por venda"}` : ""}`, azul, true)
+      ? pill(`Sugestão do OPS${an.ganho != null ? ` · +${fmtR(an.ganho)} ${an.porDia ? "por dia" : "por venda"}` : ""}`, azul, true).replace("<span ", `<span title="${esc(an.porque)}" `).replace("style=\"", "style=\"cursor:help;")
       : an.atualEhMelhor && an.atual && (an.atual === o || (an.atual.promotion_id === o.promotion_id && an.atual.tipo === o.tipo)) ? pill("✓ Já é a melhor opção", verde, true) : "";
     const statusPill = (o.status === "candidate" ? pill("Nova proposta", amarelo) : o._programada ? pill("Programada", azul) : pill("Ativa", verde))
       + marcaMelhor
