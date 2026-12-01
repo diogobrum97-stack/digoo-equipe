@@ -14983,11 +14983,40 @@ async function renderNfTransferenciaFull(container, color, v2) {
       const semComp = histNfs.filter(nf => !nf.nfComplementarNumero).length;
       histWrap.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px;"><span style="font-size:13px;font-weight:600;color:${T.text};">Emissões recentes</span>${semComp ? `<span style="font-size:11px;color:${T.text3};">${semComp} sem complementar</span>` : ""}</div>` +
         histNfs.map(nf => { const dt = new Date(nf.processedAt);
-          return `<div style="display:grid;grid-template-columns:70px 1fr auto;gap:10px;align-items:center;padding:8px 0;border-top:0.5px solid ${T.border};font-size:12px;">
+          const itens = Array.isArray(nf.itens) ? nf.itens : [];
+          const valor = itens.reduce((a, i) => a + Number(i.valorUnit || i.custo || 0) * Number(i.quantidade || 0), 0);
+          const un = itens.reduce((a, i) => a + Number(i.quantidade || 0), 0);
+          const envs = Array.isArray(nf.envios) ? nf.envios : [];
+          const kv = (k, v) => `<span style="color:${T.text3};">${k}</span><span style="color:${T.text};">${v}</span>`;
+          const btn = `font:500 12px Inter,sans-serif;padding:5px 12px;border-radius:6px;border:0.5px solid ${T.border};background:transparent;color:${T.text};cursor:pointer;`;
+          return `<div data-v2-hist="${nf.chave}" style="display:grid;grid-template-columns:70px 1fr auto 14px;gap:10px;align-items:center;padding:8px 0;border-top:0.5px solid ${T.border};font-size:12px;cursor:pointer;">
             <span style="font-weight:600;color:${T.text};">${nf.chave.replace(/_/g, "/")}</span>
             <span style="color:${T.text3};font-size:11px;">${dt.toLocaleDateString("pt-BR")} · ${dt.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</span>
             ${nf.nfComplementarNumero ? `<span style="font-size:11px;padding:1px 8px;border-radius:5px;border:0.5px solid ${T.border};color:${T.text2};">compl. ${nf.nfComplementarNumero}</span>`
-              : `<span style="font-size:11px;padding:1px 8px;border-radius:5px;border:0.5px solid #ff453a55;color:#ff6b63;">sem complementar</span>`}</div>`; }).join("");
+              : `<span style="font-size:11px;padding:1px 8px;border-radius:5px;border:0.5px solid #ff453a55;color:#ff6b63;">sem complementar</span>`}
+            <span data-v2-seta style="color:${T.text3};font-size:11px;">▾</span></div>
+          <div data-v2-hist-det="${nf.chave}" style="display:none;padding:2px 0 12px 80px;">
+            <div style="display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:12px;">
+              ${valor ? kv("Valor", "R$ " + _nfV2Fmt(valor)) : ""}
+              ${envs.length ? kv("Envios", envs.map(e => e.envio || e.nome).filter(Boolean).join(", ") + ` · ${un.toLocaleString("pt-BR")} un`) : un ? kv("Unidades", un.toLocaleString("pt-BR")) : ""}
+              ${itens.length ? kv("Produtos", itens.length) : ""}
+              ${kv("Complementar", nf.nfComplementarNumero || "—")}
+            </div>
+            <div style="display:flex;gap:6px;margin-top:10px;">
+              ${nf.nfComplementarNumero ? "" : `<button data-v2-irnfe="${nf.chave}" data-v2-comp="1" style="${btn}">Gerar complementar</button>`}
+              <button data-v2-irnfe="${nf.chave}" style="${btn}color:${T.text2};">Ver em NFs Emitidas ↗</button>
+            </div>
+          </div>`; }).join("");
+      histWrap.querySelectorAll("[data-v2-hist]").forEach(r => r.onclick = () => {
+        const d = histWrap.querySelector(`[data-v2-hist-det="${r.dataset.v2Hist}"]`); if (!d) return;
+        const ab = d.style.display === "none"; d.style.display = ab ? "block" : "none";
+        r.querySelector("[data-v2-seta]").textContent = ab ? "▴" : "▾";
+      });
+      histWrap.querySelectorAll("[data-v2-irnfe]").forEach(b => b.onclick = (e) => {
+        e.stopPropagation();
+        window._nfeFoco = b.dataset.v2Irnfe; window._nfeAbrirComp = b.dataset.v2Comp ? b.dataset.v2Irnfe : null;
+        window._diogotab = "nfs-emitidas"; render(); window.scrollTo(0, 0);
+      });
       colEsq.appendChild(histWrap);
       histNfs.length = 0;   // não desenha as linhas antigas abaixo
     }
@@ -19789,6 +19818,19 @@ async function renderNfsEmitidas(panel) {
     });
 
     lista.appendChild(card);
+    // Vindo da Transferência Full V2: rola até a nota, destaca e (se pedido) abre a complementar
+    if (window._nfeFoco === nf.chave) {
+      window._nfeFoco = null;
+      const abrirComp = window._nfeAbrirComp === nf.chave; window._nfeAbrirComp = null;
+      setTimeout(() => {
+        card.scrollIntoView({ behavior: "smooth", block: "center" });
+        card.style.outline = "1.5px solid #3b82f6"; setTimeout(() => card.style.outline = "", 2500);
+        if (abrirComp) {
+          dotsNF.click();
+          setTimeout(() => { const op = [...document.querySelectorAll(".nf-dropdown *")].find(el => el.children.length === 0 && /Emitir NF Complementar de IPI/.test(el.textContent)); op?.click(); }, 50);
+        }
+      }, 150);
+    }
   });
 
   panel.appendChild(lista);
