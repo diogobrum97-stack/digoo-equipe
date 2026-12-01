@@ -16903,7 +16903,7 @@ window.renderPromocoes = async function renderPromocoes(panel) {
   }
   const token = window.promState.conta === "filial" ? tokenFilial : tokenMatriz;
   if (!token) {
-    panel.querySelector("#prom-lista").innerHTML = `<div style="color:${T.text2};font-size:13px;">Token da ${window.promState.conta === "filial" ? "Filial SP" : "Matriz RS"} não disponível.</div>`;
+    const pl0 = panel.querySelector("#prom-lista"); if (pl0) pl0.innerHTML = `<div style="color:${T.text2};font-size:13px;">Token da ${window.promState.conta === "filial" ? "Filial SP" : "Matriz RS"} não disponível.</div>`;
     return;
   }
 
@@ -16925,7 +16925,7 @@ window.renderPromocoes = async function renderPromocoes(panel) {
     window.promState.promocoes[window.promState.conta] = data.promocoes || [];
     renderListaPromocoes(panel.querySelector("#prom-lista"), window.promState.promocoes[window.promState.conta], BACKEND, fmtVal, fmtData, token);
   } catch (e) {
-    panel.querySelector("#prom-lista").innerHTML = `<div style="color:#E24B4A;font-size:13px;">Erro: ${e.message}</div>`;
+    const pl1 = panel.querySelector("#prom-lista"); if (pl1) pl1.innerHTML = `<div style="color:#E24B4A;font-size:13px;">Erro: ${e.message}</div>`;
   }
 }
 
@@ -17065,6 +17065,7 @@ window._ofEncerrarOutras = async (conta, token, BACKEND, itemId, alvo) => {
 window._ofTemOutraAtiva = (it, o) => (it?.ofertas || []).some(x => x.status === "started" && !(x.tipo === o.tipo && (x.promotion_id || "") === (o.promotion_id || "")));
 
 window._renderOfertasML = async function(container, token, BACKEND, forcar) {
+  if (!container) return;   // a aba foi redesenhada enquanto isso: quem chamou já não tem onde desenhar
   const st = window.promState;
   const conta = st.conta;
   const esc = v => String(v ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;");
@@ -17831,6 +17832,7 @@ window._promoCarregarSugestao = async (p, jaTentouBling) => {
 };
 
 function renderListaPromocoes(container, promocoes, BACKEND, fmtVal, fmtData, token) {
+  if (!container) return;
   if (!promocoes.length) {
     container.innerHTML = `<div style="font-size:13px;color:${T.text2};padding:20px 0;">Nenhuma promoção ativa no momento.</div>`;
     return;
