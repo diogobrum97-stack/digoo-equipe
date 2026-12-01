@@ -6393,7 +6393,14 @@ function renderCalcIpiPanel(container, task){
     Busca suas vendas no ML do período escolhido, vê quanto você pagou de frete em cada uma (kits são desmembrados nos componentes) e calcula o frete médio por unidade de cada SKU.<br>
     Esse valor é descontado do preço de venda na conta: <b style="color:${T.text};">(preço de venda − frete) × 90% − valor da NF</b>. Sem ele, a base fica maior e o IPI sai mais alto.<br>
     Não entra no custo do produto (CMV) e não é o "Frete da transferência", que é o frete da própria nota.`;
-  ajudaFrete.onclick = (e) => { e.stopPropagation(); ajudaBox.style.display = ajudaBox.style.display === "none" ? "block" : "none"; };
+  let ajudaTimer = null;
+  ajudaFrete.onclick = (e) => {
+    e.stopPropagation();
+    const abrir = ajudaBox.style.display === "none";
+    ajudaBox.style.display = abrir ? "block" : "none";
+    clearTimeout(ajudaTimer);
+    if (abrir) ajudaTimer = setTimeout(() => { ajudaBox.style.display = "none"; }, 60000);   // fecha sozinho depois de 1 min
+  };
   freteMLBtnWrap.appendChild(ajudaFrete);
   freteMLWrap.appendChild(freteMLStatus);
   freteMLWrap.appendChild(ajudaBox);
