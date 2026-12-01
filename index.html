@@ -14998,8 +14998,19 @@ async function renderNfTransferenciaFull(container, color, v2) {
             <span data-v2-seta style="color:${T.text3};font-size:11px;">▾</span></div>
           <div data-v2-hist-det="${nf.chave}" style="display:none;padding:4px 0 14px;">
             <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;">
-              ${bloco("Valor da nota", valor ? "R$ " + _nfV2Fmt(valor) : "—")}${bloco("Unidades", un ? un.toLocaleString("pt-BR") : "—")}${bloco("Produtos", itens.length || "—")}
+              ${bloco("Valor da nota", valor ? "R$ " + _nfV2Fmt(valor) : "—")}${bloco("Unidades", un ? un.toLocaleString("pt-BR") : "—")}${itens.length ? `<div data-v2-prods="${nf.chave}" style="background:${T.bg3};border-radius:8px;padding:8px 12px;cursor:pointer;border:0.5px solid transparent;" onmouseenter="this.style.borderColor='${T.border2}'" onmouseleave="this.style.borderColor='transparent'">
+                <div style="display:flex;justify-content:space-between;font-size:11px;color:${T.text3};"><span>Produtos</span><span data-v2-prods-seta>ver ▾</span></div>
+                <div style="font-size:15px;font-weight:600;color:${T.text};margin-top:2px;">${itens.length}</div></div>` : bloco("Produtos", "—")}
             </div>
+            ${itens.length ? `<div data-v2-prods-lista="${nf.chave}" style="display:none;margin-top:10px;max-height:260px;overflow-y:auto;">
+              <div style="display:grid;grid-template-columns:minmax(0,1fr) 70px 100px;gap:10px;font-size:11px;color:${T.text3};padding:4px 0;"><span>Produto</span><span style="text-align:right;">Qtd</span><span style="text-align:right;">Valor</span></div>
+              ${[...itens].sort((a, b) => Number(b.quantidade || 0) - Number(a.quantidade || 0)).map(it => `
+              <div style="display:grid;grid-template-columns:minmax(0,1fr) 70px 100px;gap:10px;align-items:center;font-size:12px;padding:6px 0;border-top:0.5px solid ${T.border};">
+                <div style="min-width:0;"><div style="color:${T.text};overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${it.produto || it.descricao || it.sku}</div><div style="font-size:11px;color:${T.text3};">${it.sku || ""}</div></div>
+                <span style="text-align:right;color:${T.text};">${Number(it.quantidade || 0).toLocaleString("pt-BR")}</span>
+                <span style="text-align:right;color:${T.text2};">R$ ${_nfV2Fmt(Number(it.valorUnit || it.custo || 0) * Number(it.quantidade || 0))}</span>
+              </div>`).join("")}
+            </div>` : ""}
             ${envs.length ? `<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:10px;"><span style="font-size:11px;color:${T.text3};">Envios</span>
               ${envs.map(e => `<span style="font-size:11px;padding:2px 8px;border-radius:5px;background:${T.bg3};color:${T.text2};">${e.envio || e.nome}${e.unidades ? ` · ${e.unidades} un` : ""}</span>`).join("")}</div>` : ""}
             <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:12px;padding-top:10px;border-top:0.5px solid ${T.border};">
@@ -15017,6 +15028,12 @@ async function renderNfTransferenciaFull(container, color, v2) {
         histWrap.querySelectorAll("[data-v2-seta]").forEach(x => x.textContent = "▾");
         d.style.display = ab ? "block" : "none";
         r.querySelector("[data-v2-seta]").textContent = ab ? "▴" : "▾";
+      });
+      histWrap.querySelectorAll("[data-v2-prods]").forEach(b => b.onclick = (e) => {
+        e.stopPropagation();
+        const l = histWrap.querySelector(`[data-v2-prods-lista="${b.dataset.v2Prods}"]`); if (!l) return;
+        const ab = l.style.display === "none"; l.style.display = ab ? "block" : "none";
+        b.querySelector("[data-v2-prods-seta]").textContent = ab ? "fechar ▴" : "ver ▾";
       });
       histWrap.querySelectorAll("[data-v2-irnfe]").forEach(b => b.onclick = (e) => {
         e.stopPropagation();
