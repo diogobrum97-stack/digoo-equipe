@@ -915,9 +915,13 @@ onChildAdded(ref(db, "/webhooks/messages"), (snap) => {
 
 onChildAdded(ref(db, "/webhooks/orders"), (snap) => {
   if (!_whOrdersIniciou) return; // ignora itens antigos no carregamento inicial
-  // Novo pedido chegou via webhook — dispara atualização do picking
-  console.log("[webhook] Novo pedido ML:", snap.val()?.resource);
-  render();
+  // Novo pedido chegou via webhook. O ML manda vários avisos por pedido (criado, pago,
+  // envio...): só o Picking precisa disso, e uma rajada vira 1 redesenho, 10s após o último aviso.
+  window._pickingNovidade = true;
+  clearTimeout(window._whOrdersTimer);
+  window._whOrdersTimer = setTimeout(() => {
+    if (window._diogotab === "picking" || window._brunotab === "picking") { window._pickingNovidade = false; render(); }
+  }, 10000);
 });
 
 // Marca como inicializado após o primeiro frame (dá tempo de carregar itens existentes)
