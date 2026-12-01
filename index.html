@@ -17364,6 +17364,53 @@ window._renderOfertasML = async function(container, token, BACKEND, forcar) {
     </div>`;
   };
 
+
+  // ── Computador, SKU com mais de um anúncio (Tradicional / Catálogo): cards de escolha lado a lado.
+  // O OPS marca a melhor opção (mais lucro por dia na melhor promoção = lucro/venda × vendas/dia; sem vendas, o maior lucro/venda)
+  // e a lista embaixo mostra só as promoções do card escolhido.
+  const escSel = window._ofEsc || (window._ofEsc = {});
+  const resumoEsc = a => {
+    const c = window._ofCustos[conta]?.[a.item_id];
+    const vd = c?.un14 ? c.un14 / 14 : 0;
+    let best = null;
+    for (const o of (prep.get(a.item_id) || [])) {
+      if (!(o._final > 0) || (o.status !== "candidate" && o._programada)) continue;
+      const preco = o._ate && o.preco_sugerido ? o.preco_sugerido : o._final;
+      const r = window._ofMargem(conta, a, preco, meliDe(a, o));
+      if (r && !r.falta && (!best || r.m > best.r.m)) best = { o, r, preco };
+    }
+    return { vd, best, novas: (prep.get(a.item_id) || []).filter(o => o.status === "candidate").length, score: best ? (vd > 0 ? best.r.m * vd : best.r.m / 1000) : -Infinity };
+  };
+  const escolhaHTML = (g, gk) => {
+    const lst = g.filter(a => !a.sem_dados);
+    if (lst.length < 2) return { html: "", sel: null };
+    const rs = new Map(lst.map(a => [a.item_id, resumoEsc(a)]));
+    const melhor = lst.reduce((m, a) => rs.get(a.item_id).score > rs.get(m.item_id).score ? a : m);
+    const temMelhor = rs.get(melhor.item_id).score > -Infinity;
+    const sel = lst.some(a => a.item_id === escSel[gk]) ? escSel[gk] : melhor.item_id;
+    const mini = (r, v) => `<div style="background:${T.card};border:0.5px solid ${T.border};border-radius:7px;padding:6px 9px;min-width:0;"><div style="font-size:11px;color:${T.text3};">${r}</div><div style="font-size:13px;font-weight:600;color:${T.text};margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${v}</div></div>`;
+    const html = `<div style="display:grid;grid-template-columns:repeat(${Math.min(lst.length, 3)},minmax(0,1fr));gap:10px;padding:12px 14px;border-top:0.5px solid ${T.border};">
+      ${lst.map(a => { const r = rs.get(a.item_id), on = a.item_id === sel, b = r.best;
+        return `<div data-of-esc="${esc(gk)}|${a.item_id}" style="cursor:pointer;border-radius:10px;padding:11px 13px;display:flex;flex-direction:column;gap:9px;
+          background:${on ? T.bg3 : "transparent"};border:${on ? `1.5px solid ${T.text3}` : `0.5px solid ${T.border}`};">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+            <div style="min-width:0;"><div style="font-size:13px;font-weight:600;color:${T.text};">${tipoAnuncio(a) || "Anúncio"}</div><div style="font-size:11px;color:${T.text3};">${a.item_id}</div></div>
+            ${temMelhor && a === melhor ? `<span style="font:600 11px Inter,sans-serif;padding:3px 9px;border-radius:6px;background:#15803d;color:#fff;white-space:nowrap;">Melhor opção</span>` : ""}
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;">
+            ${mini("Preço", fmtR(a.preco))}${mini("Estoque", a.estoque != null ? a.estoque + " un" : "—")}${mini("Vendas/dia", r.vd > 0 ? (r.vd < 1 ? r.vd.toFixed(1).replace(".", ",") : "~" + Math.round(r.vd)) : "—")}
+          </div>
+          <div style="border-top:0.5px solid ${T.border};padding-top:8px;">
+            <div style="font-size:11px;color:${T.text3};">Melhor promoção</div>
+            ${b ? `<div style="font-size:12px;color:${T.text};margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(b.o.nome || OFERTA_TIPOS[b.o.tipo] || b.o.tipo)}</div>
+              <div style="font-size:12px;margin-top:1px;"><span style="color:${T.text};">${fmtR(b.preco)}</span> <span style="color:${b.r.m < 0 ? vermelho : b.r.pct >= 0.25 ? verde : amarelo};">· ${b.r.m < 0 ? "prejuízo" : Math.round(b.r.pct * 100) + "%"} · ${fmtR(b.r.m)}/venda</span></div>`
+              : `<div style="font-size:12px;color:${T.text3};margin-top:2px;">sem vendas recentes pra estimar</div>`}
+          </div>
+          <div style="font-size:11px;color:${T.text3};">${r.novas} ${r.novas === 1 ? "proposta nova" : "propostas novas"}</div>
+        </div>`; }).join("")}
+    </div>`;
+    return { html, sel };
+  };
   const _visaoOf = `${conta}|${st.ofertasFiltro}|${st.ofertasBusca || ""}|${celular ? "m" : "d"}`;
   const _htmlOf = `
     <div style="font-size:11px;color:${T.text2};margin-bottom:8px;">${atualizadoTxt}${meta.total_anuncios ? ` · ${meta.total_anuncios} anúncios verificados` : ""}</div>
@@ -17396,13 +17443,13 @@ window._renderOfertasML = async function(container, token, BACKEND, forcar) {
             ${celular ? `<span style="color:${T.text3};font-size:18px;line-height:48px;transition:transform .15s;${aberto ? "transform:rotate(90deg);" : ""}">›</span>` : (nNov ? pill(`${nNov} ${nNov === 1 ? "nova" : "novas"}`, amarelo) : "")}
           </div>
           <div class="of-corpo" style="${aberto ? "" : "display:none;"}">
-          ${celular ? corpoCelular(g, gk) : `
+          ${celular ? corpoCelular(g, gk) : (() => { const E = escolhaHTML(g, gk); const gv = E.sel ? g.filter(a => a.item_id === E.sel) : g; return `${E.html}
           <div class="of-head" style="display:grid;grid-template-columns:minmax(0,1.7fr) 80px 100px minmax(0,1.2fr) 96px 96px;gap:10px;padding:6px 14px;border-top:0.5px solid ${T.border};font-size:11px;color:${T.text2};">
             <span>Promoção</span><span>Desconto</span><span>Preço final</span><span>Quem paga</span><span>Margem</span><span></span>
           </div>
-          ${g.map(a => `${varios ? `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:7px 14px;border-top:0.5px solid ${T.border};background:${T.bg3};font-size:11px;color:${T.text2};">
+          ${gv.map(a => `${varios && !E.sel ? `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:7px 14px;border-top:0.5px solid ${T.border};background:${T.bg3};font-size:11px;color:${T.text2};">
               <span style="font-weight:600;color:${T.text};">${a.item_id}</span>${tipoAnuncio(a) ? `<span>${tipoAnuncio(a)}</span>` : ""}<span>${fmtR(a.preco)}</span>${a.estoque != null ? `<span>${a.estoque} un</span>` : ""}
-            </div>` : ""}${a._of.map(o => linha(a, o, o._idx)).join("")}${linhaSemPromo(a)}`).join("")}`}
+            </div>` : ""}${a._of.map(o => linha(a, o, o._idx)).join("")}${linhaSemPromo(a)}`).join("")}`; })()}
           </div>
         </div>`; }).join("") : `<div style="font-size:13px;color:${T.text2};padding:20px 0;text-align:center;">Nenhuma oferta com esse filtro.</div>`}
     </div>`;
@@ -17411,6 +17458,10 @@ window._renderOfertasML = async function(container, token, BACKEND, forcar) {
   container.dataset.ofVisao = _visaoOf;
 
   container.querySelectorAll("[data-of-filtro]").forEach(b => b.onclick = () => { st.ofertasFiltro = b.dataset.ofFiltro; window._renderOfertasML(container, token, BACKEND); });
+  container.querySelectorAll("[data-of-esc]").forEach(b => b.onclick = () => {
+    const partes = b.dataset.ofEsc.split("|"); const id = partes.pop(); escSel[partes.join("|")] = id;
+    window._renderOfertasML(container, token, BACKEND);
+  });
   container.querySelectorAll("[data-of-aba]").forEach(b => b.onclick = () => {
     const partes = b.dataset.ofAba.split("|"); const id = partes.pop(); const gk = partes.join("|");
     abaSel[gk] = id;
