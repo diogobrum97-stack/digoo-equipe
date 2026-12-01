@@ -15516,6 +15516,48 @@ function renderNfFullEmitirModal(itens) {
     </button>
   `;
 
+  // V2: mesmo visual da conferência (cards de resumo e lista de itens com linhas finas), mesmos ids e botões
+  if (window._diogotab === "nf-full-v2") {
+    const card = `background:${T.isLight ? "#f4f4f5" : "#1c1c1f"};border:0.5px solid ${T.border2};border-radius:8px;padding:10px 14px;`;
+    const num = (r, v) => `<div style="${card}"><div style="font-size:11px;color:${T.text3};">${r}</div><div style="font-size:18px;font-weight:600;color:${T.text};margin-top:2px;">${v}</div></div>`;
+    const pend = it => !it.ncm ? "Sem NCM no Bling" : !(Number(it.custo) > 0) ? "Sem custo" : null;
+    const nPend = itens.filter(pend).length;
+    const ord = [...itens].sort((a, b) => (pend(b) ? 1 : 0) - (pend(a) ? 1 : 0));
+    box.style.maxWidth = "780px"; box.style.padding = "20px 22px";
+    box.innerHTML = `
+      <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:14px;">
+        <div><div style="font-size:16px;font-weight:600;color:${T.text};">Conferir a transferência</div>
+          <div style="font-size:11px;color:${T.text3};margin-top:2px;">Matriz RS → Filial SP · CFOP 6152 · Transferência de Mercadorias p/ Filial</div></div>
+        <button id="nf-full-modal-fechar" style="background:none;border:none;color:${T.text3};font-size:18px;cursor:pointer;line-height:1;">✕</button>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px;">
+        ${num("Produtos", itens.length)}${num("Unidades", totalUnidades.toLocaleString("pt-BR"))}${num("Valor da nota", "R$ " + totalCusto.toLocaleString("pt-BR", { minimumFractionDigits: 2 }))}
+      </div>
+      <div style="display:flex;justify-content:space-between;padding:8px 0 4px;border-top:0.5px solid ${T.border};font-size:11px;">
+        <span style="color:${nPend ? "#ff9f0a" : T.text3};">${nPend ? `${nPend} ${nPend > 1 ? "itens" : "item"} com pendência` : "Itens"}</span><span style="color:${T.text3};">qtd × custo un · total</span>
+      </div>
+      <div style="max-height:46vh;overflow-y:auto;margin-bottom:12px;">
+        ${ord.map(it => { const p = pend(it); return `
+        <div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;padding:8px 0 8px ${p ? "8px" : "0"};border-top:0.5px solid ${T.border};${p ? "border-left:2px solid #ff9f0a;" : ""}">
+          <div style="min-width:0;">
+            <div style="font-size:12px;color:${T.text};overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${it.descricao}</div>
+            <div style="font-size:11px;color:${T.text3};overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${it.sku}${it.kitOrigem ? ` ← ${it.kitOrigem}` : ""} · ${it.ncm || "sem NCM"}</div>
+            ${p ? `<div style="font-size:11px;color:#ff9f0a;">${p}</div>` : ""}
+          </div>
+          <div style="text-align:right;white-space:nowrap;">
+            <div style="font-size:12px;color:${T.text2};">${Number(it.quantidade).toLocaleString("pt-BR")} × R$ ${Number(it.custo || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</div>
+            <div style="font-size:12px;font-weight:600;color:${T.text};">R$ ${(Number(it.custo || 0) * Number(it.quantidade || 0)).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</div>
+          </div>
+        </div>`; }).join("")}
+      </div>
+      <div style="font-size:11px;color:${T.text3};margin-bottom:12px;">Os custos vêm do custo médio aplicado (ou do cadastro do Bling). Confira os NCMs antes de emitir.</div>
+      <div id="nf-full-status"></div>
+      <div style="display:flex;gap:8px;">
+        <button id="nf-full-previa-comp" style="flex:1;padding:10px;border-radius:8px;background:transparent;border:0.5px solid ${T.border2};color:${T.text2};font:600 12px Inter,sans-serif;cursor:pointer;">Prévia da complementar de IPI</button>
+        <button id="nf-full-emitir" style="flex:1.4;padding:10px;border-radius:8px;background:${T.text};border:none;color:${T.card};font:700 13px Inter,sans-serif;cursor:pointer;">Emitir NF de Transferência no Bling</button>
+      </div>`;
+  }
+
   overlay.appendChild(box);
   document.body.appendChild(overlay);
 
