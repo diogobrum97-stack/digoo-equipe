@@ -13457,62 +13457,66 @@ async function _prodPlanner(step, body) {
   return d;
 }
 
-// Cadastro: produtos do Bling + estoque Matriz + composição dos kits que faltam
+// Cadastro: produtos do Bling + estoque Matriz (salvo assim que termina)
 async function _prodSyncCadastro() {
   _prodProg("Buscando produtos no Bling...");
   const r = await fetch(`${VERCEL_BACKEND}/api/bling-produtos`);
   const d = await r.json().catch(() => ({}));
-  if (!d.ok) throw new Error(d.erro || `Bling produtos (HTTP ${r.status})`);
-  _prodProg("Buscando kits no Bling...");
+  if (!d.ok) throw new Error(`Produtos do Bling: ${d.erro || "HTTP " + r.status}`);
+  _prodProg(`${(d.data || []).length} produtos no Bling. Buscando a lista de kits...`);
   const { kits: kitsLista } = await _prodPlanner("lista", null);
   const kitsK = new Set((kitsLista || []).map(k => _prodKey(k.sku)));
-  const comps = state.config_kits?.composicoes || {};
-  Object.keys(comps).forEach(k => kitsK.add(_prodKey(k)));
+  Object.keys(state.config_kits?.composicoes || {}).forEach(k => kitsK.add(_prodKey(k)));
   (d.data || []).forEach(p => { if (p.formato === "E") kitsK.add(_prodKey(p.codigo)); });
   const unit = (d.data || []).filter(p => !kitsK.has(_prodKey(p.codigo)));
-  const porId = {}; unit.forEach(p => { if (p.id) porId[p.id] = p.codigo; });
+  const ids = unit.map(p => p.id).filter(Boolean);
+  const saldos = {};
+  for (let i = 0; i < ids.length; i += 200) {
+    _prodProg(`Buscando estoque da Matriz... ${Math.min(i + 200, ids.length)}/${ids.length}`);
+    const { saldos: s } = await _prodPlanner("saldos", { ids: ids.slice(i, i + 200) });
+    Object.assign(saldos, s || {});
+  }
+  const itens = {}, porId = {};
+  unit.forEach(p => {
+    if (p.id) porId[p.id] = p.codigo;
+    itens[_prodKey(p.codigo)] = { sku: p.codigo, nome: p.nome || "", custo: Number(p.precoCusto) || 0, estoque: saldos[p.id]?.estoque ?? 0 };
+  });
+  const kitsObj = {}; kitsK.forEach(k => { kitsObj[k] = true; });
+  prodState.cad = { ts: Date.now(), itens, kits: kitsObj };
+  await set(ref(db, "/produtos_cadastro"), prodState.cad);
+  _prodDesenhar();
+  return { kitsLista: kitsLista || [], porId };
+}
 
-  // Kits ainda sem composição salva → busca a estrutura e grava em /config_kits
+// Kits sem composição salva: busca a estrutura no Bling e grava em /config_kits a cada lote
+async function _prodSyncKits({ kitsLista, porId }) {
+  const comps = state.config_kits?.composicoes || {};
   const compsK = new Set(Object.keys(comps).map(_prodKey));
-  const faltam = (kitsLista || []).filter(k => k.id && k.sku && !compsK.has(_prodKey(k.sku)));
-  const novos = {};
+  const faltam = kitsLista.filter(k => k.id && k.sku && !compsK.has(_prodKey(k.sku)));
   for (let i = 0; i < faltam.length; i += 6) {
     _prodProg(`Lendo composição de kits novos... ${Math.min(i + 6, faltam.length)}/${faltam.length}`);
     const { kits } = await _prodPlanner("detalhes", { ids: faltam.slice(i, i + 6).map(k => k.id) });
+    const novos = {};
     (kits || []).forEach(k => {
       if (!k.sku || /[.#$\[\]\/]/.test(k.sku)) return;
       const lista = (k.componentes || []).map(c => ({ sku: c.sku || porId[c.compId] || "", qtd: Number(c.qtdPorKit) || 1 })).filter(c => c.sku);
       if (lista.length) novos[k.sku] = lista;
     });
+    if (Object.keys(novos).length) {
+      await update(ref(db, "/config_kits/composicoes"), novos);
+      const todas = { ...(state.config_kits?.composicoes || {}), ...novos };
+      await update(ref(db, "/config_kits"), { total: Object.keys(todas).length, atualizadoEm: Date.now() });
+      state.config_kits = { ...(state.config_kits || {}), composicoes: todas };
+    }
   }
-  if (Object.keys(novos).length) {
-    await update(ref(db, "/config_kits/composicoes"), novos);
-    await update(ref(db, "/config_kits"), { total: Object.keys({ ...comps, ...novos }).length, atualizadoEm: Date.now() });
-    state.config_kits = { ...(state.config_kits || {}), composicoes: { ...comps, ...novos } };
-  }
-
-  _prodProg("Buscando estoque da Matriz...");
-  const ids = unit.map(p => p.id).filter(Boolean);
-  const saldos = {};
-  for (let i = 0; i < ids.length; i += 200) {
-    const { saldos: s } = await _prodPlanner("saldos", { ids: ids.slice(i, i + 200) });
-    Object.assign(saldos, s || {});
-  }
-  const itens = {};
-  unit.forEach(p => {
-    itens[_prodKey(p.codigo)] = { sku: p.codigo, nome: p.nome || "", custo: Number(p.precoCusto) || 0, estoque: saldos[p.id]?.estoque ?? 0 };
-  });
-  const kitsObj = {}; kitsK.forEach(k => { kitsObj[k] = true; });
-  prodState.cad = { ts: Date.now(), itens, kits: kitsObj, kitsNovos: Object.keys(novos).length };
-  await set(ref(db, "/produtos_cadastro"), prodState.cad);
 }
 
 // Filial: Full (ML Filial) com kits abertos em peças
 async function _prodSyncFilial() {
   _prodProg("Lendo estoque do Full (pode levar até 1 min)...");
-  const r = await fetch(`${VERCEL_BACKEND}/api/ml-vendas?estoque=1`);
+  const r = await fetch(`${VERCEL_BACKEND}/api/ml-vendas?estoque=1&limite=200`);
   const d = await r.json().catch(() => ({}));
-  if (!r.ok || !Array.isArray(d.rows)) throw new Error(d.error || d.erro || `Estoque Full (HTTP ${r.status})`);
+  if (!r.ok || !Array.isArray(d.rows)) throw new Error(`Estoque do Full: ${d.error || d.erro || "HTTP " + r.status}`);
   const compsK = {};
   Object.entries(state.config_kits?.composicoes || {}).forEach(([k, v]) => { compsK[_prodKey(k)] = v; });
   const kitsCad = prodState.cad?.kits || {};
@@ -13541,8 +13545,17 @@ async function _prodAtualizar(opts = {}) {
     try {
       await _prodLerCache(true);
       const velho = o => !o?.ts || Date.now() - o.ts > _PROD_TTL;
-      if (!opts.soFilial && (opts.force || velho(prodState.cad))) await _prodSyncCadastro();
-      if (opts.force || velho(prodState.fil)) await _prodSyncFilial();
+      const erros = [];
+      // cada etapa é independente: se uma falhar, as outras seguem e o que já veio fica salvo
+      if (!opts.soFilial && (opts.force || velho(prodState.cad))) {
+        let base = null;
+        try { base = await _prodSyncCadastro(); } catch (e) { console.error("[Produtos] Matriz", e); erros.push(e.message); }
+        if (base) try { await _prodSyncKits(base); } catch (e) { console.error("[Produtos] kits", e); erros.push(`Composição dos kits: ${e.message}`); }
+      }
+      if (opts.force || velho(prodState.fil)) {
+        try { await _prodSyncFilial(); } catch (e) { console.error("[Produtos] Filial", e); erros.push(e.message); }
+      }
+      if (erros.length) prodState.erro = erros.join(" · ");
     } catch (e) { console.error("[Produtos]", e); prodState.erro = e.message; }
     prodState.ocupado = false; prodState.progresso = null;
     _prodDesenhar();
@@ -13580,7 +13593,8 @@ function _prodLinhas() {
   return [...chaves].filter(k => !kits[k]).map(k => {
     const f = fil[k], p = cad[k], m = manual[k];
     const sku = f?.sku || p?.sku || k;
-    return { k, sku, nome: p?.nome || "", est: f ? f.total : (m ?? null), manual: !f && m != null, sem: !f && m == null, custo: _prodCmpFilial(sku), f, m };
+    const temFil = !!prodState.fil?.ts;
+    return { k, sku, nome: p?.nome || "", est: f ? f.total : (m ?? null), manual: !f && m != null, sem: temFil && !f && m == null, custo: _prodCmpFilial(sku), f, m };
   });
 }
 
@@ -13623,7 +13637,7 @@ function _prodDesenhar() {
   if (!linhas.length) h += `<div style="padding:18px 14px;font-size:12px;color:${T.text3};">${prodState.ocupado ? "Carregando..." : q ? "Nada encontrado." : "Sem produtos ainda. Clique em Atualizar."}</div>`;
   linhas.slice(0, 600).forEach(l => {
     const est = l.sem ? `<span style="font-size:10px;font-weight:600;padding:2px 7px;border-radius:5px;background:${T.cAmarelo};color:#fff;">sem</span>`
-      : `${(l.est ?? 0).toLocaleString("pt-BR")}${l.manual ? `<span style="font-size:9px;color:${T.text3};margin-left:4px;">manual</span>` : ""}`;
+      : `${l.est == null ? "—" : l.est.toLocaleString("pt-BR")}${l.manual ? `<span style="font-size:9px;color:${T.text3};margin-left:4px;">manual</span>` : ""}`;
     const valor = l.est && l.custo ? _prodR$(l.est * l.custo) : "—";
     const ab = filial && prodState.aberto === l.k;
     h += `<div class="prod-row prod-lin" data-prod-k="${_prodEsc(l.k)}" style="display:grid;grid-template-columns:${cols};gap:10px;align-items:center;padding:9px 14px;border-top:1px solid ${T.sep};font-size:12px;cursor:${filial ? "pointer" : "default"};">
