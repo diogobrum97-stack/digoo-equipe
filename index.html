@@ -14913,10 +14913,10 @@ function _nfV2Dir() {
   const nPend = itens.filter(pend).length;
   const ordem = itens.map((it, idx) => ({ it, idx })).sort((a, b) => (pend(b.it) ? 1 : 0) - (pend(a.it) ? 1 : 0));
   const envs = st.envios || [], det = st.enviosDetalhe;
-  const num = (r, v) => `<div><div style="font-size:11px;color:${T.text3};">${r}</div><div style="font-size:18px;font-weight:600;color:${T.text};margin-top:2px;">${v}</div></div>`;
+  const num = (r, v) => `<div style="background:${T.bg3};border-radius:8px;padding:10px 14px;"><div style="font-size:11px;color:${T.text3};">${r}</div><div style="font-size:18px;font-weight:600;color:${T.text};margin-top:2px;">${v}</div></div>`;
   const inp = `background:${T.bg};border:0.5px solid ${T.border};border-radius:5px;padding:4px 6px;color:${T.text};font-size:12px;text-align:right;font-family:Inter,sans-serif;`;
   return { css: _nfV2Card() + "height:100%;display:flex;flex-direction:column;", html: `
-    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding-bottom:12px;">
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding-bottom:12px;">
       ${num("Produtos", itens.length)}${num("Unidades", un.toLocaleString("pt-BR"))}${num("Valor da nota", "R$ " + _nfV2Fmt(total))}
     </div>
     ${envs.length ? `<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:8px 0;border-top:0.5px solid ${T.border};">
@@ -14992,7 +14992,7 @@ async function _renderNfTransferenciaFullDentro(container, color, v2) {
     <textarea id="nf-full-manual" rows="6" placeholder="COSMIQ-REV-PRETO · 72\nWINDX-REV-KIT10-PRETO · 50\nWC-HDC-PRETO · 38" style="width:100%;background:${T.bg3};border:1px solid ${T.border};border-radius:6px;padding:10px 12px;color:${T.text};font-size:12px;font-family:Inter,sans-serif;outline:none;box-sizing:border-box;resize:vertical;margin-bottom:16px;"></textarea>
 
     <button id="nf-full-processar" style="width:100%;padding:11px;border-radius:6px;background:#3b82f6;border:none;color:#fff;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;">
-      ${nfFullState.processando ? "⏳ Buscando no Bling..." : (nfFullState.pdfs || []).length > 1 ? `Processar ${nfFullState.pdfs.length} envios e desmembrar kits` : "Processar e desmembrar kits"}
+      ${nfFullState.processando ? "Buscando no Bling..." : (nfFullState.pdfs || []).length > 1 ? `Processar ${nfFullState.pdfs.length} envios e desmembrar kits` : "Processar e desmembrar kits"}
     </button>
 
     ${nfFullState.erro ? `<div style="background:${T.errBg};border:1px solid ${T.errBor};border-radius:6px;padding:10px;margin-top:12px;font-size:11px;color:${T.errText};">${nfFullState.erro}</div>` : ""}
@@ -15252,7 +15252,7 @@ async function _renderNfTransferenciaFullDentro(container, color, v2) {
     for (let i = 0; i < pdfs.length; i++) {
       nfFullState.processando = true;
       nfFullState.erro = null;
-      btnProcessar.textContent = pdfs.length > 1 ? `⏳ Lendo envio ${i + 1} de ${pdfs.length}...` : "⏳ Extraindo SKUs do PDF...";
+      btnProcessar.textContent = pdfs.length > 1 ? `Lendo envio ${i + 1} de ${pdfs.length}...` : "Extraindo SKUs do PDF...";
       btnProcessar.disabled = true;
       try {
         const resp = await fetch(`${BLING_PROXY}/api/bling-produtos?action=extrair-pdf-full`, {
@@ -15301,7 +15301,7 @@ async function _renderNfTransferenciaFullDentro(container, color, v2) {
     }
 
     // Chama backend para desmembrar kits
-    btnProcessar.textContent = "⏳ Buscando no Bling...";
+    btnProcessar.textContent = "Buscando no Bling...";
     btnProcessar.disabled = true;
     try {
       const r = await fetch(`${BLING_PROXY}/api/bling-produtos?action=desmembrar-kits-full`, {
