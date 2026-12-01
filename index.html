@@ -6726,11 +6726,18 @@ function renderCalcIpiPanel(container, task){
     cmpContent.innerHTML = "";
 
     try {
-      // Busca estoque atual da Filial via ML
-      const rEstoque = await fetch(`${VERCEL_BACKEND}/api/ml-vendas?estoque=1`).then(r=>r.json());
-      const estoquePorSku = {};
-      (rEstoque.rows || []).forEach(r => {
-        if(r.sku) estoquePorSku[r.sku.toLowerCase()] = r.aptas || 0;
+      // Estoque da Filial por peça (Full com kits abertos), lido da aba Produtos
+      const { fil: prodFil, manual: prodManual } = await window._prodFilialEstoque();
+      const estoquePorSku = {}, origemPorSku = {};
+      Object.entries(prodFil.itens || {}).forEach(([k, f]) => {
+        const sk = String(f.sku || k).toLowerCase();
+        estoquePorSku[sk] = f.total || 0;
+        const emKits = (f.kits || []).reduce((s, x) => s + x.q, 0);
+        origemPorSku[sk] = `${f.avulso} avulsos` + (emKits ? ` + ${emKits} em kits (${f.kits.map(x => `${x.kit} ×${x.n}`).join(", ")})` : "");
+      });
+      Object.entries(prodManual || {}).forEach(([k, n]) => {
+        const sk = k.toLowerCase();
+        if (estoquePorSku[sk] == null) { estoquePorSku[sk] = Number(n) || 0; origemPorSku[sk] = "Informado à mão na aba Produtos"; }
       });
 
       // Busca custos salvos no Firebase (último CMP calculado por SKU)
@@ -6773,8 +6780,10 @@ function renderCalcIpiPanel(container, task){
           custosSalvos[p.sku]?.novoCmp ?? 
           custosSalvos[p.sku]?.custoAtual ?? null;
         console.log(`[CMP] ${p.sku} custoSalvo: ${custoSalvo}`);
+        const naoEncontrado = estoquePorSku[skuKey] == null;
         const estoqueAtual = estoquePorSku[skuKey] ?? 0;
-        return { sku: p.sku, skuKey, qtd: p.qtd, cmvUnit, estoqueAtual, custoAtual: custoSalvo, novoCmp: null };
+        const origem = naoEncontrado ? "Não encontrado no Full da Filial. Confira e informe à mão." : origemPorSku[skuKey];
+        return { sku: p.sku, skuKey, qtd: p.qtd, cmvUnit, estoqueAtual, custoAtual: custoSalvo, novoCmp: null, naoEncontrado, origem };
       });
 
       function calcNovoCmp(l) {
@@ -6802,8 +6811,10 @@ function renderCalcIpiPanel(container, task){
           const iEst = document.createElement("input");
           iEst.type = "number"; iEst.step = "1"; iEst.min = "0";
           iEst.value = l.estoqueAtual;
-          iEst.style.cssText = "width:60px;background:none;border:none;border-bottom:1px solid var(--border2);color:var(--text2);font-family:inherit;font-size:11px;text-align:right;outline:none;padding:2px 4px;";
+          iEst.style.cssText = `width:60px;background:none;border:none;border-bottom:1px solid ${l.naoEncontrado ? T.cAmarelo : "var(--border2)"};color:${l.naoEncontrado ? T.cAmarelo : "var(--text2)"};font-family:inherit;font-size:11px;text-align:right;outline:none;padding:2px 4px;`;
+          if (l.origem) iEst.title = l.origem;
           iEst.addEventListener("input", () => {
+            l.naoEncontrado = false; iEst.style.color = "var(--text2)"; iEst.style.borderBottomColor = "var(--border2)";
             l.estoqueAtual = parseFloat(iEst.value) || 0;
             l.novoCmp = calcNovoCmp(l);
             tdNovoCmp.textContent = fmt(l.novoCmp);
@@ -8176,7 +8187,7 @@ const MENU_ICO = {"chart-bar": '<path d="M3 13a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v6a
 const MENU_GRUPO_COR = { "FINANCEIRO": "#14b8a6", "OPERAÇÃO": "#3b82f6", "ATENDIMENTO": "#f97316", "ANÚNCIOS": "#8b5cf6", "FISCAL": "#3b82f6", "EQUIPE": "#22c55e", "GERAL": "#94a3b8", "OUTROS": "#94a3b8" };
 const MENU_INFO = {
   "vendas": ["receipt", "FINANCEIRO"], "anuncios": ["chart-bar", "FINANCEIRO"], "saldo-mp": ["wallet", "FINANCEIRO"], "conf-icms": ["percentage", "FINANCEIRO"],
-  "estoque": ["packages", "OPERAÇÃO"], "picking": ["box", "OPERAÇÃO"], "kits-full": ["stack-2", "OPERAÇÃO"], "ajuste-filial": ["adjustments-horizontal", "OPERAÇÃO"],
+  "estoque": ["packages", "OPERAÇÃO"], "picking": ["box", "OPERAÇÃO"], "kits-full": ["stack-2", "OPERAÇÃO"], "produtos": ["layout-grid", "OPERAÇÃO"], "ajuste-filial": ["adjustments-horizontal", "OPERAÇÃO"],
   "perguntas": ["message-question", "ATENDIMENTO"], "reclamacoes-ml": ["alert-triangle", "ATENDIMENTO"], "cancelamentos": ["circle-x", "ATENDIMENTO"], "experiencia": ["mood-smile", "ATENDIMENTO"],
   "promocoes": ["discount", "ANÚNCIOS"], "clonar": ["copy", "ANÚNCIOS"],
   "nf-full": ["truck-delivery", "FISCAL"], "nf-full-v2": ["truck-delivery", "FISCAL"], "nf-importacao": ["file-import", "FISCAL"], "nfs-emitidas": ["file-invoice", "FISCAL"], "painel-fiscal": ["report-money", "FISCAL"],
@@ -8184,7 +8195,7 @@ const MENU_INFO = {
   "concluidas": ["checks", "EQUIPE"], "conversas": ["messages", "EQUIPE"], "email": ["mail", "GERAL"], "config": ["settings", "GERAL"], "_ideias": ["bulb", "GERAL"],
 };
 // Ordem dos itens dentro do painel (por grupo); o que não está aqui segue a ordem original
-const MENU_ORDEM = ["vendas", "anuncios", "saldo-mp", "conf-icms", "estoque", "picking", "kits-full", "ajuste-filial", "perguntas", "reclamacoes-ml", "cancelamentos", "experiencia", "promocoes", "clonar", "nf-full", "nf-full-v2", "nf-importacao", "nfs-emitidas", "painel-fiscal", "conferencia", "contas-pagar"];
+const MENU_ORDEM = ["vendas", "anuncios", "saldo-mp", "conf-icms", "estoque", "produtos", "picking", "kits-full", "ajuste-filial", "perguntas", "reclamacoes-ml", "cancelamentos", "experiencia", "promocoes", "clonar", "nf-full", "nf-full-v2", "nf-importacao", "nfs-emitidas", "painel-fiscal", "conferencia", "contas-pagar"];
 function menuCss() {
   if (document.getElementById("menu-cards-css")) return;
   const st = document.createElement("style");
@@ -8503,7 +8514,7 @@ function render(){
             { label: "Dashboard", tab: "dashboard", subs: [] },
             { label: "Tarefas", tab: "tarefas", subs: [] },
             { label: "Equipe", tab: null, subs: [{label:"Concluídas",tab:"concluidas"},{label:"Conversas",tab:"conversas"}] },
-            { label: "Mercado Livre", tab: null, subs: [{label:"Vendas",tab:"vendas"},{label:"Anúncios",tab:"anuncios"},{label:"Saldo MP",tab:"saldo-mp"},{label:"ICMS (temp)",tab:"conf-icms"},{label:"Estoque",tab:"estoque"},{label:"Cancelamentos",tab:"cancelamentos"},{label:"Experiência de Compra",tab:"experiencia"},{label:"Clonar Anúncio",tab:"clonar"},{label:"Perguntas",tab:"perguntas"},{label:"Reclamações",tab:"reclamacoes-ml"},{label:"Picking & Packing",tab:"picking"},{label:"Promoções",tab:"promocoes"},{label:"Kits Full",tab:"kits-full"},{label:"⚠ Ajuste Filial",tab:"ajuste-filial"}] },
+            { label: "Mercado Livre", tab: null, subs: [{label:"Vendas",tab:"vendas"},{label:"Anúncios",tab:"anuncios"},{label:"Saldo MP",tab:"saldo-mp"},{label:"ICMS (temp)",tab:"conf-icms"},{label:"Estoque",tab:"estoque"},{label:"Produtos",tab:"produtos"},{label:"Cancelamentos",tab:"cancelamentos"},{label:"Experiência de Compra",tab:"experiencia"},{label:"Clonar Anúncio",tab:"clonar"},{label:"Perguntas",tab:"perguntas"},{label:"Reclamações",tab:"reclamacoes-ml"},{label:"Picking & Packing",tab:"picking"},{label:"Promoções",tab:"promocoes"},{label:"Kits Full",tab:"kits-full"},{label:"⚠ Ajuste Filial",tab:"ajuste-filial"}] },
             { label: "Gestão", tab: null, subs: [{label:"Conferência",tab:"conferencia"},{label:"NF Transferência Full",tab:"nf-full"},{label:"Transferência Full V2 · teste",tab:"nf-full-v2"},{label:"NF Importação",tab:"nf-importacao"},{label:"Contas a Pagar",tab:"contas-pagar"},{label:"NFs Emitidas",tab:"nfs-emitidas"},{label:"Painel Fiscal",tab:"painel-fiscal"}] },
             { label: "Email", tab: "email", subs: [] },
           ].filter(g => {
@@ -9231,6 +9242,13 @@ function render(){
             let afContainer = panel.querySelector(".ajuste-filial-container");
             if(!afContainer){ afContainer=document.createElement("div"); afContainer.className="ajuste-filial-container"; panel.appendChild(afContainer); }
             renderAjusteFilial(afContainer, color);
+          }else if(window._diogotab==="produtos"){
+            panel.style.maxHeight="none"; panel.style.overflowY="auto";
+            if(!window._prodShellEl){ window._prodShellEl=document.createElement("div"); }
+            const prC = window._prodShellEl;
+            prC.style.cssText=`background:${T.card};border:1px solid ${T.border};border-radius:12px;padding:16px;box-shadow:${T.cardShadow};`;
+            if(prC.parentNode !== panel) panel.appendChild(prC);
+            renderProdutos(prC);
           }else if(window._diogotab==="anuncios"){
             panel.style.maxHeight="none"; panel.style.overflowY="auto";
             if(!window._anShell){ window._anShell=document.createElement("div"); }
@@ -13395,6 +13413,279 @@ function renderAjusteFilial(container, color) {
   kitsWrap.appendChild(kt);
   container.appendChild(kitsWrap);
 }
+
+// ═══════════════ Produtos (peças unitárias · Matriz e Filial) ═══════════════
+// Cadastro vem do Bling (Matriz: estoque do depósito Matriz + custo do Bling).
+// Filial: estoque do Full (conta ML da Filial) com os kits abertos em peças pela
+// composição salva em /config_kits; custo = custo médio em /custos_medios_filial.
+const _prodKey = s => String(s || "").trim().toUpperCase().replace(/[.#$\[\]\/]/g, "_");
+const _PROD_TTL = 15 * 60 * 1000;
+const _prodEsc = v => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+const _prodR$ = v => v == null || isNaN(v) ? "—" : "R$ " + Number(v).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+let prodState = { aba: "filial", busca: "", aberto: null, ocupado: false, progresso: null, erro: null, cad: null, fil: null, manual: {}, cmp: {}, _lidoEm: 0 };
+
+async function _prodLerCache(force) {
+  if (!force && Date.now() - prodState._lidoEm < 60000) return;
+  const [c, f, m, cm] = await Promise.all([
+    get(ref(db, "/produtos_cadastro")), get(ref(db, "/produtos_estoque_filial")),
+    get(ref(db, "/produtos_estoque_manual")), get(ref(db, "/custos_medios_filial")),
+  ]);
+  prodState.cad = c.val(); prodState.fil = f.val();
+  prodState.manual = m.val() || {}; prodState.cmp = cm.val() || {};
+  prodState._lidoEm = Date.now();
+}
+
+function _prodCmpFilial(sku) {
+  const k = String(sku || "").trim().toLowerCase();
+  const v = prodState.cmp[k.replace(/-/g, "_")] || prodState.cmp[k] || prodState.cmp[sku];
+  const n = parseFloat(String(v?.novoCmp ?? v?.custoAtual ?? "").replace(",", "."));
+  return isNaN(n) ? null : n;
+}
+
+function _prodProg(t) { prodState.progresso = t; _prodDesenhar(); }
+
+async function _prodPlanner(step, body) {
+  const r = await fetch(`${VERCEL_BACKEND}/api/bling-produtos?action=kit-full-planner&step=${step}`, {
+    method: body ? "POST" : "GET", headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined,
+  });
+  const txt = await r.text(); let d = {}; try { d = JSON.parse(txt); } catch (_) {}
+  if (!r.ok || !d.ok) throw new Error(`Bling ${step} (HTTP ${r.status}): ${d.erro || txt.slice(0, 120)}`);
+  return d;
+}
+
+// Cadastro: produtos do Bling + estoque Matriz + composição dos kits que faltam
+async function _prodSyncCadastro() {
+  _prodProg("Buscando produtos no Bling...");
+  const r = await fetch(`${VERCEL_BACKEND}/api/bling-produtos`);
+  const d = await r.json().catch(() => ({}));
+  if (!d.ok) throw new Error(d.erro || `Bling produtos (HTTP ${r.status})`);
+  _prodProg("Buscando kits no Bling...");
+  const { kits: kitsLista } = await _prodPlanner("lista", null);
+  const kitsK = new Set((kitsLista || []).map(k => _prodKey(k.sku)));
+  const comps = state.config_kits?.composicoes || {};
+  Object.keys(comps).forEach(k => kitsK.add(_prodKey(k)));
+  (d.data || []).forEach(p => { if (p.formato === "E") kitsK.add(_prodKey(p.codigo)); });
+  const unit = (d.data || []).filter(p => !kitsK.has(_prodKey(p.codigo)));
+  const porId = {}; unit.forEach(p => { if (p.id) porId[p.id] = p.codigo; });
+
+  // Kits ainda sem composição salva → busca a estrutura e grava em /config_kits
+  const compsK = new Set(Object.keys(comps).map(_prodKey));
+  const faltam = (kitsLista || []).filter(k => k.id && k.sku && !compsK.has(_prodKey(k.sku)));
+  const novos = {};
+  for (let i = 0; i < faltam.length; i += 6) {
+    _prodProg(`Lendo composição de kits novos... ${Math.min(i + 6, faltam.length)}/${faltam.length}`);
+    const { kits } = await _prodPlanner("detalhes", { ids: faltam.slice(i, i + 6).map(k => k.id) });
+    (kits || []).forEach(k => {
+      if (!k.sku || /[.#$\[\]\/]/.test(k.sku)) return;
+      const lista = (k.componentes || []).map(c => ({ sku: c.sku || porId[c.compId] || "", qtd: Number(c.qtdPorKit) || 1 })).filter(c => c.sku);
+      if (lista.length) novos[k.sku] = lista;
+    });
+  }
+  if (Object.keys(novos).length) {
+    await update(ref(db, "/config_kits/composicoes"), novos);
+    await update(ref(db, "/config_kits"), { total: Object.keys({ ...comps, ...novos }).length, atualizadoEm: Date.now() });
+    state.config_kits = { ...(state.config_kits || {}), composicoes: { ...comps, ...novos } };
+  }
+
+  _prodProg("Buscando estoque da Matriz...");
+  const ids = unit.map(p => p.id).filter(Boolean);
+  const saldos = {};
+  for (let i = 0; i < ids.length; i += 200) {
+    const { saldos: s } = await _prodPlanner("saldos", { ids: ids.slice(i, i + 200) });
+    Object.assign(saldos, s || {});
+  }
+  const itens = {};
+  unit.forEach(p => {
+    itens[_prodKey(p.codigo)] = { sku: p.codigo, nome: p.nome || "", custo: Number(p.precoCusto) || 0, estoque: saldos[p.id]?.estoque ?? 0 };
+  });
+  const kitsObj = {}; kitsK.forEach(k => { kitsObj[k] = true; });
+  prodState.cad = { ts: Date.now(), itens, kits: kitsObj, kitsNovos: Object.keys(novos).length };
+  await set(ref(db, "/produtos_cadastro"), prodState.cad);
+}
+
+// Filial: Full (ML Filial) com kits abertos em peças
+async function _prodSyncFilial() {
+  _prodProg("Lendo estoque do Full (pode levar até 1 min)...");
+  const r = await fetch(`${VERCEL_BACKEND}/api/ml-vendas?estoque=1`);
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok || !Array.isArray(d.rows)) throw new Error(d.error || d.erro || `Estoque Full (HTTP ${r.status})`);
+  const compsK = {};
+  Object.entries(state.config_kits?.composicoes || {}).forEach(([k, v]) => { compsK[_prodKey(k)] = v; });
+  const kitsCad = prodState.cad?.kits || {};
+  const itens = {}, semComp = [];
+  const it = (sku) => { const k = _prodKey(sku); return itens[k] || (itens[k] = { sku: String(sku).trim(), total: 0, avulso: 0, kits: [] }); };
+  d.rows.forEach(row => {
+    if (!row.sku) return;
+    const n = Math.max(0, Number(row.aptas) || 0);
+    const k = _prodKey(row.sku);
+    const comp = compsK[k];
+    if (comp && comp.length) {
+      comp.forEach(c => { const q = n * (Number(c.qtd) || 1); const x = it(c.sku); x.total += q; if (n > 0) x.kits.push({ kit: row.sku, n, q }); });
+    } else {
+      const x = it(row.sku); x.total += n; x.avulso += n;
+      if (kitsCad[k]) semComp.push(row.sku);
+    }
+  });
+  prodState.fil = { ts: Date.now(), itens, semComp };
+  await set(ref(db, "/produtos_estoque_filial"), prodState.fil);
+}
+
+async function _prodAtualizar(opts = {}) {
+  if (prodState.ocupado) return prodState._promessa;
+  prodState.ocupado = true; prodState.erro = null;
+  prodState._promessa = (async () => {
+    try {
+      await _prodLerCache(true);
+      const velho = o => !o?.ts || Date.now() - o.ts > _PROD_TTL;
+      if (!opts.soFilial && (opts.force || velho(prodState.cad))) await _prodSyncCadastro();
+      if (opts.force || velho(prodState.fil)) await _prodSyncFilial();
+    } catch (e) { console.error("[Produtos]", e); prodState.erro = e.message; }
+    prodState.ocupado = false; prodState.progresso = null;
+    _prodDesenhar();
+  })();
+  return prodState._promessa;
+}
+
+// Usado pelo CMP da transferência: estoque da Filial por peça (até 15 min de idade)
+window._prodFilialEstoque = async function () {
+  await _prodLerCache(true);
+  if (!prodState.fil?.ts || Date.now() - prodState.fil.ts > _PROD_TTL) await _prodAtualizar({ soFilial: true });
+  return { fil: prodState.fil || { itens: {} }, manual: prodState.manual || {} };
+};
+
+function _prodOrigem(f, manual) {
+  if (!f) return manual != null ? `Informado à mão: ${manual}` : "Não está em nenhum anúncio do Full";
+  const partes = [];
+  partes.push(`${f.avulso} avulso${f.avulso === 1 ? "" : "s"}`);
+  const emKits = (f.kits || []).reduce((s, k) => s + k.q, 0);
+  if (emKits) partes.push(`${emKits} em kits (${f.kits.map(k => `${k.kit} ×${k.n}`).join(", ")})`);
+  return partes.join(" + ");
+}
+
+function _prodLinhas() {
+  const cad = prodState.cad?.itens || {};
+  if (prodState.aba === "matriz") {
+    return Object.entries(cad).map(([k, p]) => ({ k, sku: p.sku, nome: p.nome, est: p.estoque, custo: p.custo || null }));
+  }
+  const fil = prodState.fil?.itens || {}, manual = prodState.manual || {};
+  const chaves = new Set([...Object.keys(fil), ...Object.keys(manual)]);
+  Object.keys(prodState.cmp || {}).forEach(ck => {
+    const v = prodState.cmp[ck]; const s = v?.sku || ck; chaves.add(_prodKey(s));
+  });
+  const kits = prodState.cad?.kits || {};
+  return [...chaves].filter(k => !kits[k]).map(k => {
+    const f = fil[k], p = cad[k], m = manual[k];
+    const sku = f?.sku || p?.sku || k;
+    return { k, sku, nome: p?.nome || "", est: f ? f.total : (m ?? null), manual: !f && m != null, sem: !f && m == null, custo: _prodCmpFilial(sku), f, m };
+  });
+}
+
+function _prodDesenhar() {
+  const box = window._prodShell;
+  if (!box || window._diogotab !== "produtos" || !box._corpo) return;
+  const filial = prodState.aba === "filial";
+  const q = prodState.busca.trim().toLowerCase();
+  let linhas = _prodLinhas();
+  const tot = linhas.reduce((s, l) => s + (l.est || 0), 0);
+  const val = linhas.reduce((s, l) => s + (l.est || 0) * (l.custo || 0), 0);
+  if (q) linhas = linhas.filter(l => l.sku.toLowerCase().includes(q) || (l.nome || "").toLowerCase().includes(q));
+  linhas.sort((a, b) => (b.est ?? -1) - (a.est ?? -1) || a.sku.localeCompare(b.sku));
+
+  box.querySelectorAll("[data-prod-aba]").forEach(b => {
+    const on = b.dataset.prodAba === prodState.aba;
+    b.style.background = on ? T.card : "transparent"; b.style.color = on ? T.text : T.text3;
+    b.style.border = `1px solid ${on ? T.border2 : "transparent"}`; b.style.fontWeight = on ? "600" : "400";
+  });
+  const ts = filial ? prodState.fil?.ts : prodState.cad?.ts;
+  const idade = ts ? Math.max(0, Math.round((Date.now() - ts) / 60000)) : null;
+  const quando = idade == null ? "ainda não carregado" : idade === 0 ? "atualizado agora" : `atualizado há ${idade} min`;
+  const fonte = filial ? "Estoque: Full (ML Filial), kits abertos em peças · custo médio da Filial" : "Estoque: depósito Matriz no Bling · custo do Bling";
+  const semComp = filial ? (prodState.fil?.semComp || []) : [];
+  const btn = box.querySelector("[data-prod-atualizar]");
+  if (btn) { btn.disabled = prodState.ocupado; btn.style.opacity = prodState.ocupado ? ".5" : "1"; }
+
+  const card = (l, v) => `<div style="background:${T.bg3};border-radius:8px;padding:10px 14px;"><div style="font-size:11px;color:${T.text3};">${l}</div><div style="font-size:19px;font-weight:600;color:${T.text};margin-top:2px;">${v}</div></div>`;
+  let h = `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px;">
+    ${card("Peças em estoque", tot.toLocaleString("pt-BR"))}${card("Valor a custo", "R$ " + Math.round(val).toLocaleString("pt-BR"))}${card("Produtos", linhas.length.toLocaleString("pt-BR"))}</div>`;
+  h += `<div style="font-size:11px;color:${T.text3};margin-bottom:8px;">${fonte} · ${quando}</div>`;
+  if (prodState.progresso) h += `<div style="font-size:12px;color:${T.text2};margin-bottom:8px;">${_prodEsc(prodState.progresso)}</div>`;
+  if (prodState.erro) h += `<div style="font-size:12px;color:${T.cVermelho};margin-bottom:8px;">Erro: ${_prodEsc(prodState.erro)}</div>`;
+  if (semComp.length) h += `<div style="font-size:12px;color:${T.cAmarelo};margin-bottom:8px;">${semComp.length} kit(s) do Full sem composição salva, contados como avulsos: ${_prodEsc(semComp.join(", "))}</div>`;
+
+  const cols = "minmax(0,1fr) 80px 100px 110px";
+  const th = (t, a) => `<span style="text-align:${a || "right"};">${t}</span>`;
+  h += `<div style="border:1px solid ${T.border};border-radius:10px;overflow:hidden;">
+    <div class="prod-row" style="display:grid;grid-template-columns:${cols};gap:10px;padding:8px 14px;font-size:10px;letter-spacing:1px;text-transform:uppercase;color:${T.text3};background:${T.bg2};">${th("Produto", "left")}${th("Estoque")}${th(filial ? "Custo médio" : "Custo Bling")}<span class="prod-val" style="text-align:right;">Valor</span></div>`;
+  if (!linhas.length) h += `<div style="padding:18px 14px;font-size:12px;color:${T.text3};">${prodState.ocupado ? "Carregando..." : q ? "Nada encontrado." : "Sem produtos ainda. Clique em Atualizar."}</div>`;
+  linhas.slice(0, 600).forEach(l => {
+    const est = l.sem ? `<span style="font-size:10px;font-weight:600;padding:2px 7px;border-radius:5px;background:${T.cAmarelo};color:#fff;">sem</span>`
+      : `${(l.est ?? 0).toLocaleString("pt-BR")}${l.manual ? `<span style="font-size:9px;color:${T.text3};margin-left:4px;">manual</span>` : ""}`;
+    const valor = l.est && l.custo ? _prodR$(l.est * l.custo) : "—";
+    const ab = filial && prodState.aberto === l.k;
+    h += `<div class="prod-row prod-lin" data-prod-k="${_prodEsc(l.k)}" style="display:grid;grid-template-columns:${cols};gap:10px;align-items:center;padding:9px 14px;border-top:1px solid ${T.sep};font-size:12px;cursor:${filial ? "pointer" : "default"};">
+      <div style="min-width:0;"><div style="color:${T.text};font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${_prodEsc(l.nome || l.sku)}</div><div style="font-size:10px;color:${T.text3};">${_prodEsc(l.sku)}</div></div>
+      <span style="text-align:right;color:${T.text};font-variant-numeric:tabular-nums;">${est}</span>
+      <span style="text-align:right;color:${T.text2};font-variant-numeric:tabular-nums;">${_prodR$(l.custo)}</span>
+      <span class="prod-val" style="text-align:right;color:${T.text2};font-variant-numeric:tabular-nums;">${valor}</span>
+      ${ab ? `<div style="grid-column:1/-1;margin-top:6px;padding:9px 12px;background:${T.bg3};border-radius:8px;font-size:11px;color:${T.text2};line-height:1.6;">
+        ${_prodEsc(_prodOrigem(l.f, l.m))}
+        ${!l.f ? `<div style="margin-top:6px;display:flex;gap:6px;align-items:center;" data-prod-man-wrap="1">Estoque na Filial:
+          <input data-prod-man="${_prodEsc(l.k)}" type="number" min="0" step="1" value="${l.m ?? ""}" style="width:70px;padding:4px 6px;border:1px solid ${T.border2};border-radius:5px;background:${T.card};color:${T.text};font-size:11px;font-family:inherit;">
+          <button data-prod-man-ok="${_prodEsc(l.k)}" style="padding:4px 10px;border:1px solid ${T.border2};border-radius:5px;background:transparent;color:${T.text};font-size:11px;cursor:pointer;font-family:inherit;">Salvar</button>
+          ${l.m != null ? `<button data-prod-man-rm="${_prodEsc(l.k)}" style="padding:4px 10px;border:none;background:transparent;color:${T.text3};font-size:11px;cursor:pointer;font-family:inherit;">Remover</button>` : ""}</div>` : ""}
+      </div>` : ""}
+    </div>`;
+  });
+  h += `</div>`;
+  box._corpo.innerHTML = h;
+}
+
+function renderProdutos(box) {
+  window._prodShell = box;
+  if (box._ok) { if (!prodState.ocupado) _prodDesenhar(); return; }
+  box._ok = true;
+  if (!document.getElementById("prod-css")) {
+    const st = document.createElement("style"); st.id = "prod-css";
+    st.textContent = `.prod-lin:hover{background:${T.isLight ? "rgba(0,0,0,.025)" : "rgba(255,255,255,.03)"}} @media(max-width:640px){.prod-val{display:none}.prod-row{grid-template-columns:minmax(0,1fr) 64px 88px !important}}`;
+    document.head.appendChild(st);
+  }
+  box.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
+    <div style="display:inline-flex;gap:2px;padding:3px;background:${T.bg3};border-radius:8px;">
+      <button data-prod-aba="matriz" style="padding:6px 16px;border-radius:6px;font-size:12px;cursor:pointer;font-family:inherit;">Matriz</button>
+      <button data-prod-aba="filial" style="padding:6px 16px;border-radius:6px;font-size:12px;cursor:pointer;font-family:inherit;">Filial</button>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;flex:1;justify-content:flex-end;min-width:220px;">
+      <input data-prod-busca placeholder="Buscar SKU ou nome" style="flex:1;max-width:260px;padding:7px 10px;border:1px solid ${T.border2};border-radius:6px;background:${T.card};color:${T.text};font-size:12px;font-family:inherit;outline:none;">
+      <button data-prod-atualizar style="padding:7px 12px;border:1px solid ${T.border2};border-radius:6px;background:transparent;color:${T.text};font-size:12px;cursor:pointer;font-family:inherit;white-space:nowrap;">Atualizar</button>
+    </div></div><div data-prod-corpo></div>`;
+  box._corpo = box.querySelector("[data-prod-corpo]");
+  box.addEventListener("click", async e => {
+    const aba = e.target.closest("[data-prod-aba]");
+    if (aba) { prodState.aba = aba.dataset.prodAba; prodState.aberto = null; _prodDesenhar(); return; }
+    if (e.target.closest("[data-prod-atualizar]")) { _prodAtualizar({ force: true }); _prodDesenhar(); return; }
+    const ok = e.target.closest("[data-prod-man-ok]");
+    if (ok) {
+      const k = ok.dataset.prodManOk; const inp = box.querySelector(`[data-prod-man="${CSS.escape(k)}"]`);
+      const n = parseInt(inp?.value, 10);
+      if (isNaN(n) || n < 0) { inp.style.borderColor = T.cVermelho; return; }
+      await set(ref(db, `/produtos_estoque_manual/${k}`), n); prodState.manual[k] = n; _prodDesenhar(); return;
+    }
+    const rm = e.target.closest("[data-prod-man-rm]");
+    if (rm) { const k = rm.dataset.prodManRm; await set(ref(db, `/produtos_estoque_manual/${k}`), null); delete prodState.manual[k]; _prodDesenhar(); return; }
+    if (e.target.closest("[data-prod-man-wrap]")) return;
+    const lin = e.target.closest("[data-prod-k]");
+    if (lin && prodState.aba === "filial") { prodState.aberto = prodState.aberto === lin.dataset.prodK ? null : lin.dataset.prodK; _prodDesenhar(); }
+  });
+  box.querySelector("[data-prod-busca]").addEventListener("input", e => { prodState.busca = e.target.value; _prodDesenhar(); });
+  _prodLerCache(true).then(() => { _prodDesenhar(); _prodAtualizar(); }).catch(e => { prodState.erro = e.message; _prodDesenhar(); });
+  setInterval(() => {
+    if (window._diogotab !== "produtos" || document.hidden) return;
+    const velho = o => !o?.ts || Date.now() - o.ts > _PROD_TTL;
+    if (velho(prodState.cad) || velho(prodState.fil)) _prodAtualizar(); else _prodDesenhar();
+  }, 60000);
+  _prodDesenhar();
+}
+window.renderProdutos = renderProdutos;
 
 // ═══════════════ Calculadora de Kits Full ═══════════════
 let kitsFullState = { dados: null, carregando: false, erro: null, _fetchedAt: 0 };
