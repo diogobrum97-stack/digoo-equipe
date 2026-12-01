@@ -14747,23 +14747,38 @@ function _nfV2Esq() {
   const st = nfFullState, modo = st.v2Modo || "pdf", pdfs = st.pdfs || [];
   const btnSeg = (k, t) => `<button data-v2-modo="${k}" style="flex:1;font:500 12px Inter,sans-serif;padding:6px;border:none;border-radius:6px;cursor:pointer;background:${modo === k ? T.card : "transparent"};color:${modo === k ? T.text : T.text3};">${t}</button>`;
   const linha = `border-top:0.5px solid ${T.border};`;
-  const cmp = st.cmpData && !st.cmpMostrarUpload
-    ? `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
-        <div><div style="font-size:12px;color:${T.text};">Custo médio</div><div style="font-size:11px;color:${T.text3};">${st.cmpAplicado ? "aplicado nos itens · " : ""}atualizado em ${new Date(st.cmpAtualizado).toLocaleDateString("pt-BR")}</div></div>
+  // Custo médio: etiqueta discreta no topo. Vencido (mais de 30 dias) pisca em amarelo e explica no passar do mouse.
+  const dias = st.cmpAtualizado ? Math.floor((Date.now() - st.cmpAtualizado) / 864e5) : null;
+  const vencido = dias != null && dias > 30;
+  const dataCmp = st.cmpAtualizado ? new Date(st.cmpAtualizado).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }) : "";
+  const dica = vencido ? `O custo médio foi atualizado há ${dias} dias (${new Date(st.cmpAtualizado).toLocaleDateString("pt-BR")}). É bastante tempo: se teve entrada de estoque desde então, os valores da transferência e da complementar saem errados. Confira e envie o CSV atual do Bling da Matriz.`
+    : `Custo médio do Bling da Matriz, atualizado há ${dias} dia${dias === 1 ? "" : "s"}. Clique pra enviar um CSV novo.`;
+  const chip = st.cmpData && !st.cmpMostrarUpload
+    ? `<span style="display:inline-flex;gap:6px;align-items:center;">
+        ${(st.itens || []).length && !st.cmpAplicado ? `<button id="nf-full-cmp-nao" style="font:500 11px Inter,sans-serif;padding:3px 9px;border-radius:6px;border:0.5px solid ${T.border};background:transparent;color:${T.text};cursor:pointer;">Aplicar custo</button>` : ""}
+        <button id="nf-full-cmp-sim" title="${dica.replace(/"/g, "&quot;")}" class="${vencido ? "nfv2-cmp-vencido" : ""}" style="font:500 11px Inter,sans-serif;padding:3px 9px;border-radius:6px;cursor:pointer;white-space:nowrap;background:transparent;
+          border:0.5px solid ${vencido ? "#ff9f0a88" : T.border};color:${vencido ? "#ff9f0a" : T.text3};">${vencido ? `Custo médio de ${dataCmp} · atualizar` : `Custo médio · ${dataCmp}${st.cmpAplicado ? " · aplicado" : ""}`}</button>
+      </span>` : "";
+  const upload = !st.cmpData || st.cmpMostrarUpload
+    ? `<div style="margin-top:16px;padding-top:14px;border-top:0.5px solid ${T.border};">
+        <div style="font-size:12px;color:${T.text};margin-bottom:6px;">Custo médio <span style="font-size:11px;color:${T.text3};">· CSV do Bling da Matriz</span></div>
         <div style="display:flex;gap:6px;">
-          ${(st.itens || []).length && !st.cmpAplicado ? `<button id="nf-full-cmp-nao" style="font:500 12px Inter,sans-serif;padding:5px 12px;border-radius:6px;border:0.5px solid ${T.border};background:transparent;color:${T.text};cursor:pointer;">Aplicar</button>` : ""}
-          <button id="nf-full-cmp-sim" style="font:500 12px Inter,sans-serif;padding:5px 12px;border-radius:6px;border:0.5px solid ${T.border};background:transparent;color:${T.text2};cursor:pointer;">Atualizar</button>
-        </div></div>`
-    : `<div style="font-size:12px;color:${T.text};margin-bottom:6px;">Custo médio <span style="font-size:11px;color:${T.text3};">· CSV do Bling</span></div>
-       <div style="display:flex;gap:6px;">
-        <label style="flex:1;min-width:0;cursor:pointer;"><input type="file" id="nf-full-cmp-csv" accept=".csv" style="display:none;">
-          <div id="nf-full-cmp-label" style="padding:7px 10px;border:0.5px solid ${T.border};border-radius:6px;font-size:12px;color:${T.text3};overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Selecionar CSV</div></label>
-        <button id="nf-full-cmp-aplicar" disabled style="font:500 12px Inter,sans-serif;padding:6px 12px;border-radius:6px;border:0.5px solid ${T.border};background:transparent;color:${T.text2};cursor:pointer;">Salvar e aplicar</button>
-       </div>`;
+          <label style="flex:1;min-width:0;cursor:pointer;"><input type="file" id="nf-full-cmp-csv" accept=".csv" style="display:none;">
+            <div id="nf-full-cmp-label" style="padding:7px 10px;border:0.5px solid ${T.border};border-radius:6px;font-size:12px;color:${T.text3};overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Selecionar CSV</div></label>
+          <button id="nf-full-cmp-aplicar" disabled style="font:500 12px Inter,sans-serif;padding:6px 12px;border-radius:6px;border:0.5px solid ${T.border};background:transparent;color:${T.text2};cursor:pointer;">Salvar e aplicar</button>
+          ${st.cmpData ? `<button data-v2-cmp-cancelar="1" style="font:500 12px Inter,sans-serif;padding:6px 10px;border-radius:6px;border:none;background:transparent;color:${T.text3};cursor:pointer;">Cancelar</button>` : ""}
+        </div><div id="nf-full-cmp-status" style="font-size:11px;color:${T.text3};margin-top:6px;"></div></div>`
+    : `<div id="nf-full-cmp-status" style="font-size:11px;color:${T.text3};margin-top:6px;"></div>`;
+  if (!document.getElementById("nfv2-css")) {
+    const css = document.createElement("style"); css.id = "nfv2-css";
+    css.textContent = "@keyframes nfv2Pisca{0%,100%{opacity:1}50%{opacity:.35}} .nfv2-cmp-vencido{animation:nfv2Pisca 1.6s ease-in-out infinite} .nfv2-cmp-vencido:hover{animation:none}";
+    document.head.appendChild(css);
+  }
   return `
-    <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:14px;">
-      <div style="font-size:16px;font-weight:600;color:${T.text};">Transferência Full <span style="font-size:10px;font-weight:600;color:#ff9f0a;border:0.5px solid #ff9f0a66;border-radius:5px;padding:1px 6px;margin-left:6px;vertical-align:2px;">V2 · em teste</span></div>
-      <div style="font-size:11px;color:${T.text3};">Matriz RS → Filial SP</div>
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:14px;">
+      <div><div style="font-size:16px;font-weight:600;color:${T.text};">Transferência Full <span style="font-size:10px;font-weight:600;color:${T.text3};border:0.5px solid ${T.border};border-radius:5px;padding:1px 6px;margin-left:6px;vertical-align:2px;">V2 · teste</span></div>
+        <div style="font-size:11px;color:${T.text3};margin-top:2px;">Matriz RS → Filial SP</div></div>
+      ${chip}
     </div>
     ${st.fase === "concluido" && st.nfEmitida ? `
     <div style="border:0.5px solid ${T.border};border-radius:8px;padding:12px;margin-bottom:14px;">
@@ -14788,7 +14803,7 @@ function _nfV2Esq() {
     <button id="nf-full-processar" style="width:100%;margin-top:12px;padding:10px;border-radius:8px;background:${T.text};border:none;color:${T.card};font:600 13px Inter,sans-serif;cursor:pointer;">
       ${st.processando ? "Processando..." : pdfs.length > 1 ? `Processar ${pdfs.length} envios` : "Processar"}</button>
     ${st.erro ? `<div style="margin-top:10px;font-size:12px;color:#ff6b63;">${st.erro}</div>` : ""}
-    <div style="margin-top:16px;padding-top:14px;${linha}">${cmp}<div id="nf-full-cmp-status" style="font-size:11px;color:${T.text3};margin-top:6px;"></div></div>`;
+    ${upload}`;
 }
 function _nfV2Dir() {
   const st = nfFullState, itens = st.itens || [];
@@ -15306,6 +15321,7 @@ async function _renderNfTransferenciaFullDentro(container, color, v2) {
 
   if (v2) {
     container.querySelectorAll("[data-v2-modo]").forEach(b => b.onclick = () => { nfFullState.v2Modo = b.dataset.v2Modo; renderNfTransferenciaFull(container, color, v2); });
+    container.querySelector("[data-v2-cmp-cancelar]")?.addEventListener("click", () => { nfFullState.cmpMostrarUpload = false; renderNfTransferenciaFull(container, color, v2); });
     container.querySelector("#nf-full-manual")?.addEventListener("input", e => { nfFullState.v2Lista = e.target.value; });
     container.querySelector("[data-v2-envios]")?.addEventListener("click", () => { nfFullState.v2PorEnvio = !nfFullState.v2PorEnvio; renderNfTransferenciaFull(container, color, v2); });
     container.querySelector("[data-v2-nova]")?.addEventListener("click", () => {
