@@ -984,10 +984,34 @@ let ytdData = null;
 let ytdLoading = false;
 let ytdFetchedAt = 0;
 
-async function fetchYtd() {
+async function fetchYtd(manual) {
   if (ytdLoading) return;
   // Cache de 30 minutos — dados históricos não mudam rápido
   if (ytdData && (Date.now() - ytdFetchedAt) < 30 * 60 * 1000) return;
+  // Pelos dias salvos no Firebase (1º/jan até ontem) + hoje: sem a busca pesada do ano inteiro no ML
+  try {
+    const t = await _dashTotCarregar();
+    const agora = new Date(), ano = agora.getFullYear(), jan1 = `${ano}-01-01`;
+    const ontem = _diaLocal(new Date(ano, agora.getMonth(), agora.getDate() - 1));
+    if (t && dashData && !dashData.erro && (ontem < jan1 || _dashTotSoma(jan1, ontem))) {
+      const porConta = (mapa, hojeR) => { const porMes = {}; let total = 0, pedidos = 0;
+        for (const [d, x] of Object.entries(mapa || {})) if (d >= jan1 && d <= ontem) { total += x.r || 0; pedidos += x.o || 0; porMes[d.slice(0, 7)] = (porMes[d.slice(0, 7)] || 0) + (x.r || 0); }
+        const mk = _diaLocal(agora).slice(0, 7); total += hojeR; porMes[mk] = (porMes[mk] || 0) + hojeR;
+        return { total, pedidos, porMes }; };
+      const filial = { conta: "Filial", ...porConta(t.f, dashData.fatHoje || 0) };
+      const matriz = { conta: "Matriz", ...(t.temM ? porConta(t.m, dashData.matriz?.fatHoje || 0) : { total: 0, pedidos: 0, porMes: {} }) };
+      const META = 6500000, total = matriz.total + filial.total, mes = agora.getMonth() + 1;
+      const mesesEq = (mes - 1) + agora.getDate() / new Date(ano, mes, 0).getDate(), media = mesesEq > 0 ? total / mesesEq : 0;
+      const por_mes = {}; for (const c of [matriz, filial]) for (const [k, v] of Object.entries(c.porMes)) por_mes[k] = (por_mes[k] || 0) + v;
+      const d = { ok: true, ano, meta: META, total, pct_meta: Math.round(total / META * 1000) / 10, projecao_anual: Math.round(media * 12), media_mensal: Math.round(media),
+        meses_equivalentes: Math.round(mesesEq * 10) / 10, contas: { matriz, filial }, por_mes, origem: "firebase" };
+      const mudou = !ytdData || Math.round(ytdData.total) !== Math.round(total);
+      ytdData = d; ytdFetchedAt = Date.now();
+      if (mudou) render();
+      return;
+    }
+  } catch (e) {}
+  if (ytdData || !manual) return;   // busca pesada do ano no ML só pelo botão (enquanto os dias salvos não cobrem o ano)
   const tokenMatriz = state.ml_token?.access_token;
   const tokenFilial = state.ml_token_filial?.access_token;
   if (!tokenMatriz && !tokenFilial) return;
@@ -1043,7 +1067,11 @@ function _dashTotSoma(de, ate) {
     dias.push({ date: d, revenue: Math.round(((a.r || 0) + (b.r || 0)) * 100) / 100, orders: (a.o || 0) + (b.o || 0) });
   }
   if (falta) {
-    if (Date.now() - _dTot.pedidoEm > 10 * 60 * 1000) { _dTot.pedidoEm = Date.now(); _dTot.em = 0; fetch(`${VERCEL_BACKEND}/api/ml-vendas?action=dia-agg`).catch(() => {}); }
+    if (Date.now() - _dTot.pedidoEm > 20 * 60 * 1000) {
+      _dTot.pedidoEm = Date.now(); _dTot.em = 0;
+      // só dispara: a conexão do navegador é solta em 3 s (a função continua no backend), pra não ocupar a fila do navegador
+      try { const ac = new AbortController(); setTimeout(() => ac.abort(), 3000); fetch(`${VERCEL_BACKEND}/api/ml-vendas?action=dia-agg`, { signal: ac.signal }).catch(() => {}); } catch (e) {}
+    }
     return null;
   }
   return { r, o, dias };
@@ -1070,8 +1098,8 @@ window._fetchDashboard = async function fetchDashboard() {
     // Buscar Filial e Matriz em paralelo
     const safeJson = r => r.json().catch(() => null);
     // Hoje: 1 chamada leve por conta, a cada minuto. Mês inteiro (só pro "mais vendidos do mês"): a cada 15 min.
-    const _mesVelho = !window._dashMesRes || Date.now() - window._dashMesRes.em > 15 * 60 * 1000 || !window._dashTotOk;   // dias ainda sendo preenchidos: mês pelo jeito antigo
-    const pedir = (tk, q) => tk ? fetch(`${VERCEL_BACKEND}/api/ml-vendas?token=${tk}&${q}`).then(safeJson).catch(()=>null) : Promise.resolve(null);
+    const _mesVelho = !window._dashMesRes || Date.now() - window._dashMesRes.em > 15 * 60 * 1000;
+    const pedir = (tk, q) => tk ? fetch(`${VERCEL_BACKEND}/api/ml-vendas?token=${tk}&${q}`, { signal: AbortSignal.timeout ? AbortSignal.timeout(25000) : undefined }).then(safeJson).catch(()=>null) : Promise.resolve(null);
     const [resHoje, resHojeMatriz, mesF, mesM] = await Promise.all([
       pedir(tokenFilial, "today=1"), pedir(tokenMatriz, "today=1"),
       _mesVelho ? pedir(tokenFilial, `days=${diaAtualMes}`) : Promise.resolve(null),
@@ -1140,7 +1168,7 @@ window._fetchDashboard = async function fetchDashboard() {
         window._dashHistFirebase = true;
       }
     }
-    const _histFresco = dashData.historico5m && Date.now() - (window._dashHistEm || 0) < 15 * 60 * 1000;
+    const _histFresco = dashData.historico5m && (window._dashHistFirebase || Date.now() - (window._dashHistEm || 0) < 60 * 60 * 1000);
     if (!_histFresco && !window._dashHistRodando) (async () => {
       window._dashHistRodando = true;
       try {
@@ -1161,11 +1189,11 @@ window._fetchDashboard = async function fetchDashboard() {
         // 5 meses anteriores via from/to (SP + RS somados)
         const mesPromises = [-5,-4,-3,-2,-1].map(offset => {
           const { key, from, to } = mesFromTo(offset);
-          const pFilial = fetch(`${VERCEL_BACKEND}/api/ml-vendas?token=${tokenFilial}&from=${from}&to=${to}`)
-            .then(r=>r.json()).catch(()=>null);
+          const pFilial = fetch(`${VERCEL_BACKEND}/api/ml-vendas?token=${tokenFilial}&from=${from}&to=${to}`
+            , { signal: AbortSignal.timeout ? AbortSignal.timeout(40000) : undefined }).then(r=>r.json()).catch(()=>null);
           const pMatriz = tokenMatriz
-            ? fetch(`${VERCEL_BACKEND}/api/ml-vendas?token=${tokenMatriz}&from=${from}&to=${to}`)
-                .then(r=>r.json()).catch(()=>null)
+            ? fetch(`${VERCEL_BACKEND}/api/ml-vendas?token=${tokenMatriz}&from=${from}&to=${to}`
+                , { signal: AbortSignal.timeout ? AbortSignal.timeout(40000) : undefined }).then(r=>r.json()).catch(()=>null)
             : Promise.resolve(null);
           return Promise.all([pFilial, pMatriz]).then(([dF, dM]) => ({
             key,
@@ -1180,9 +1208,9 @@ window._fetchDashboard = async function fetchDashboard() {
         const totalDias    = diaAtualMes2 + mesAntDias;
 
         const dailyFetches = [
-          fetch(`${VERCEL_BACKEND}/api/ml-vendas?token=${tokenFilial}&days=${totalDias}`).then(r=>r.json()).catch(()=>null),
+          fetch(`${VERCEL_BACKEND}/api/ml-vendas?token=${tokenFilial}&days=${totalDias}`, { signal: AbortSignal.timeout ? AbortSignal.timeout(40000) : undefined }).then(r=>r.json()).catch(()=>null),
           tokenMatriz
-            ? fetch(`${VERCEL_BACKEND}/api/ml-vendas?token=${tokenMatriz}&days=${totalDias}`).then(r=>r.json()).catch(()=>null)
+            ? fetch(`${VERCEL_BACKEND}/api/ml-vendas?token=${tokenMatriz}&days=${totalDias}`, { signal: AbortSignal.timeout ? AbortSignal.timeout(40000) : undefined }).then(r=>r.json()).catch(()=>null)
             : Promise.resolve(null),
         ];
 
@@ -4857,7 +4885,7 @@ function renderDashboard(panel, color) {
             </div>
             <span id="ytd-side-load" style="font-size:10px;color:${T.text3};cursor:pointer;text-decoration:underline;">Carregar</span>
           </div>`;
-        ytdSide.querySelector("#ytd-side-load")?.addEventListener("click", () => fetchYtd());
+        ytdSide.querySelector("#ytd-side-load")?.addEventListener("click", () => fetchYtd(true));
         return;
       }
 
