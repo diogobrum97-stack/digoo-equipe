@@ -755,6 +755,9 @@ const syncDot=document.getElementById("sync-dot");
 function setSyncing(v){syncDot.style.opacity=v?"0.4":"1";}
 
 // ── Listener: /tasks ──────────────────────────────────────────────────────────
+// Várias mudanças no Firebase em sequência (tarefas, mensagens, avisos) viram um redesenho só, no próximo quadro
+let _renderPend = 0;
+function _renderLogo() { if (_renderPend) return; _renderPend = requestAnimationFrame(() => { _renderPend = 0; render(); }); }
 // Reativo: tarefas mudam quando alguém adiciona, conclui ou deleta. Chama render().
 onValue(ref(db,"/tasks"), snap => {
   const tasks = snap.val() || {};
@@ -778,14 +781,14 @@ onValue(ref(db,"/tasks"), snap => {
   });
   prevTasks = {...tasks};
   state.tasks = tasks;
-  if(!cmpSalvando) render();
+  if(!cmpSalvando) _renderLogo();
   if(document.getElementById("ideias-modal-overlay")) renderIdeiasLista();
 }, ()=>{ syncDot.style.background="#e8432d"; });
 
 // ── Listener: /ordem_tarefas ─────────────────────────────────────────────────
 onValue(ref(db,"/ordem_tarefas"), snap => {
   state.ordem_tarefas = snap.val() || [];
-  if(!cmpSalvando) render();
+  if(!cmpSalvando) _renderLogo();
 });
 
 // ── Listener: /messages ──────────────────────────────────────────────────────
@@ -801,7 +804,7 @@ onValue(ref(db,"/messages"), snap => {
   if(seenChanged) localStorage.setItem("digoo_seen_msgs", JSON.stringify(seenMsgs));
   window._prevMsgs = {...messages};
   state.messages = messages;
-  if(!cmpSalvando) render();
+  if(!cmpSalvando) _renderLogo();
 });
 
 // ── Listener: /flashes ───────────────────────────────────────────────────────
@@ -815,7 +818,7 @@ onValue(ref(db,"/flashes"), snap => {
   });
   Object.keys(flashQueue).forEach(m=>{ if(!flashes[m]) delete flashQueue[m]; });
   state.flashes = flashes;
-  if(!cmpSalvando) render();
+  if(!cmpSalvando) _renderLogo();
 });
 
 // ── Listener: /notices ───────────────────────────────────────────────────────
@@ -831,7 +834,7 @@ onValue(ref(db,"/notices"), snap => {
   if(seenChanged) localStorage.setItem("digoo_seen_notices", JSON.stringify(seenNotices));
   window._prevNotices = {...notices};
   state.notices = notices;
-  if(!cmpSalvando) render();
+  if(!cmpSalvando) _renderLogo();
 });
 
 // ── Listener: /ml_token (silencioso — sem render) ────────────────────────────
