@@ -17410,9 +17410,10 @@ window._renderOfertasML = async function(container, token, BACKEND, forcar) {
             ${mini("Preço", fmtR(a.preco))}${mini("Estoque", a.estoque != null ? a.estoque + " un" : "—")}${mini("Vendas/dia", r.vd > 0 ? (r.vd < 1 ? r.vd.toFixed(1).replace(".", ",") : "~" + Math.round(r.vd)) : "—")}
           </div>
           <div style="border-top:0.5px solid ${T.border};padding-top:8px;">
-            <div style="font-size:11px;color:${T.text3};">Melhor promoção</div>
-            ${b ? `<div style="font-size:12px;color:${T.text};margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(b.o.nome || OFERTA_TIPOS[b.o.tipo] || b.o.tipo)}</div>
-              <div style="font-size:12px;margin-top:1px;"><span style="color:${T.text};">${fmtR(b.preco)}</span> <span style="color:${b.r.m < 0 ? vermelho : b.r.pct >= 0.25 ? verde : amarelo};">· ${b.r.m < 0 ? "prejuízo" : Math.round(b.r.pct * 100) + "%"} · ${fmtR(b.r.m)}/venda</span></div>`
+            <div style="font-size:11px;color:${T.text3};">Melhor promoção${b && meliDe(a, b.o) > 0 ? " · ML paga parte" : b ? " · você paga tudo" : ""}</div>
+            ${b ? `<div style="font-size:12px;color:${T.text};margin:3px 0 6px;line-height:1.4;">${esc(b.o.nome || OFERTA_TIPOS[b.o.tipo] || b.o.tipo)}</div>
+              <div style="display:flex;justify-content:space-between;font-size:12px;padding:2px 0;"><span style="color:${T.text3};">Vende por</span><span style="color:${T.text};">${fmtR(b.preco)}</span></div>
+              <div style="display:flex;justify-content:space-between;font-size:12px;padding:2px 0;"><span style="color:${T.text3};">Sobra por venda</span><span style="color:${b.r.m < 0 ? vermelho : b.r.pct >= 0.25 ? verde : amarelo};">${b.r.m < 0 ? "prejuízo de " + fmtR(-b.r.m) : fmtR(b.r.m) + " · " + Math.round(b.r.pct * 100) + "%"}</span></div>`
               : `<div style="font-size:12px;color:${T.text3};margin-top:2px;">sem vendas recentes pra estimar</div>`}
           </div>
           <div style="font-size:11px;color:${T.text3};">${r.novas} ${r.novas === 1 ? "proposta nova" : "propostas novas"}</div>
@@ -17556,6 +17557,7 @@ window._renderOfertasML = async function(container, token, BACKEND, forcar) {
       const futuro = alvo.inicio && new Date(alvo.inicio).getTime() > Date.now();
       if (acao === "sair") window._promoSaidaManual?.(conta, itemId);
       if (acao === "participar" && !futuro) remove(ref(db, `/promo_alertas/${conta}/caidas/${itemId}`)).catch(() => {});
+      if (window.promState?.promocoes) window.promState.promocoes[conta] = null;   // a aba Promoções busca de novo (antes ficava a lista antiga até recarregar)
       (window._ofFixos || (window._ofFixos = {}))[itemId] = { ...it, _acao: acao, _pk: `${conta}|${itemId}|${alvo.promotion_id || ""}|${alvo.tipo}` };
       window._ofertasPend[pk] = { acao, status: acao === "participar" ? (futuro ? "pending" : "started") : "candidate", desde: Date.now() };
       fim();
@@ -18199,6 +18201,7 @@ function renderListaPromocoes(container, promocoes, BACKEND, fmtVal, fmtData, to
         try { encerradas = await window._ofEncerrarOutras(conta, token, BACKEND, itemId, alvo); } catch (e) {}
       }
       b.textContent = encerradas ? "✓ Participando (anterior encerrada)" : "✓ Participando";
+      if (window.promState?.promocoes) window.promState.promocoes[window.promState.conta] = null;   // lista de Promoções recarrega
       window._ofToast?.({ ok: true, titulo: "Entrou na campanha", l1: p.titulo, l2: fmtVal(PM.finalDe(alvo)) });
       setTimeout(() => window._ofertasMudou?.(conta, true), 1500);
     } catch (e) {
