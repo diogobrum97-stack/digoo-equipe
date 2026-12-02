@@ -13456,6 +13456,7 @@ function _prodCmpInfo(sku) {
   const dt = v.atualizadoEm ? new Date(v.atualizadoEm).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }) : "";
   if (v.origem === "manual") return `manual · ${dt}`;
   if (v.origem === "frete") return `frete da NF ${v.freteNf || ""} somado · ${dt}`;
+  if (v.origem === "desfeito") return `voltou ao anterior (NF ${v.desfeitoNf || ""} desfeita) · ${dt}`;
   return `CMP${v.nfOrigem ? " da NF " + v.nfOrigem : ""}${dt ? " · " + dt : ""}`;
 }
 
@@ -13626,6 +13627,44 @@ window._cmpFilialAplicar = async function ({ numero, itens, frete }) {
     ...(Number(frete) > 0 ? { freteTransf: { valor: Number(frete), aplicadoEm: Date.now(), naEmissao: true } } : {}),
   });
   return { n: Object.keys(res).length };
+};
+
+// Desfaz o CMP de uma nota (cancelada): volta cada peça ao custo anterior, mas só se o custo
+// ainda é o que esta nota gravou. Se mudou depois (outra NF, frete, manual), não mexe e lista.
+window._cmpFilialDesfazer = async function (numero, motivo) {
+  const nfK = String(numero || "").replace(/[.#$\[\]\/]/g, "_");
+  const nf = (await get(ref(db, `/nfes_processadas/${nfK}`))).val();
+  const itens = nf?.cmpFilial?.itens;
+  if (!itens || nf.cmpFilial.desfeito) return { n: 0, conflitos: [], jaFeito: !!nf?.cmpFilial?.desfeito };
+  await _prodLerCache(true);
+  const conflitos = []; let n = 0;
+  for (const [chave, it] of Object.entries(itens)) {
+    const atual = prodState.cmp[chave];
+    const igual = atual && atual.origem === "emissao" && String(atual.nfOrigem) === String(numero) && Math.abs(Number(atual.novoCmp) - Number(it.novo)) < 0.0001;
+    if (!igual) { conflitos.push(it.sku); continue; }
+    const reg = it.custoAnterior == null ? null
+      : { sku: it.sku, skuOriginal: it.sku.toLowerCase(), custoAtual: it.custoAnterior, novoCmp: it.custoAnterior, atualizadoEm: Date.now(), nfOrigem: null, origem: "desfeito", desfeitoNf: numero };
+    await set(ref(db, `/custos_medios_filial/${chave}`), reg);
+    if (reg) prodState.cmp[chave] = reg; else delete prodState.cmp[chave];
+    n++;
+  }
+  await update(ref(db, `/nfes_processadas/${nfK}/cmpFilial`), { desfeito: { em: Date.now(), motivo: motivo || "manual", conflitos: conflitos.length ? conflitos : null } });
+  return { n, conflitos };
+};
+
+// Confere no Bling, no máximo a cada 30 min, se alguma transferência com CMP foi cancelada → desfaz
+window._cmpChecarCanceladas = async function (nfs) {
+  if (Date.now() - (window._cmpCancChecadoEm || 0) < 30 * 60000) return false;
+  window._cmpCancChecadoEm = Date.now();
+  const alvo = (nfs || []).filter(nf => nf.cmpFilial && !nf.cmpFilial.desfeito && Date.now() - (nf.processedAt || 0) < 45 * 86400000).map(nf => nf.chave.replace(/_/g, "/"));
+  if (!alvo.length) return false;
+  try {
+    const r = await fetch(`${VERCEL_BACKEND}/api/bling-produtos?action=nf-situacao&numeros=${encodeURIComponent(alvo.join(","))}`);
+    const d = await r.json();
+    let mudou = false;
+    for (const [numero, s] of Object.entries(d.situacoes || {})) if (s.cancelada) { await window._cmpFilialDesfazer(numero, "cancelada"); mudou = true; }
+    return mudou;
+  } catch (e) { console.warn("[CMP] checar canceladas:", e.message); return false; }
 };
 
 // Frete que chegou depois: soma ao valor do estoque atual da peça na Filial
@@ -15653,8 +15692,12 @@ async function _renderNfTransferenciaFullDentro(container, color, v2) {
               ${envs.map(e => `<span style="font-size:11px;padding:2px 8px;border-radius:5px;background:${T.bg3};color:${T.text2};">${e.envio || e.nome}${e.unidades ? ` · ${e.unidades} un` : ""}</span>`).join("")}</div>` : ""}
             ${itens.length ? `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:12px;padding-top:10px;border-top:0.5px solid ${T.border};">
               <span data-v2-frete-txt="${nf.chave}" style="font-size:11px;color:${T.text3};">${nf.freteTransf?.valor ? `Frete R$ ${_nfV2Fmt(nf.freteTransf.valor)} · aplicado no CMP ${new Date(nf.freteTransf.aplicadoEm).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })}${nf.freteTransf.ignorados?.length ? ` · fora: ${nf.freteTransf.ignorados.join(", ")}` : ""}` : nf.cmpFilial ? "Frete ainda não lançado" : "Custo médio desta nota não foi calculado na emissão"}</span>
-              ${nf.freteTransf?.valor ? "" : `<button data-v2-frete="${nf.chave}" style="${btn}">Adicionar frete</button>`}
+              <span style="display:flex;gap:6px;">
+                ${nf.freteTransf?.valor || nf.cmpFilial?.desfeito ? "" : `<button data-v2-frete="${nf.chave}" style="${btn}">Adicionar frete</button>`}
+                ${nf.cmpFilial && !nf.cmpFilial.desfeito ? `<button data-v2-desfazer="${nf.chave}" style="${btn}color:${T.text2};">Desfazer CMP</button>` : ""}
+              </span>
             </div>
+            ${nf.cmpFilial?.desfeito ? `<div style="margin-top:6px;font-size:11px;color:${nf.cmpFilial.desfeito.conflitos?.length ? T.cAmarelo : T.text3};">CMP desfeito ${new Date(nf.cmpFilial.desfeito.em).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })}${nf.cmpFilial.desfeito.motivo === "cancelada" ? " · nota cancelada no Bling" : ""}${nf.cmpFilial.desfeito.conflitos?.length ? ` · custo mudou depois, confira à mão: ${nf.cmpFilial.desfeito.conflitos.join(", ")}` : ""}</div>` : ""}
             <div data-v2-frete-form="${nf.chave}" style="display:none;margin-top:8px;padding:10px 12px;background:${T.isLight ? "#f4f4f5" : "#1c1c1f"};border-radius:8px;font-size:12px;">
               <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
                 <span style="color:${T.text2};">Frete R$</span>
@@ -15672,6 +15715,17 @@ async function _renderNfTransferenciaFullDentro(container, color, v2) {
               </span>
             </div>
           </div>`; }).join("");
+      histWrap.querySelectorAll("[data-v2-desfazer]").forEach(b => b.onclick = async (e) => {
+        e.stopPropagation();
+        if (!b._conf) { b._conf = true; b.textContent = "Confirmar desfazer?"; b.style.color = T.cVermelho; setTimeout(() => { if (b.isConnected && b._conf && !b.disabled) { b._conf = false; b.textContent = "Desfazer CMP"; b.style.color = T.text2; } }, 5000); return; }
+        b.disabled = true; b.textContent = "Desfazendo...";
+        try { await window._cmpFilialDesfazer(b.dataset.v2Desfazer.replace(/_/g, "/"), "manual"); window._nfFullAtualizar?.(); }
+        catch (ex) { b.textContent = "Erro: " + ex.message; }
+      });
+      if (!window._cmpCancRodando) {
+        window._cmpCancRodando = true;
+        window._cmpChecarCanceladas(histNfs).then(m => { window._cmpCancRodando = false; if (m) window._nfFullAtualizar?.(); });
+      }
       histWrap.querySelectorAll("[data-v2-frete]").forEach(b => b.onclick = (e) => {
         e.stopPropagation();
         const f = histWrap.querySelector(`[data-v2-frete-form="${b.dataset.v2Frete}"]`); if (f) f.style.display = f.style.display === "none" ? "block" : "none";
