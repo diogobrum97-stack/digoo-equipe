@@ -13596,6 +13596,27 @@ function _prodOrigem(f, manual) {
   return partes.join(" + ");
 }
 
+// Detalhe da linha (Filial): resumo + tabela de kits (kits × peças por kit = peças)
+function _prodOrigemHTML(l) {
+  const f = l.f;
+  if (!f) return `<div style="color:${T.text2};">${_prodEsc(l.m != null ? "Estoque informado à mão" : "Não está em nenhum anúncio do Full")}</div>`;
+  const agg = {};
+  (f.kits || []).forEach(x => { const a = agg[x.kit] || (agg[x.kit] = { kit: x.kit, n: 0, q: 0 }); a.n += x.n; a.q += x.q; });
+  const kits = Object.values(agg).sort((a, b) => b.q - a.q);
+  const emKits = kits.reduce((s, x) => s + x.q, 0);
+  const fmt = n => Number(n).toLocaleString("pt-BR");
+  let h = `<div style="display:flex;justify-content:space-between;gap:10px;margin-bottom:${kits.length ? 6 : 0}px;"><span style="color:${T.text2};">Origem do estoque</span><span style="color:${T.text};">${fmt(f.avulso)} avulso${f.avulso === 1 ? "" : "s"} · ${fmt(emKits)} em kits</span></div>`;
+  if (!kits.length) return h;
+  const g = "display:grid;grid-template-columns:minmax(0,1fr) 60px 70px 70px;gap:8px;padding:5px 0;align-items:center;";
+  const num = "text-align:right;font-variant-numeric:tabular-nums;";
+  h += `<div style="${g}font-size:10px;letter-spacing:.5px;text-transform:uppercase;color:${T.text3};"><span>Kit</span><span style="${num}">Kits</span><span style="${num}">Peças/kit</span><span style="${num}">Peças</span></div>`;
+  kits.forEach(x => {
+    const porKit = x.n ? Math.round(x.q / x.n) : 0;
+    h += `<div style="${g}border-top:1px solid ${T.sep};"><span style="color:${T.text};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${_prodEsc(x.kit)}">${_prodEsc(x.kit)}</span><span style="${num}">${fmt(x.n)}</span><span style="${num}color:${T.text3};">×${porKit}</span><span style="${num}color:${T.text};">${fmt(x.q)}</span></div>`;
+  });
+  return h;
+}
+
 function _prodLinhas() {
   const cad = prodState.cad?.itens || {};
   if (prodState.aba === "matriz") {
@@ -13661,16 +13682,16 @@ function _prodDesenhar() {
       <span style="text-align:right;color:${T.text};font-variant-numeric:tabular-nums;">${est}</span>
       <span style="text-align:right;color:${T.text2};font-variant-numeric:tabular-nums;">${_prodR$(l.custo)}</span>
       <span class="prod-val" style="text-align:right;color:${T.text2};font-variant-numeric:tabular-nums;">${valor}</span>
-      ${ab ? `<div style="grid-column:1/-1;margin-top:6px;padding:9px 12px;background:${T.bg3};border-radius:8px;font-size:11px;color:${T.text2};line-height:1.6;">
-        ${_prodEsc(_prodOrigem(l.f, l.m))}
+      ${ab ? `<div style="grid-column:1/-1;margin-top:8px;padding:10px 14px;background:${T.bg3};border-radius:8px;font-size:12px;color:${T.text2};line-height:1.6;max-width:720px;">
+        ${_prodOrigemHTML(l)}
         ${!l.f ? `<div style="margin-top:6px;display:flex;gap:6px;align-items:center;" data-prod-man-wrap="1">Estoque na Filial:
           <input data-prod-man="${_prodEsc(l.k)}" type="number" min="0" step="1" value="${l.m ?? ""}" style="width:70px;padding:4px 6px;border:1px solid ${T.border2};border-radius:5px;background:${T.card};color:${T.text};font-size:11px;font-family:inherit;">
           <button data-prod-man-ok="${_prodEsc(l.k)}" style="padding:4px 10px;border:1px solid ${T.border2};border-radius:5px;background:transparent;color:${T.text};font-size:11px;cursor:pointer;font-family:inherit;">Salvar</button>
           ${l.m != null ? `<button data-prod-man-rm="${_prodEsc(l.k)}" style="padding:4px 10px;border:none;background:transparent;color:${T.text3};font-size:11px;cursor:pointer;font-family:inherit;">Remover</button>` : ""}</div>` : ""}
-        <div style="margin-top:6px;display:flex;gap:6px;align-items:center;flex-wrap:wrap;" data-prod-man-wrap="1">Custo médio R$
+        <div style="margin-top:10px;padding-top:10px;border-top:1px solid ${T.border2};display:flex;gap:8px;align-items:center;flex-wrap:wrap;" data-prod-man-wrap="1"><span style="color:${T.text2};">Custo médio R$</span>
           <input data-prod-cm="${_prodEsc(l.k)}" data-prod-cm-sku="${_prodEsc(l.sku)}" type="number" min="0" step="0.01" value="${l.custo != null ? l.custo.toFixed(2) : ""}" placeholder="0,00" style="width:90px;padding:4px 6px;border:1px solid ${T.border2};border-radius:5px;background:${T.card};color:${T.text};font-size:11px;font-family:inherit;">
           <button data-prod-cm-ok="${_prodEsc(l.k)}" style="padding:4px 10px;border:1px solid ${T.border2};border-radius:5px;background:transparent;color:${T.text};font-size:11px;cursor:pointer;font-family:inherit;">Salvar</button>
-          <span style="font-size:10px;color:${T.text3};">${_prodEsc(_prodCmpInfo(l.sku))}</span></div>
+          <span style="font-size:11px;color:${T.text3};margin-left:auto;">${_prodEsc(_prodCmpInfo(l.sku))}</span></div>
       </div>` : ""}
     </div>`;
   });
