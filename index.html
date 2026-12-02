@@ -13454,7 +13454,9 @@ function _prodCmpInfo(sku) {
   const v = prodState.cmp[_prodCmpChave(sku)] || prodState.cmp[k] || prodState.cmp[sku];
   if (!v) return "";
   const dt = v.atualizadoEm ? new Date(v.atualizadoEm).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }) : "";
-  return v.origem === "manual" ? `manual · ${dt}` : `CMP${v.nfOrigem ? " da NF " + v.nfOrigem : ""}${dt ? " · " + dt : ""}`;
+  if (v.origem === "manual") return `manual · ${dt}`;
+  if (v.origem === "frete") return `frete da NF ${v.freteNf || ""} somado · ${dt}`;
+  return `CMP${v.nfOrigem ? " da NF " + v.nfOrigem : ""}${dt ? " · " + dt : ""}`;
 }
 
 function _prodProg(t) { prodState.progresso = t; _prodDesenhar(); }
@@ -13585,6 +13587,65 @@ window._prodFilialEstoque = async function () {
   await _prodLerCache(true);
   if (!prodState.fil?.ts || Date.now() - prodState.fil.ts > _PROD_TTL) await _prodAtualizar({ soFilial: true });
   return { fil: prodState.fil || { itens: {} }, manual: prodState.manual || {} };
+};
+
+// ── CMP da Filial ligado à NF de transferência ──
+// Na emissão: média entre o estoque atual da Filial (Full, kits abertos) e o que chega na nota,
+// com o frete rateado pelo valor de cada item. Precisa ser na emissão: depois que a mercadoria
+// entra no Full ela seria contada duas vezes.
+function _cmpAgrupar(itens, frete) {
+  const ag = {};
+  (itens || []).forEach(it => {
+    const sku = String(it.sku || it.codigo || "").trim(); const q = Number(it.quantidade) || 0; const vu = Number(it.valorUnit ?? it.custo) || 0;
+    if (!_prodSkuOk(sku) || q <= 0) return;
+    const k = _prodKey(sku); const a = ag[k] || (ag[k] = { sku, q: 0, v: 0 }); a.q += q; a.v += q * vu;
+  });
+  const tot = Object.values(ag).reduce((s, a) => s + a.v, 0);
+  Object.values(ag).forEach(a => { a.frete = tot > 0 ? (Number(frete) || 0) * a.v / tot : 0; });
+  return ag;
+}
+const _cmpR4 = n => Math.round(n * 10000) / 10000;
+
+window._cmpFilialAplicar = async function ({ numero, itens, frete }) {
+  const { fil, manual } = await window._prodFilialEstoque();
+  const ag = _cmpAgrupar(itens, frete);
+  const res = {}, nf = String(numero || "").replace(/[.#$\[\]\/]/g, "_");
+  for (const [k, a] of Object.entries(ag)) {
+    const est = fil.itens?.[k]?.total ?? (manual?.[k] != null ? Number(manual[k]) : 0);
+    const cur = _prodCmpFilial(a.sku);
+    const custoNf = (a.v + a.frete) / a.q;
+    const novo = cur != null && est > 0 ? (est * cur + a.q * custoNf) / (est + a.q) : custoNf;
+    const chave = _prodCmpChave(a.sku);
+    const reg = { sku: a.sku, skuOriginal: a.sku.toLowerCase(), custoAtual: cur, novoCmp: _cmpR4(novo), estoque: est, qtdNf: a.q, custoNf: _cmpR4(custoNf), atualizadoEm: Date.now(), nfOrigem: numero || null, origem: "emissao" };
+    await set(ref(db, `/custos_medios_filial/${chave}`), reg);
+    prodState.cmp[chave] = reg;
+    res[chave] = { sku: a.sku, estoque: est, custoAnterior: cur, custoNf: _cmpR4(custoNf), novo: _cmpR4(novo) };
+  }
+  if (nf) await update(ref(db, `/nfes_processadas/${nf}`), {
+    cmpFilial: { aplicadoEm: Date.now(), itens: res },
+    ...(Number(frete) > 0 ? { freteTransf: { valor: Number(frete), aplicadoEm: Date.now(), naEmissao: true } } : {}),
+  });
+  return { n: Object.keys(res).length };
+};
+
+// Frete que chegou depois: soma ao valor do estoque atual da peça na Filial
+window._cmpFilialFrete = async function ({ numero, itens, frete }) {
+  const { fil, manual } = await window._prodFilialEstoque();
+  const ag = _cmpAgrupar(itens, frete);
+  const ignorados = []; let n = 0;
+  for (const [k, a] of Object.entries(ag)) {
+    const est = fil.itens?.[k]?.total ?? (manual?.[k] != null ? Number(manual[k]) : 0);
+    const cur = _prodCmpFilial(a.sku);
+    if (!(est > 0) || cur == null) { ignorados.push(a.sku); continue; }
+    const chave = _prodCmpChave(a.sku);
+    const antigo = prodState.cmp[chave] || {};
+    const reg = { ...antigo, sku: a.sku, skuOriginal: a.sku.toLowerCase(), custoAtual: cur, novoCmp: _cmpR4(cur + a.frete / est), atualizadoEm: Date.now(), freteNf: numero || null, origem: "frete" };
+    await set(ref(db, `/custos_medios_filial/${chave}`), reg);
+    prodState.cmp[chave] = reg; n++;
+  }
+  const nf = String(numero || "").replace(/[.#$\[\]\/]/g, "_");
+  if (nf) await update(ref(db, `/nfes_processadas/${nf}/freteTransf`), { valor: Number(frete), aplicadoEm: Date.now(), ignorados: ignorados.length ? ignorados : null });
+  return { n, ignorados };
 };
 
 function _prodOrigem(f, manual) {
@@ -15590,6 +15651,19 @@ async function _renderNfTransferenciaFullDentro(container, color, v2) {
             </div>` : ""}
             ${envs.length ? `<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:10px;"><span style="font-size:11px;color:${T.text3};">Envios</span>
               ${envs.map(e => `<span style="font-size:11px;padding:2px 8px;border-radius:5px;background:${T.bg3};color:${T.text2};">${e.envio || e.nome}${e.unidades ? ` · ${e.unidades} un` : ""}</span>`).join("")}</div>` : ""}
+            ${itens.length ? `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:12px;padding-top:10px;border-top:0.5px solid ${T.border};">
+              <span data-v2-frete-txt="${nf.chave}" style="font-size:11px;color:${T.text3};">${nf.freteTransf?.valor ? `Frete R$ ${_nfV2Fmt(nf.freteTransf.valor)} · aplicado no CMP ${new Date(nf.freteTransf.aplicadoEm).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })}${nf.freteTransf.ignorados?.length ? ` · fora: ${nf.freteTransf.ignorados.join(", ")}` : ""}` : nf.cmpFilial ? "Frete ainda não lançado" : "Custo médio desta nota não foi calculado na emissão"}</span>
+              ${nf.freteTransf?.valor ? "" : `<button data-v2-frete="${nf.chave}" style="${btn}">Adicionar frete</button>`}
+            </div>
+            <div data-v2-frete-form="${nf.chave}" style="display:none;margin-top:8px;padding:10px 12px;background:${T.isLight ? "#f4f4f5" : "#1c1c1f"};border-radius:8px;font-size:12px;">
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                <span style="color:${T.text2};">Frete R$</span>
+                <input data-v2-frete-val="${nf.chave}" type="number" min="0" step="0.01" placeholder="0,00" style="width:100px;padding:5px 8px;border:0.5px solid ${T.border2};border-radius:6px;background:${T.card};color:${T.text};font:12px Inter,sans-serif;">
+                <button data-v2-frete-ok="${nf.chave}" style="${btn}">Aplicar no CMP</button>
+                <span data-v2-frete-err="${nf.chave}" style="font-size:11px;color:${T.cVermelho};"></span>
+              </div>
+              <div style="margin-top:6px;font-size:11px;color:${T.text3};">Rateado pelo valor dos itens desta nota e somado ao custo médio atual da Filial. Peças sem estoque na Filial ficam de fora.</div>
+            </div>` : ""}
             <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:12px;padding-top:10px;border-top:0.5px solid ${T.border};">
               <span style="font-size:11px;color:${T.text3};">${nf.nfComplementarNumero ? `Complementar emitida · NF ${nf.nfComplementarNumero}` : "Complementar ainda não emitida"}</span>
               <span style="display:flex;gap:6px;">
@@ -15598,6 +15672,25 @@ async function _renderNfTransferenciaFullDentro(container, color, v2) {
               </span>
             </div>
           </div>`; }).join("");
+      histWrap.querySelectorAll("[data-v2-frete]").forEach(b => b.onclick = (e) => {
+        e.stopPropagation();
+        const f = histWrap.querySelector(`[data-v2-frete-form="${b.dataset.v2Frete}"]`); if (f) f.style.display = f.style.display === "none" ? "block" : "none";
+      });
+      histWrap.querySelectorAll("[data-v2-frete-ok]").forEach(b => b.onclick = async (e) => {
+        e.stopPropagation();
+        const ch = b.dataset.v2FreteOk; const nf = histNfs.find(x => x.chave === ch); if (!nf) return;
+        const inp = histWrap.querySelector(`[data-v2-frete-val="${ch}"]`), err = histWrap.querySelector(`[data-v2-frete-err="${ch}"]`);
+        const v = parseFloat(String(inp?.value || "").replace(",", "."));
+        if (!(v > 0)) { err.textContent = "Informe o valor"; return; }
+        err.textContent = ""; b.disabled = true; b.textContent = "Aplicando...";
+        try {
+          const r = await window._cmpFilialFrete({ numero: ch.replace(/_/g, "/"), itens: nf.itens, frete: v });
+          nf.freteTransf = { valor: v, aplicadoEm: Date.now(), ignorados: r.ignorados };
+          histWrap.querySelector(`[data-v2-frete-form="${ch}"]`).style.display = "none";
+          histWrap.querySelector(`[data-v2-frete="${ch}"]`)?.remove();
+          histWrap.querySelector(`[data-v2-frete-txt="${ch}"]`).textContent = `Frete R$ ${_nfV2Fmt(v)} · aplicado no CMP ${new Date().toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })}${r.ignorados.length ? ` · fora: ${r.ignorados.join(", ")}` : ""}`;
+        } catch (ex) { err.textContent = ex.message; b.disabled = false; b.textContent = "Aplicar no CMP"; }
+      });
       histWrap.querySelectorAll("[data-v2-hist]").forEach(r => r.onclick = () => {
         const d = histWrap.querySelector(`[data-v2-hist-det="${r.dataset.v2Hist}"]`); if (!d) return;
         const ab = d.style.display === "none";
@@ -15980,6 +16073,23 @@ function renderNfFullEmitirModal(itens) {
       <div style="background:${T.isLight ? "#f4f4f5" : "#1c1c1f"};border:0.5px solid ${T.border2};border-radius:8px;padding:10px 12px;margin-bottom:12px;font-size:11px;color:${T.text2};line-height:1.6;">
         A NF será emitida com CFOP 6152, natureza <b style="color:${T.text};">Transferência de Mercadorias p/ Filial</b>. Os custos vêm do custo médio aplicado (ou do cadastro do Bling, quando o SKU não está no custo médio). Confira os NCMs antes de emitir.
       </div>
+      <div style="border:0.5px solid ${T.border2};border-radius:8px;padding:10px 12px;margin-bottom:12px;">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:12px;">
+          <span style="color:${T.text2};">Frete da transferência R$</span>
+          <input id="nf-v2-frete" type="number" min="0" step="0.01" placeholder="0,00" style="width:110px;padding:6px 8px;border:0.5px solid ${T.border2};border-radius:6px;background:${T.card};color:${T.text};font:12px Inter,sans-serif;">
+          <span style="font-size:11px;color:${T.text3};">opcional · rateado pelo valor dos itens</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;margin-top:10px;padding-top:10px;border-top:0.5px solid ${T.border};">
+          <span style="font-size:12px;color:${T.text2};">O custo médio da Filial é atualizado ao emitir</span>
+          <button id="nf-v2-cmp-ajuda" aria-label="Como funciona" style="margin-left:auto;width:20px;height:20px;padding:0;border-radius:50%;border:none;background:${T.text2};color:${T.card};font:700 11px Inter,sans-serif;cursor:pointer;">?</button>
+        </div>
+        <div id="nf-v2-cmp-ajuda-box" style="display:none;margin-top:8px;padding:10px 12px;background:${T.isLight ? "#f4f4f5" : "#1c1c1f"};border-radius:6px;font-size:11px;line-height:1.7;color:${T.text2};">
+          <b style="color:${T.text};">Custo médio na emissão</b><br>
+          Ao emitir, o sistema lê o estoque da Filial no Full (kits abertos em peças) e faz a média com o custo desta nota. É feito na emissão porque, depois que a mercadoria chega no Full, ela seria contada duas vezes.<br>
+          O frete entra no custo, rateado pelo valor de cada item. Se não souber o frete agora, deixe em branco e use "Adicionar frete" no histórico depois.<br>
+          Confira o resultado em Mercado Livre → Produtos → Filial.
+        </div>
+      </div>
       <div id="nf-full-status"></div>
       <div style="display:flex;gap:8px;">
         <button id="nf-full-previa-comp" style="flex:1;padding:10px;border-radius:8px;background:transparent;border:0.5px solid ${T.border2};color:${T.text2};font:600 12px Inter,sans-serif;cursor:pointer;">Prévia da complementar de IPI</button>
@@ -15988,6 +16098,11 @@ function renderNfFullEmitirModal(itens) {
   }
 
   overlay.appendChild(box);
+  box.querySelector("#nf-v2-cmp-ajuda")?.addEventListener("click", () => {
+    const aj = box.querySelector("#nf-v2-cmp-ajuda-box"); const ab = aj.style.display === "none";
+    aj.style.display = ab ? "block" : "none";
+    clearTimeout(aj._t); if (ab) aj._t = setTimeout(() => { aj.style.display = "none"; }, 60000);
+  });
   document.body.appendChild(overlay);
 
 
@@ -16099,6 +16214,18 @@ function renderNfFullEmitirModal(itens) {
           dataEmissao: new Date().toISOString().slice(0,10),
           itens: itensParaSalvar.length ? itensParaSalvar : null,
         }).catch(() => {});
+      }
+
+      // ── V2: custo médio da Filial atualizado na emissão (frete opcional rateado) ──
+      if (window._diogotab === "nf-full-v2" && data.numero) {
+        const frete = parseFloat(String(document.getElementById("nf-v2-frete")?.value || "").replace(",", ".")) || 0;
+        const linha = document.createElement("div");
+        linha.style.cssText = `font-size:11px;color:${T.text2};margin:-4px 0 12px;`;
+        linha.textContent = "Atualizando o custo médio da Filial...";
+        statusEl.appendChild(linha);
+        window._cmpFilialAplicar({ numero: data.numero, itens, frete })
+          .then(r => { linha.textContent = `Custo médio da Filial atualizado em ${r.n} peça${r.n === 1 ? "" : "s"}${frete > 0 ? `, com frete de R$ ${frete.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}` : ""}.`; })
+          .catch(e => { linha.style.color = T.cVermelho; linha.textContent = `Não foi possível atualizar o custo médio: ${e.message}`; });
       }
 
       // ── Botão Complementar de IPI ──
