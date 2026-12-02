@@ -1,4 +1,4 @@
-const CACHE = 'digoo-v5';
+const CACHE = 'digoo-v6';
 const SHELL = [
   '/digoo-equipe/',
   '/digoo-equipe/index.html',
