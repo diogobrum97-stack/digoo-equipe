@@ -13448,6 +13448,15 @@ function _prodCmpFilial(sku) {
   return isNaN(n) ? null : n;
 }
 
+const _prodCmpChave = sku => String(sku || "").trim().toLowerCase().replace(/-/g, "_");
+function _prodCmpInfo(sku) {
+  const k = String(sku || "").trim().toLowerCase();
+  const v = prodState.cmp[_prodCmpChave(sku)] || prodState.cmp[k] || prodState.cmp[sku];
+  if (!v) return "";
+  const dt = v.atualizadoEm ? new Date(v.atualizadoEm).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }) : "";
+  return v.origem === "manual" ? `manual · ${dt}` : `CMP${v.nfOrigem ? " da NF " + v.nfOrigem : ""}${dt ? " · " + dt : ""}`;
+}
+
 function _prodProg(t) { prodState.progresso = t; _prodDesenhar(); }
 
 async function _prodPlanner(step, body) {
@@ -13658,6 +13667,10 @@ function _prodDesenhar() {
           <input data-prod-man="${_prodEsc(l.k)}" type="number" min="0" step="1" value="${l.m ?? ""}" style="width:70px;padding:4px 6px;border:1px solid ${T.border2};border-radius:5px;background:${T.card};color:${T.text};font-size:11px;font-family:inherit;">
           <button data-prod-man-ok="${_prodEsc(l.k)}" style="padding:4px 10px;border:1px solid ${T.border2};border-radius:5px;background:transparent;color:${T.text};font-size:11px;cursor:pointer;font-family:inherit;">Salvar</button>
           ${l.m != null ? `<button data-prod-man-rm="${_prodEsc(l.k)}" style="padding:4px 10px;border:none;background:transparent;color:${T.text3};font-size:11px;cursor:pointer;font-family:inherit;">Remover</button>` : ""}</div>` : ""}
+        <div style="margin-top:6px;display:flex;gap:6px;align-items:center;flex-wrap:wrap;" data-prod-man-wrap="1">Custo médio R$
+          <input data-prod-cm="${_prodEsc(l.k)}" data-prod-cm-sku="${_prodEsc(l.sku)}" type="number" min="0" step="0.01" value="${l.custo != null ? l.custo.toFixed(2) : ""}" placeholder="0,00" style="width:90px;padding:4px 6px;border:1px solid ${T.border2};border-radius:5px;background:${T.card};color:${T.text};font-size:11px;font-family:inherit;">
+          <button data-prod-cm-ok="${_prodEsc(l.k)}" style="padding:4px 10px;border:1px solid ${T.border2};border-radius:5px;background:transparent;color:${T.text};font-size:11px;cursor:pointer;font-family:inherit;">Salvar</button>
+          <span style="font-size:10px;color:${T.text3};">${_prodEsc(_prodCmpInfo(l.sku))}</span></div>
       </div>` : ""}
     </div>`;
   });
@@ -13694,6 +13707,18 @@ function renderProdutos(box) {
       const n = parseInt(inp?.value, 10);
       if (isNaN(n) || n < 0) { inp.style.borderColor = T.cVermelho; return; }
       await set(ref(db, `/produtos_estoque_manual/${k}`), n); prodState.manual[k] = n; _prodDesenhar(); return;
+    }
+    const cmOk = e.target.closest("[data-prod-cm-ok]");
+    if (cmOk) {
+      const inp = box.querySelector(`[data-prod-cm="${CSS.escape(cmOk.dataset.prodCmOk)}"]`);
+      const v = parseFloat(String(inp?.value || "").replace(",", "."));
+      if (!(v > 0)) { inp.style.borderColor = T.cVermelho; return; }
+      const sku = inp.dataset.prodCmSku, chave = _prodCmpChave(sku);
+      if (!chave || /[.#$\[\]\/]/.test(chave)) return;
+      // novoCmp e custoAtual iguais: é o valor que o CMP da próxima transferência usa como "custo atual"
+      const reg = { sku, skuOriginal: sku.toLowerCase(), novoCmp: v, custoAtual: v, atualizadoEm: Date.now(), nfOrigem: null, origem: "manual" };
+      await set(ref(db, `/custos_medios_filial/${chave}`), reg);
+      prodState.cmp[chave] = reg; _prodDesenhar(); return;
     }
     const rm = e.target.closest("[data-prod-man-rm]");
     if (rm) { const k = rm.dataset.prodManRm; await set(ref(db, `/produtos_estoque_manual/${k}`), null); delete prodState.manual[k]; _prodDesenhar(); return; }
