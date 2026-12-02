@@ -16102,10 +16102,26 @@ function renderNfFullEmitirModal(itens) {
       <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:14px;">
         <div><div style="font-size:16px;font-weight:600;color:${T.text};">Conferir a transferência</div>
           <div style="font-size:11px;color:${T.text3};margin-top:2px;">Matriz RS → Filial SP</div></div>
-        <button id="nf-full-modal-fechar" style="background:none;border:none;color:${T.text3};font-size:18px;cursor:pointer;line-height:1;">✕</button>
+        <div style="display:flex;align-items:center;gap:16px;">
+          <span style="position:relative;display:inline-flex;align-items:center;padding:4px 12px;border-radius:8px;background:${T.text2};color:${T.card};font:600 11px Inter,sans-serif;white-space:nowrap;">CMP atualizado ao emitir
+            <button id="nf-v2-cmp-ajuda" aria-label="Como funciona" style="position:absolute;top:-7px;right:-8px;width:17px;height:17px;padding:0;border-radius:50%;border:1.5px solid ${T.card};background:${T.text};color:${T.card};font:700 10px Inter,sans-serif;line-height:1;display:flex;align-items:center;justify-content:center;cursor:pointer;">?</button></span>
+          <button id="nf-full-modal-fechar" style="background:none;border:none;color:${T.text3};font-size:18px;cursor:pointer;line-height:1;">✕</button>
+        </div>
       </div>
-      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px;">
+      <div id="nf-v2-cmp-ajuda-box" style="display:none;margin:-4px 0 12px;padding:10px 12px;border:0.5px solid ${T.border2};border-radius:8px;font-size:11px;line-height:1.7;color:${T.text2};">
+        <b style="color:${T.text};">Custo médio na emissão</b><br>
+        Ao emitir, o sistema lê o estoque da Filial no Full (kits abertos em peças) e faz a média com o custo desta nota. É feito na emissão porque, depois que a mercadoria chega no Full, ela seria contada duas vezes.<br>
+        O frete entra no custo, rateado pelo valor de cada item. Se não souber o frete agora, deixe em branco e use "Adicionar frete" no histórico depois.<br>
+        Confira o resultado em Mercado Livre → Produtos → Filial.
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-bottom:12px;">
         ${num("Produtos", itens.length)}${num("Unidades", totalUnidades.toLocaleString("pt-BR"))}${num("Valor da nota", "R$ " + totalCusto.toLocaleString("pt-BR", { minimumFractionDigits: 2 }))}
+        <div style="${card}">
+          <div style="display:flex;justify-content:space-between;font-size:11px;color:${T.text3};"><span>Frete</span><span>opcional</span></div>
+          <div style="display:flex;align-items:baseline;gap:4px;margin-top:2px;"><span style="font-size:18px;font-weight:600;color:${T.text};">R$</span>
+            <input id="nf-v2-frete" type="number" min="0" step="0.01" placeholder="0,00" style="width:100%;min-width:0;padding:2px 6px;border:0.5px solid ${T.border2};border-radius:6px;background:${T.card};color:${T.text};font:600 16px Inter,sans-serif;"></div>
+          <div id="nf-v2-frete-pct" style="font-size:11px;color:${T.text3};margin-top:2px;">rateado pelo valor</div>
+        </div>
       </div>
       <div style="display:grid;grid-template-columns:minmax(0,1fr) 70px 100px 110px;gap:12px;padding:8px 10px 4px 0;border-top:0.5px solid ${T.border};font-size:11px;color:${T.text3};">
         <span style="color:${nPend ? "#ff9f0a" : T.text3};">${nPend ? `${nPend} ${nPend > 1 ? "itens" : "item"} com pendência` : "Produto"}</span>
@@ -16127,23 +16143,6 @@ function renderNfFullEmitirModal(itens) {
       <div style="background:${T.isLight ? "#f4f4f5" : "#1c1c1f"};border:0.5px solid ${T.border2};border-radius:8px;padding:10px 12px;margin-bottom:12px;font-size:11px;color:${T.text2};line-height:1.6;">
         A NF será emitida com CFOP 6152, natureza <b style="color:${T.text};">Transferência de Mercadorias p/ Filial</b>. Os custos vêm do custo médio aplicado (ou do cadastro do Bling, quando o SKU não está no custo médio). Confira os NCMs antes de emitir.
       </div>
-      <div style="border:0.5px solid ${T.border2};border-radius:8px;padding:10px 12px;margin-bottom:12px;">
-        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:12px;">
-          <span style="color:${T.text2};">Frete da transferência R$</span>
-          <input id="nf-v2-frete" type="number" min="0" step="0.01" placeholder="0,00" style="width:110px;padding:6px 8px;border:0.5px solid ${T.border2};border-radius:6px;background:${T.card};color:${T.text};font:12px Inter,sans-serif;">
-          <span style="font-size:11px;color:${T.text3};">opcional · rateado pelo valor dos itens</span>
-        </div>
-        <div style="display:flex;align-items:center;gap:8px;margin-top:10px;padding-top:10px;border-top:0.5px solid ${T.border};">
-          <span style="font-size:12px;color:${T.text2};">O custo médio da Filial é atualizado ao emitir</span>
-          <button id="nf-v2-cmp-ajuda" aria-label="Como funciona" style="margin-left:auto;width:20px;height:20px;padding:0;border-radius:50%;border:none;background:${T.text2};color:${T.card};font:700 11px Inter,sans-serif;cursor:pointer;">?</button>
-        </div>
-        <div id="nf-v2-cmp-ajuda-box" style="display:none;margin-top:8px;padding:10px 12px;background:${T.isLight ? "#f4f4f5" : "#1c1c1f"};border-radius:6px;font-size:11px;line-height:1.7;color:${T.text2};">
-          <b style="color:${T.text};">Custo médio na emissão</b><br>
-          Ao emitir, o sistema lê o estoque da Filial no Full (kits abertos em peças) e faz a média com o custo desta nota. É feito na emissão porque, depois que a mercadoria chega no Full, ela seria contada duas vezes.<br>
-          O frete entra no custo, rateado pelo valor de cada item. Se não souber o frete agora, deixe em branco e use "Adicionar frete" no histórico depois.<br>
-          Confira o resultado em Mercado Livre → Produtos → Filial.
-        </div>
-      </div>
       <div id="nf-full-status"></div>
       <div style="display:flex;gap:8px;">
         <button id="nf-full-previa-comp" style="flex:1;padding:10px;border-radius:8px;background:transparent;border:0.5px solid ${T.border2};color:${T.text2};font:600 12px Inter,sans-serif;cursor:pointer;">Prévia da complementar de IPI</button>
@@ -16152,6 +16151,10 @@ function renderNfFullEmitirModal(itens) {
   }
 
   overlay.appendChild(box);
+  box.querySelector("#nf-v2-frete")?.addEventListener("input", e => {
+    const v = parseFloat(String(e.target.value).replace(",", ".")) || 0;
+    box.querySelector("#nf-v2-frete-pct").textContent = v > 0 && totalCusto > 0 ? `${(v / totalCusto * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}% do valor da nota` : "rateado pelo valor";
+  });
   box.querySelector("#nf-v2-cmp-ajuda")?.addEventListener("click", () => {
     const aj = box.querySelector("#nf-v2-cmp-ajuda-box"); const ab = aj.style.display === "none";
     aj.style.display = ab ? "block" : "none";
