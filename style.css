@@ -9,3 +9,8 @@
 @import url('css/chat.css');
 @import url('css/identity.css');
 @import url('css/mobile.css');
+
+/* Campos numéricos sem as setinhas de aumentar/diminuir (só digitar o valor) */
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
