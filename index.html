@@ -13678,7 +13678,7 @@ function _prodDesenhar() {
     const valor = l.est && l.custo ? _prodR$(l.est * l.custo) : "—";
     const ab = filial && prodState.aberto === l.k;
     h += `<div class="prod-row prod-lin" data-prod-k="${_prodEsc(l.k)}" style="display:grid;grid-template-columns:${cols};gap:10px;align-items:center;padding:9px 14px;border-top:1px solid ${T.sep};font-size:12px;cursor:${filial ? "pointer" : "default"};">
-      <div style="min-width:0;"><div style="color:${T.text};font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${_prodEsc(l.nome || l.sku)}</div><div style="font-size:10px;color:${T.text3};">${_prodEsc(l.sku)}</div></div>
+      <div style="min-width:0;"><div style="color:${T.text};font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${_prodEsc(l.nome || l.sku)}</div><div><span data-prod-copiar="${_prodEsc(l.sku)}" title="Clique para copiar" class="prod-sku" style="font-size:10px;color:${T.text3};cursor:copy;">${_prodEsc(l.sku)}</span></div></div>
       <span style="text-align:right;color:${T.text};font-variant-numeric:tabular-nums;">${est}</span>
       <span style="text-align:right;color:${T.text2};font-variant-numeric:tabular-nums;">${_prodR$(l.custo)}</span>
       <span class="prod-val" style="text-align:right;color:${T.text2};font-variant-numeric:tabular-nums;">${valor}</span>
@@ -13705,7 +13705,7 @@ function renderProdutos(box) {
   box._ok = true;
   if (!document.getElementById("prod-css")) {
     const st = document.createElement("style"); st.id = "prod-css";
-    st.textContent = `.prod-lin:hover{background:${T.isLight ? "rgba(0,0,0,.025)" : "rgba(255,255,255,.03)"}} @media(max-width:640px){.prod-val{display:none}.prod-row{grid-template-columns:minmax(0,1fr) 64px 88px !important}}`;
+    st.textContent = `.prod-sku:hover{text-decoration:underline} .prod-lin:hover{background:${T.isLight ? "rgba(0,0,0,.025)" : "rgba(255,255,255,.03)"}} @media(max-width:640px){.prod-val{display:none}.prod-row{grid-template-columns:minmax(0,1fr) 64px 88px !important}}`;
     document.head.appendChild(st);
   }
   box.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
@@ -13743,6 +13743,15 @@ function renderProdutos(box) {
     }
     const rm = e.target.closest("[data-prod-man-rm]");
     if (rm) { const k = rm.dataset.prodManRm; await set(ref(db, `/produtos_estoque_manual/${k}`), null); delete prodState.manual[k]; _prodDesenhar(); return; }
+    const cp = e.target.closest("[data-prod-copiar]");
+    if (cp) {
+      const sku = cp.dataset.prodCopiar;
+      try { await navigator.clipboard.writeText(sku); } catch (_) {
+        const ta = document.createElement("textarea"); ta.value = sku; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove();
+      }
+      cp.textContent = "copiado"; setTimeout(() => { if (cp.isConnected) cp.textContent = sku; }, 1200);
+      return;
+    }
     if (e.target.closest("[data-prod-man-wrap]")) return;
     const lin = e.target.closest("[data-prod-k]");
     if (lin && prodState.aba === "filial") { prodState.aberto = prodState.aberto === lin.dataset.prodK ? null : lin.dataset.prodK; _prodDesenhar(); }
