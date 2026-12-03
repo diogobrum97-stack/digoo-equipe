@@ -17977,11 +17977,19 @@ window._renderOfertasML = async function(container, token, BACKEND, forcar) {
     // Lucro por dia = lucro por venda × vendas/dia esperadas nesse preço (histórico do anúncio). Sem histórico: lucro por venda.
     const hist = window._ofHist?.[conta]?.dados?.[a.item_id]?.historico;
     const PM = window.PromoMotor, P = hist && PM ? PM.pontos(hist) : [];
-    const porDia = o => {
+    // Lucro no período até a reposição (ou até a promoção acabar, máx. 30 dias), limitado pelo estoque:
+    // com estoque curto, vender mais rápido só esgota antes — o que conta é o lucro das unidades que existem.
+    const repDias = window._promRepDe ? window._promRepDe(a.sku) : 15;
+    const estq = Number(a.estoque) || 0;
+    const horiz = o => { const f = o?.fim ? (Date.parse(o.fim) - Date.now()) / 86400000 : NaN; return Math.max(1, Math.min(repDias, 30, f > 0 ? f : 30)); };
+    const periodo = o => {
       if (!P.length || !o) return null;
       const d = PM.demanda(P, o._final), r = window._ofMargem(conta, a, o._final, meliDe(a, o));
-      return d && d.v > 0 && r && !r.falta ? r.m * d.v : null;
+      if (!(d && d.v > 0 && r && !r.falta)) return null;
+      const H = horiz(o), semLimite = d.v * H, vendas = estq > 0 ? Math.min(estq, semLimite) : semLimite;
+      return { total: r.m * vendas, vendas, H, v: d.v, m: r.m, curto: estq > 0 && semLimite >= estq };
     };
+    const porDia = o => periodo(o)?.total ?? null;
     const usaDia = P.length > 0 && cands.length > 0 && cands.every(o => porDia(o) != null) && (!atual || porDia(atual) != null);
     const valor = o => usaDia ? porDia(o) : sobra(o);
     const melhorDia = cands.length ? cands.reduce((m, o) => valor(o) > valor(m) + 0.005 || (Math.abs(valor(o) - valor(m)) <= 0.005 && meliDe(a, o) > meliDe(a, m)) ? o : m) : null;
@@ -18004,24 +18012,30 @@ window._renderOfertasML = async function(container, token, BACKEND, forcar) {
       const seg = outras[0];
       const rS = window._ofMargem(conta, a, sugerida._final, meliDe(a, sugerida));
       const lucroTxt = rS && !rS.falta ? fmtR(rS.m) : fmtR(sobra(sugerida));
-      if (usaDia && empate) {
-        porque = `Empate técnico no lucro por dia: ${nm(empate)} estima ~${fmtR(valor(empate))}/dia e esta ~${fmtR(valor(sugerida))}/dia (menos de 5% de diferença, dentro da margem de erro da estimativa). Na dúvida, vale a de maior lucro por venda: ${lucroTxt} contra ${fmtR(lucroVenda(empate))}.`;
+      const estCurto = usaDia && cands.every(o => periodo(o)?.curto);
+      if (estCurto) {
+        porque = `Estoque curto: ${estq} un acabam antes da reposição (~${repDias} dias) em qualquer uma dessas promoções, então vender mais rápido não rende mais. Vale a de maior lucro por venda: ${lucroTxt} × ${estq} un = ~${fmtR(valor(sugerida))}.`
+          + (seg ? ` A segunda melhor, ${nm(seg)}, deixaria ~${fmtR(valor(seg))}.` : "");
+      } else if (usaDia && empate) {
+        porque = `Empate técnico no lucro até a reposição: ${nm(empate)} estima ~${fmtR(valor(empate))} e esta ~${fmtR(valor(sugerida))} (menos de 5% de diferença, dentro da margem de erro da estimativa). Na dúvida, vale a de maior lucro por venda: ${lucroTxt} contra ${fmtR(lucroVenda(empate))}.`;
       } else if (usaDia) {
         const vd = PM.demanda(P, sugerida._final).v;
-        porque = `Escolhida por deixar mais lucro por DIA: vende a ${fmtR(sugerida._final)}, ~${vd.toFixed(1).replace(".", ",")} vendas/dia (pelo histórico do anúncio) × ${lucroTxt} por venda = ~${fmtR(valor(sugerida))}/dia.`
-          + (seg ? ` A segunda melhor, ${nm(seg)}, deixaria ~${fmtR(valor(seg))}/dia.` : "");
+        const pS = periodo(sugerida);
+        porque = `Escolhida por deixar mais lucro até a reposição (~${Math.round(pS.H)} dias): vende a ${fmtR(sugerida._final)}, ~${vd.toFixed(1).replace(".", ",")} vendas/dia (pelo histórico do anúncio), ~${Math.round(pS.vendas)} vendas × ${lucroTxt} = ~${fmtR(valor(sugerida))}.`
+          + (seg ? ` A segunda melhor, ${nm(seg)}, deixaria ~${fmtR(valor(seg))}.` : "");
       } else {
         porque = `Escolhida por deixar mais lucro por VENDA: ${lucroTxt} vendendo a ${fmtR(sugerida._final)} (o ML paga ${fmtR(meliDe(a, sugerida))}). Sem histórico suficiente pra estimar vendas por dia.`
           + (seg ? (() => { const r2 = window._ofMargem(conta, a, seg._final, meliDe(a, seg)); return ` A segunda melhor, ${nm(seg)}, deixaria ${r2 && !r2.falta ? fmtR(r2.m) : fmtR(sobra(seg))} por venda.`; })() : "");
       }
-      if (atual) porque += ` Comparada com a que está valendo (${nm(atual)}): +${fmtR(ganho)} ${usaDia ? "por dia" : "por venda"}.`;
+      if (atual) porque += ` Comparada com a que está valendo (${nm(atual)}): +${fmtR(ganho)} ${usaDia ? "até a reposição" : "por venda"}.`;
       const lucroDe = o => { const rr = window._ofMargem(conta, a, o._final, meliDe(a, o)); return rr && !rr.falta ? rr.m : sobra(o); };
       (window._ofPorque || (window._ofPorque = {}))[a.item_id] = {
         porDia: usaDia, nome: nm(sugerida), final: sugerida._final, meli: meliDe(a, sugerida), lucro: lucroDe(sugerida),
         vd: usaDia ? PM.demanda(P, sugerida._final).v : null, dia: usaDia ? valor(sugerida) : null,
         lista: [sugerida, ...outras].slice(0, 3).map(o => ({ nome: nm(o), v: usaDia ? valor(o) : lucroDe(o) })),
         atual: atual ? { nome: nm(atual), ganho } : null,
-        empate: empate ? { nome: nm(empate), dia: valor(empate), lucro: lucroVenda(empate) } : null };
+        empate: empate ? { nome: nm(empate), dia: valor(empate), lucro: lucroVenda(empate) } : null,
+        curto: estCurto, estoque: estq, rep: repDias, H: usaDia ? periodo(sugerida).H : null, vendas: usaDia ? periodo(sugerida).vendas : null };
       porque += " Relâmpago e Black Friday não entram na sugestão; só propostas em que o ML paga parte.";
     }
     const r = { atual, sugerida, porque, ganho: sugerida && atual ? ganho : null, porDia: usaDia, atualEhMelhor: !!atual && !sugerida && (cands.length > 0 || meliDe(a, atual) > 0) };
@@ -18044,7 +18058,7 @@ window._renderOfertasML = async function(container, token, BACKEND, forcar) {
       : ln(k("Agora", vermelho), `<span style="color:${vermelho};">Sem promoção</span>`);
     // Melhor = compartilhada que mais sobra por venda (mesma análise que marca as linhas do card aberto)
     const an = analiseAnuncio(a);
-    if (an.sugerida) html += ln(k("Melhor", azul), `${desc(an.sugerida)}${an.ganho != null ? ` <span style="color:${verde};font-weight:600;white-space:nowrap;">· +${fmtR(an.ganho)} ${an.porDia ? "por dia" : "por venda"}</span>` : ""}`);
+    if (an.sugerida) html += ln(k("Melhor", azul), `${desc(an.sugerida)}${an.ganho != null ? ` <span style="color:${verde};font-weight:600;white-space:nowrap;">· +${fmtR(an.ganho)} ${an.porDia ? "até repor" : "por venda"}</span>` : ""}`);
     else if (an.atual) html += ln(k("Melhor", T.text3), `<span style="color:${T.text2};">${an.atualEhMelhor ? "Já está na melhor opção" : "Nenhuma compartilhada disponível"}</span>`);
     return `<div style="margin-top:8px;padding-top:7px;border-top:0.5px solid ${T.border};">${rotulo ? `<div style="font-size:10px;letter-spacing:.06em;color:${T.text2};text-transform:uppercase;">${rotulo}</div>` : ""}${html}</div>`;
   };
@@ -18113,7 +18127,7 @@ window._renderOfertasML = async function(container, token, BACKEND, forcar) {
     const an = analiseAnuncio(it);
     const marcaMelhor = an.sugerida && (an.sugerida === o || (an.sugerida.promotion_id === o.promotion_id && an.sugerida.tipo === o.tipo))
       ? `<span style="position:relative;display:inline-block;margin-right:8px;">
-          <span style="display:inline-block;font-size:11px;font-weight:600;padding:3px 10px;border-radius:9px;background:#2563eb;color:#fff;white-space:nowrap;">Sugestão do OPS${an.ganho != null ? ` · +${fmtR(an.ganho)} ${an.porDia ? "por dia" : "por venda"}` : ""}</span>
+          <span style="display:inline-block;font-size:11px;font-weight:600;padding:3px 10px;border-radius:9px;background:#2563eb;color:#fff;white-space:nowrap;">Sugestão do OPS${an.ganho != null ? ` · +${fmtR(an.ganho)} ${an.porDia ? "até repor" : "por venda"}` : ""}</span>
           <button data-of-porque="${it.item_id}" aria-label="Por que essa promoção" title="Por que essa?" style="position:absolute;top:-7px;right:-7px;width:16px;height:16px;border-radius:50%;border:1.5px solid ${T.card};background:#2563eb;color:#fff;font:700 10px/1 Inter,sans-serif;padding:0;cursor:pointer;display:flex;align-items:center;justify-content:center;">?</button>
         </span>`
       : an.atualEhMelhor && an.atual && (an.atual === o || (an.atual.promotion_id === o.promotion_id && an.atual.tipo === o.tipo)) ? pill("✓ Já é a melhor opção", verde, true) : "";
@@ -18276,15 +18290,17 @@ window._renderOfertasML = async function(container, token, BACKEND, forcar) {
     const pop = document.createElement("div"); pop.id = "of-porque-pop";
     pop.style.cssText = `position:fixed;z-index:100000;width:330px;background:${T.card};border:0.5px solid ${T.border2};border-radius:12px;padding:14px 16px;box-shadow:0 14px 40px rgba(0,0,0,.45);font-family:Inter,sans-serif;`;
     pop.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;"><span style="font-size:13px;font-weight:700;color:${T.text};">Por que essa promoção?</span><button data-x style="background:none;border:none;color:${T.text3};font-size:15px;cursor:pointer;">✕</button></div>
-      <div style="font-size:11px;color:${T.text3};margin:2px 0 10px;">${x.empate ? "Empate técnico no lucro por dia (menos de 5% de diferença): escolhida a de maior lucro por venda" : x.porDia ? "Deixa mais lucro por dia, pelo histórico de vendas do anúncio" : "Deixa mais lucro por venda (sem histórico suficiente pra estimar vendas por dia)"}</div>
+      <div style="font-size:11px;color:${T.text3};margin:2px 0 10px;">${x.curto ? `Estoque curto: ${x.estoque} un acabam antes da reposição (~${x.rep} dias) em qualquer promoção. Escolhida a de maior lucro por venda` : x.empate ? "Empate técnico no lucro até a reposição (menos de 5% de diferença): escolhida a de maior lucro por venda" : x.porDia ? `Deixa mais lucro até a reposição (~${Math.round(x.H)} dias), pelo histórico de vendas e o estoque` : "Deixa mais lucro por venda (sem histórico suficiente pra estimar vendas por dia)"}</div>
       ${ln("Vende por", fmtR(x.final))}${x.meli > 0 ? ln("ML paga", fmtR(x.meli) + " por venda", verde) : ""}${ln("Lucro por venda", fmtR(x.lucro))}
       ${x.porDia ? ln("Vendas/dia esperadas", "~" + x.vd.toFixed(1).replace(".", ",")) : ""}
-      ${x.porDia ? `<div style="border-top:0.5px solid ${T.border};margin-top:4px;padding-top:6px;">${ln("Lucro por dia", "~" + fmtR(x.dia), verde, true)}</div>` : ""}
+      ${x.porDia ? ln("Estoque · repõe em", `${x.estoque} un · ~${x.rep} dias`) : ""}
+      ${x.porDia ? ln("Vendas no período", `~${Math.round(x.vendas)}${x.curto ? " (todo o estoque)" : ""}`) : ""}
+      ${x.porDia ? `<div style="border-top:0.5px solid ${T.border};margin-top:4px;padding-top:6px;">${ln("Lucro até a reposição", "~" + fmtR(x.dia), verde, true)}</div>` : ""}
       ${x.lista.length > 1 ? `<div style="margin-top:12px;"><div style="font-size:11px;color:${T.text3};margin-bottom:4px;">Comparando</div>
-        ${x.lista.map((l, i) => `<div style="display:flex;justify-content:space-between;gap:10px;font-size:12px;padding:5px 0 3px;color:${i ? T.text3 : T.text};"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(l.nome)}</span><span style="white-space:nowrap;">${x.porDia ? "~" : ""}${fmtR(l.v)}${x.porDia ? "/dia" : "/venda"}</span></div>
+        ${x.lista.map((l, i) => `<div style="display:flex;justify-content:space-between;gap:10px;font-size:12px;padding:5px 0 3px;color:${i ? T.text3 : T.text};"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(l.nome)}</span><span style="white-space:nowrap;">${x.porDia ? "~" : ""}${fmtR(l.v)}${x.porDia ? "" : "/venda"}</span></div>
           <div style="height:6px;border-radius:3px;background:${T.bg3};overflow:hidden;"><div style="height:100%;width:${Math.max(4, l.v / mx * 100)}%;border-radius:3px;background:${i ? T.text3 : "#2563eb"};"></div></div>`).join("")}</div>` : ""}
-      ${x.empate ? `<div style="font-size:11px;color:${T.text2};margin-top:10px;line-height:1.5;">${esc(x.empate.nome)} estima um pouco mais por dia (~${fmtR(x.empate.dia)}), mas deixa menos por venda: ${fmtR(x.empate.lucro)} contra ${fmtR(x.lucro)}.</div>` : ""}
-      ${x.atual ? `<div style="font-size:11px;color:${T.text2};margin-top:10px;">Comparada com a que está valendo (${esc(x.atual.nome)}): <b style="color:${verde};">+${fmtR(x.ganho ?? x.atual.ganho)}</b> ${x.porDia ? "por dia" : "por venda"}</div>` : ""}
+      ${x.empate ? `<div style="font-size:11px;color:${T.text2};margin-top:10px;line-height:1.5;">${esc(x.empate.nome)} estima um pouco mais no período (~${fmtR(x.empate.dia)}), mas deixa menos por venda: ${fmtR(x.empate.lucro)} contra ${fmtR(x.lucro)}.</div>` : ""}
+      ${x.atual ? `<div style="font-size:11px;color:${T.text2};margin-top:10px;">Comparada com a que está valendo (${esc(x.atual.nome)}): <b style="color:${verde};">+${fmtR(x.ganho ?? x.atual.ganho)}</b> ${x.porDia ? "até a reposição" : "por venda"}</div>` : ""}
       <div style="font-size:11px;color:${T.text3};margin-top:12px;line-height:1.5;">Relâmpago e Black Friday não entram na sugestão. Só propostas em que o ML paga parte.</div>`;
     document.body.appendChild(pop);
     const rc = b.getBoundingClientRect(), h = pop.offsetHeight;
