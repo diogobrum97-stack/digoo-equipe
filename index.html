@@ -18172,7 +18172,14 @@ window._renderOfertasML = async function(container, token, BACKEND, forcar) {
     const c = window._ofCustos[conta]?.[a.item_id];
     const vd = c?.un14 ? c.un14 / 14 : 0;
     let best = null;
-    for (const o of (prep.get(a.item_id) || [])) {
+    // A "melhor promoção" do card é a mesma da linha (Sugestão do OPS); sem sugestão, a que vale agora
+    const an = analiseAnuncio(a), alvo = an.sugerida || an.atual;
+    if (alvo && alvo._final > 0) {
+      const preco = alvo._ate && alvo.preco_sugerido ? alvo.preco_sugerido : alvo._final;
+      const r = window._ofMargem(conta, a, preco, meliDe(a, alvo));
+      if (r && !r.falta) best = { o: alvo, r, preco };
+    }
+    if (!best) for (const o of (prep.get(a.item_id) || [])) {
       if (!(o._final > 0) || (o.status !== "candidate" && o._programada) || /LIGHTNING/.test(o.tipo || "") || /rel[aâ]mpago/i.test(o.nome || "")) continue;
       const preco = o._ate && o.preco_sugerido ? o.preco_sugerido : o._final;
       const r = window._ofMargem(conta, a, preco, meliDe(a, o));
