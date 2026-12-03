@@ -17943,7 +17943,9 @@ window._renderOfertasML = async function(container, token, BACKEND, forcar) {
     grupos = grupos.slice().sort((a, b) => (pos.has(chaveG(a)) ? pos.get(chaveG(a)) : 1e9) - (pos.has(chaveG(b)) ? pos.get(chaveG(b)) : 1e9));
   }
   window._ofOrdem = grupos.map(chaveG);
-  const tipoAnuncio = i => i.catalogo ? "Catálogo" : "Tradicional";
+  // Tipo do anúncio + plano (Premium/Clássico): um mesmo produto pode ter dois anúncios de catálogo
+  const planoAnuncio = i => i.tipo_anuncio === "gold_pro" ? "Premium" : i.tipo_anuncio === "gold_special" ? "Clássico" : "";
+  const tipoAnuncio = i => (i.catalogo ? "Catálogo" : "Tradicional") + (planoAnuncio(i) ? " · " + planoAnuncio(i) : "");
 
   const stat = (lbl, v, cor) => `<div style="background:${T.card};border:0.5px solid ${T.border};border-radius:10px;padding:12px 14px;"><div style="font-size:11px;color:${T.text2};">${lbl}</div><div style="font:600 22px Inter,sans-serif;color:${cor || T.text};margin-top:2px;">${v}</div></div>`;
   const chipF = (k, lbl, alerta) => {
@@ -18054,7 +18056,8 @@ window._renderOfertasML = async function(container, token, BACKEND, forcar) {
     const anuncios = g.filter(a => !a.sem_dados || a._of.length);
     const padrao = (anuncios.find(a => analiseAnuncio(a).sugerida) || anuncios[0])?.item_id;
     const ativo = anuncios.some(a => a.item_id === abaSel[gk]) ? abaSel[gk] : padrao;
-    const nomeAba = a => `${tipoAnuncio(a)} · ${fmtR(a.preco)}`;
+    const mesmoTipo = anuncios.every(x => !!x.catalogo === !!anuncios[0]?.catalogo);
+    const nomeAba = a => `${(mesmoTipo && planoAnuncio(a)) || (a.catalogo ? "Catálogo" : "Tradicional")} · ${fmtR(a.preco)}`;
     const abas = anuncios.length > 1 ? `<div style="display:flex;gap:6px;margin:0 0 8px;">${anuncios.map(a => `<button data-of-aba="${esc(gk)}|${a.item_id}" style="flex:1;min-width:0;font:${a.item_id === ativo ? 600 : 500} 12px Inter,sans-serif;padding:8px 6px;border-radius:8px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border:0.5px solid ${a.item_id === ativo ? T.text : T.border};background:${a.item_id === ativo ? T.text : "transparent"};color:${a.item_id === ativo ? T.bg : T.text2};">${nomeAba(a)}</button>`).join("")}</div>` : "";
     const paineis = anuncios.map(a => {
       const an = analiseAnuncio(a);
