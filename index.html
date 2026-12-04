@@ -20709,7 +20709,7 @@ function _pfImpDesenhar(box) {
   const rs = v => "R$ " + Math.round(v).toLocaleString("pt-BR");
   const pc = v => tot.fat ? (v / tot.fat * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + "%" : "";
   const totImp = tot.icms + tot.difal + tot.pis + tot.cofins + tot.ipi;
-  const verde = "#1D9E7566", verm = "#E24B4A55";
+  const verde = "#34c759", verm = "#E24B4A55";   // verde do Dashboard (Total hoje)
   const card = (l, v, s, borda) => `<div style="background:${T.bg3};border:1px solid ${borda};border-radius:10px;padding:10px 14px;"><div style="font-size:11px;color:${T.text3};">${l}</div><div style="font-size:19px;font-weight:600;color:${T.text};margin-top:2px;">${v}</div><div style="font-size:11px;color:${T.text3};margin-top:1px;">${s}</div></div>`;
   const nomeMes = new Date((S.mes || _pfImpMes()) + "-15").toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
   const sub = { icms: "ICMS das vendas", difal: "DIFAL e FCP", pis: "PIS das notas", cofins: "COFINS das notas", ipi: "IPI das notas" };
