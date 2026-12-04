@@ -20657,6 +20657,86 @@ async function carregarContasFirebase() {
 // ══════════════════════════════════════════════════════════════════════════════
 // PAINEL FISCAL
 // ══════════════════════════════════════════════════════════════════════════════
+// ── Painel Fiscal · Impostos do mês (das notas de venda) ──
+// Lê /vendas_impostos/{conta}/{dia} de cada dia do mês (o backend monta o dia que faltar, action impostos-dia).
+// Cache em memória: o render() recria o painel toda hora, então o desenho usa window._pfImp e só rebusca a cada 5 min.
+window._pfImp = window._pfImp || { ent: "A", dias: {}, rodando: false, lidoEm: 0, prog: null };
+function _pfImpMes() { const d = new Date(Date.now() - 3 * 3600e3); return d.toISOString().slice(0, 7); }
+async function _pfImpCarregar(box) {
+  const S = window._pfImp, mes = _pfImpMes();
+  if (S.rodando || (S.mes === mes && Date.now() - S.lidoEm < 5 * 60000)) return;
+  S.rodando = true; if (S.mes !== mes) { S.mes = mes; S.dias = {}; }
+  const hoje = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
+  const nDias = +hoje.slice(8, 10);
+  const lista = [];
+  for (const conta of ["filial", "matriz"]) for (let d = 1; d <= nDias; d++) lista.push([conta, `${mes}-${String(d).padStart(2, "0")}`]);
+  let feitos = 0;
+  for (const [conta, dia] of lista) {
+    const k = `${conta}|${dia}`;
+    try {
+      let v = (await get(ref(db, `/vendas_impostos/${conta}/${dia}`))).val();
+      const velho = !v || v.parcial || (dia >= new Date(Date.now() - 27 * 3600e3).toISOString().slice(0, 10) && Date.now() - (v.atualizado_em || 0) > 15 * 60000);
+      for (let t = 0; velho && t < 4; t++) {
+        S.prog = `Lendo as notas do mês… ${feitos + 1}/${lista.length}`; _pfImpDesenhar(box);
+        const r = await fetch(`${VERCEL_BACKEND}/api/ml-vendas?action=impostos-dia&conta=${conta}&data=${dia}${v?.parcial ? "&montar=1" : ""}`).then(x => x.json());
+        if (!r.ok) break;
+        v = r; if (!r.parcial) break;
+      }
+      if (v) S.dias[k] = v;
+    } catch (_) {}
+    feitos++;
+  }
+  S.prog = null; S.rodando = false; S.lidoEm = Date.now();
+  _pfImpDesenhar(box);
+}
+function _pfImpDesenhar(box) {
+  if (!box || !box.isConnected) box = document.querySelector(".pf-imp-box");
+  if (!box) return;
+  const S = window._pfImp;
+  const contas = S.ent === "F" ? ["filial"] : S.ent === "M" ? ["matriz"] : ["filial", "matriz"];
+  const tot = { fat: 0, notas: 0, icms: 0, difal: 0, pis: 0, cofins: 0, ipi: 0 };
+  for (const [k, v] of Object.entries(S.dias)) {
+    if (!contas.includes(k.split("|")[0])) continue;
+    const vistos = new Set();
+    for (const p of Object.values(v.pedidos || {})) {
+      if (vistos.has(p.nf)) continue; vistos.add(p.nf);   // pacote: a mesma nota em vários pedidos
+      tot.notas++; tot.fat += +p.valor || 0;
+      tot.icms += (+p.icms || 0) + (+p.st || 0); tot.difal += (+p.difal || 0) + (+p.fcp || 0);
+      tot.pis += +p.pis || 0; tot.cofins += +p.cofins || 0; tot.ipi += +p.ipi || 0;
+    }
+  }
+  const rs = v => "R$ " + Math.round(v).toLocaleString("pt-BR");
+  const pc = v => tot.fat ? (v / tot.fat * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + "%" : "";
+  const totImp = tot.icms + tot.difal + tot.pis + tot.cofins + tot.ipi;
+  const verde = "#1D9E7566", verm = "#E24B4A55";
+  const card = (l, v, s, borda) => `<div style="background:${T.bg3};border:1px solid ${borda};border-radius:10px;padding:10px 14px;"><div style="font-size:11px;color:${T.text3};">${l}</div><div style="font-size:19px;font-weight:600;color:${T.text};margin-top:2px;">${v}</div><div style="font-size:11px;color:${T.text3};margin-top:1px;">${s}</div></div>`;
+  const nomeMes = new Date((S.mes || _pfImpMes()) + "-15").toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
+  const sub = { icms: "ICMS das vendas", difal: "DIFAL e FCP", pis: "PIS das notas", cofins: "COFINS das notas", ipi: "IPI das notas" };
+  box.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
+      <div style="font-size:15px;font-weight:600;color:${T.text};">Impostos de ${nomeMes}</div>
+      <div style="display:inline-flex;gap:2px;padding:3px;background:${T.bg3};border-radius:8px;">
+        ${[["A", "Ambas"], ["F", "Filial SP"], ["M", "Matriz RS"]].map(([k, l]) => `<button data-pf-ent="${k}" style="padding:5px 14px;border-radius:6px;font-size:12px;cursor:pointer;font-family:inherit;border:1px solid ${S.ent === k ? T.border2 : "transparent"};background:${S.ent === k ? T.card : "transparent"};color:${S.ent === k ? T.text : T.text3};font-weight:${S.ent === k ? 600 : 400};">${l}</button>`).join("")}
+      </div>
+    </div>
+    ${S.prog ? `<div style="font-size:12px;color:${T.text2};margin-bottom:8px;">${S.prog}</div>` : ""}
+    ${card("Faturamento do mês", rs(tot.fat), `${tot.notas} nota${tot.notas === 1 ? "" : "s"} de venda até hoje`, verde)}
+    <div style="font-size:11px;color:${T.text3};margin:14px 0 6px;">Impostos das notas de venda</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;">
+      ${["icms", "difal", "pis", "cofins", "ipi"].map(k => card(k === "difal" ? "DIFAL" : k.toUpperCase(), tot[k] ? rs(tot[k]) : "—", `${tot[k] ? pc(tot[k]) + " · " : ""}${sub[k]}`, verm)).join("")}
+    </div>
+    <div style="margin-top:8px;display:flex;justify-content:space-between;align-items:center;background:${T.bg3};border:1px solid ${verm};border-radius:10px;padding:10px 14px;">
+      <div><div style="font-size:11px;color:${T.text3};">Total de impostos</div><div style="font-size:11px;color:${T.text3};">${pc(totImp)} do faturamento · antes dos créditos</div></div>
+      <div style="font-size:19px;font-weight:600;color:${T.text};">${rs(totImp)}</div>
+    </div>
+    <div style="font-size:11px;color:${T.text3};margin:14px 0 6px;">Créditos</div>
+    <div style="border:1px dashed ${verde};border-radius:10px;padding:10px 14px;">
+      <div style="font-size:11px;color:${T.text3};">Créditos do mês</div>
+      <div style="font-size:12px;color:${T.text2};margin-top:3px;">Aguardando a definição com a Resicon de qual documento usar. Quando entrar, mostra o crédito de cada tributo e o saldo a pagar.</div>
+    </div>`;
+  box.querySelectorAll("[data-pf-ent]").forEach(b => b.onclick = () => { S.ent = b.dataset.pfEnt; _pfImpDesenhar(box); });
+}
+
 async function renderPainelFiscal(panel) {
   panel.innerHTML = "";
   panel.style.cssText = "padding:16px 20px;font-family:'Inter',sans-serif;";
@@ -20672,9 +20752,17 @@ async function renderPainelFiscal(panel) {
   const btnRef = document.createElement("button");
   btnRef.textContent = "↻ Atualizar";
   btnRef.style.cssText = `background:none;border:0.5px solid ${T.border};border-radius:8px;padding:6px 14px;font-size:12px;color:${T.text2};cursor:pointer;font-family:inherit;`;
-  btnRef.addEventListener("click", () => { panel.querySelector(".pf-container") && renderPainelFiscal(panel); });
+  btnRef.addEventListener("click", () => { window._pfImp.lidoEm = 0; panel.querySelector(".pf-container") && renderPainelFiscal(panel); });
   header.appendChild(btnRef);
   panel.appendChild(header);
+
+  // Impostos do mês (notas de venda) — no topo do painel
+  const impBox = document.createElement("div");
+  impBox.className = "pf-imp-box";
+  impBox.style.cssText = "margin-bottom:28px;";
+  panel.appendChild(impBox);
+  _pfImpDesenhar(impBox);
+  _pfImpCarregar(impBox);
 
   // Calcula meses (últimos 3)
   const meses = [];
