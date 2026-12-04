@@ -14407,22 +14407,23 @@ function renderVendasML(container) {
   const mob = window.innerWidth < 768;
   const nm = v => v == null ? "—" : (mob && Math.abs(v) >= 1000 ? Math.round(v).toLocaleString("pt-BR") : n2(v));
   // a tabela é a conta: Venda − Tarifa − Frete − Custo − Impostos = Margem (o líquido do MP fica no card e no detalhe)
-  const COLS = ["Venda", "Tarifa", "Frete", "Custo", "Impostos", "Margem"];
+  const COLS = ["Venda", "Tarifa", "Frete", "Custo", "Impostos", "Lucro líquido", "Margem"];
   const cabec = (cols, primeira = "Produto") => `<thead><tr>${mob ? "" : `<th>${primeira}</th>`}${cols.map(c => c === "Nota fiscal" ? `<th class="vml-nfcol">${c}</th>` : `<th>${mob && c === "Líquido" ? "Líq." : c}</th>`).join("")}</tr></thead>`;
   // monta a(s) linha(s): prod = célula do produto, nums = células dos números
   const linha = (prod, nums, attrs = "", cls = "") => mob
     ? `<tr class="vml-m1 ${cls}" ${attrs}><td colspan="${nums.length}">${prod}</td></tr><tr class="vml-m2 ${cls}" ${attrs}>${nums.join("")}</tr>`
     : `<tr class="${cls}" ${attrs}><td>${prod}</td>${nums.join("")}</tr>`;
   // Margem final: com nota, a líquida (depois dos impostos); sem nota ainda, a bruta, marcada como "bruta"
+  // Lucro (valor) e Margem (% sozinha): com nota, o líquido; sem nota ainda, o bruto, marcado como "bruto"
   const celMargem = (margem, ml, base) => {
-    if (ml != null) return `<td style="${corValorMargem(ml)}font-weight:700">${nm(ml)} ${selo(ml, base)}</td>`;
-    if (margem != null) return `<td style="${corValorMargem(margem)}font-weight:700">${nm(margem)} <span class="vml-sk2" style="font-weight:400">bruta${base ? " " + Math.round(margem / base * 100) + "%" : ""}</span></td>`;
-    return `<td>— ${selo(null, base)}</td>`;
+    if (ml != null) return `<td style="${corValorMargem(ml)}font-weight:700">${nm(ml)}</td><td>${selo(ml, base)}</td>`;
+    if (margem != null) return `<td style="${corValorMargem(margem)}font-weight:700">${nm(margem)}<div class="vml-sk2" style="font-weight:400">bruto</div></td><td>${selo(margem, base)}</td>`;
+    return `<td>—</td><td>${selo(null, base)}</td>`;
   };
   const numsVenda = (bruto, tarifa, frete, liq, custo, margem, base, seloHtml, ml, aguard) => [
     `<td>${nm(bruto)}</td>`, `<td>${nm(tarifa)}</td>`, `<td>${nm(frete)}</td>`, `<td>${nm(custo)}</td>`,
     `<td>${ml != null && margem != null ? nm(Math.round((margem - ml) * 100) / 100) : `<span class="vml-sk2">${aguard ? "aguardando" : "—"}</span>`}</td>`,
-    celMargem(margem, ml, base)];
+    ...celMargem(margem, ml, base).split("</td>").filter(Boolean).map(c => c + "</td>")];
 
   // detalhe da venda (3 blocos) — usado na tabela (computador) e no cartão (celular)
   const detalheVenda = v => {
@@ -14481,7 +14482,7 @@ function renderVendasML(container) {
     if (!mob) nums.unshift(celulaNF(v));
     let h = linha(prodCel(v.itens, tituloLinha(v), skuLinha(v)), nums, `data-vml-abrir="${esc(v.id)}"`, "vml-lin");
     const det = detalheVenda(v);
-    if (det) h += `<tr class="vml-det"><td colspan="${mob ? 6 : 8}">${det}</td></tr>`;
+    if (det) h += `<tr class="vml-det"><td colspan="${mob ? 7 : 9}">${det}</td></tr>`;
     return h;
   };
   // celular: cada venda é um cartão com a conta explicada (Venda − Tarifa − Frete − Custo − Impostos = Margem)
@@ -14495,13 +14496,13 @@ function renderVendasML(container) {
         <div><small>− Frete</small><span>${nm(x.frete)}</span></div>
         <div><small>− Custo</small><span>${nm(x.custo)}</span></div>
         <div><small>− Impostos</small>${x.margemLiq != null && x.margem != null ? `<span>${nm(Math.round((x.margem - x.margemLiq) * 100) / 100)}</span>` : `<span class="vml-sk2">${x.aguard ? "aguardando" : "—"}</span>`}</div>
-        <div><small>= Margem</small><b style="color:${corMg(x.margemLiq ?? x.margem, x.bruto)}">${nm(x.margemLiq ?? x.margem)}</b></div>
+        <div><small>= Lucro${x.margemLiq == null && x.margem != null ? " bruto" : ""}</small><b style="color:${corMg(x.margemLiq ?? x.margem, x.bruto)}">${nm(x.margemLiq ?? x.margem)}</b></div>
       </div>${det ? `<div class="vml-cd-det">${det}</div>` : ""}</div>`;
   const linhaTotal = rot => linha(`<b>${rot}</b>`, [
     `<td>${nm(tot.bruto)}</td>`, `<td>${nm(tot.tarifa)}</td>`, `<td>${nm(tot.frete)}</td>`, `<td>${nm(tot.custo)}</td>`,
     `<td>${comNota.length ? nm(tot.impostos) : "—"}</td>`,
-    comNota.length ? `<td style="color:${tot.margemLiq < 0 ? verm : verde}">${nm(tot.margemLiq)} ${selo(tot.margemLiq, brutoComNota)}${aguardNota ? `<div class="vml-sk2" style="font-weight:400">${aguardNota} aguardando nota fora</div>` : ""}</td>`
-      : `<td style="color:${tot.margem < 0 ? verm : verde}">${nm(tot.margem)} <span class="vml-sk2" style="font-weight:400">bruta</span></td>`], "", "vml-tot");
+    ...(comNota.length ? [`<td style="color:${tot.margemLiq < 0 ? verm : verde}">${nm(tot.margemLiq)}${aguardNota ? `<div class="vml-sk2" style="font-weight:400">${aguardNota} aguardando nota fora</div>` : ""}</td>`, `<td>${selo(tot.margemLiq, brutoComNota)}</td>`]
+      : [`<td style="color:${tot.margem < 0 ? verm : verde}">${nm(tot.margem)}<div class="vml-sk2" style="font-weight:400">bruto</div></td>`, `<td>${comCusto.length ? selo(tot.margem, brutoComCusto) : ""}</td>`])], "", "vml-tot");
 
   let corpo = "";
   if (st.visao === "venda") {
@@ -14706,9 +14707,9 @@ function renderVendasML(container) {
     ${st.progresso ? `<div class="vml-sk" style="margin-top:8px">Carregando o período... ${st.progresso.feitos} de ${st.progresso.total} dias</div>` : d.parcial ? `<div class="vml-sk" style="margin-top:8px">Carregando o resto... faltam ${d.faltam} pedidos</div>` : ""}
     <div class="vml-k">
       ${card("Vendido", rs(tot.bruto), `${vendas.length} venda${vendas.length === 1 ? "" : "s"} · tíquete ${rs(vendas.length ? tot.bruto / vendas.length : null)}`)}
-      ${card("Margem bruta", comCusto.length ? rs(tot.margem) : "—", (comCusto.length ? `${pct(tot.margem, brutoComCusto)} do vendido${semCustoN ? ` · ${semCustoN} sem custo` : ""}` : (semCustoN ? "sem custo no Bling" : "antes dos impostos")) + compTxt, tot.margem < 0 ? verm : verde)}
+      ${card("Lucro bruto", comCusto.length ? rs(tot.margem) : "—", (comCusto.length ? `${pct(tot.margem, brutoComCusto)} do vendido${semCustoN ? ` · ${semCustoN} sem custo` : ""}` : (semCustoN ? "sem custo no Bling" : "antes dos impostos")) + compTxt, tot.margem < 0 ? verm : verde)}
       ${card("Impostos", comNota.length ? rs(tot.impostos) : "—", comNota.length ? `${pct(tot.impostos, brutoComNota)}${tot.credito ? ` · já com o crédito de ${rs(tot.credito)}` : ""}` : "das notas emitidas")}
-      <div class="vml-c" style="border:1px solid ${T.cVerde}55"><small>Margem líquida</small><b style="color:${tot.margemLiq < 0 ? verm : verde}">${comNota.length ? rs(tot.margemLiq) : "—"}</b><div class="vml-sk">${comNota.length ? pct(tot.margemLiq, brutoComNota) : "depois dos impostos"}${aguardNota ? ` · ${aguardNota} aguardando nota` : ""}</div></div>
+      <div class="vml-c" style="border:1px solid ${T.cVerde}55"><small>Lucro líquido</small><b style="color:${tot.margemLiq < 0 ? verm : verde}">${comNota.length ? rs(tot.margemLiq) : "—"}</b><div class="vml-sk">${comNota.length ? pct(tot.margemLiq, brutoComNota) : "depois dos impostos"}${aguardNota ? ` · ${aguardNota} aguardando nota` : ""}</div></div>
       ${card("Tarifa ML", rs(tot.tarifa), pct(tot.tarifa, tot.bruto))}
       ${card("Frete", rs(tot.frete), pct(tot.frete, tot.bruto))}
       ${card("Líquido (MP)", rs(tot.liquido), `${pct(tot.liquido, tot.bruto)}${vendas.length ? (difN ? ` · <span data-vml-naobatem style="color:${verm};cursor:pointer;text-decoration:underline;text-underline-offset:2px" title="Ver quais são">${difN} não batem</span>` : " · ✓ bate") : ""}`)}
@@ -14726,7 +14727,7 @@ function renderVendasML(container) {
         ${libs.length > 1 ? `<span class="vml-libr">total <b style="color:${T.text}">R$ ${n2(libTot)}</b></span>` : ""}</div>` : ""}
     </div>
     ${corpo}
-    ${vendas.length && st.visao !== "exc" ? `<div class="vml-sk" style="margin-top:6px">Margem = venda − tarifa − frete − custo − impostos da nota (Filial: com o crédito de 4% da transferência) · sem nota ainda, mostra a bruta · selo verde a partir de 25% · toque na venda para ver o detalhe</div>` : ""}
+    ${vendas.length && st.visao !== "exc" ? `<div class="vml-sk" style="margin-top:6px">Lucro líquido = venda − tarifa − frete − custo − impostos da nota (Filial: com o crédito de 4% da transferência) · Margem = lucro ÷ venda · sem nota ainda, mostra o bruto · selo verde a partir de 25% · toque na venda para ver o detalhe</div>` : ""}
   </div>`;
   // morph num miolo próprio (o morph sincroniza os atributos do alvo — não pode ser o container)
   let raiz = container._vmlRaiz;
