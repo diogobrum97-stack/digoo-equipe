@@ -20677,7 +20677,7 @@ async function _pfImpCarregar(box) {
       let v = (await get(ref(db, `/vendas_impostos/${conta}/${dia}`))).val();
       const velho = !v || v.parcial || v.v !== 2 || (dia >= new Date(Date.now() - 27 * 3600e3).toISOString().slice(0, 10) && Date.now() - (v.atualizado_em || 0) > 15 * 60000);
       for (let t = 0; velho && t < 4; t++) {
-        S.prog = `Lendo as notas do mês… ${feitos + 1}/${lista.length}`; _pfImpDesenhar(box);
+        S.prog = `Lendo as notas do mês… ${feitos + 1}/${lista.length}`; _pfImpDesenhar();
         const r = await fetch(`${VERCEL_BACKEND}/api/ml-vendas?action=impostos-dia&conta=${conta}&data=${dia}${v?.parcial ? "&montar=1" : ""}`).then(x => x.json());
         if (!r.ok) break;
         v = r; if (!r.parcial) break;
@@ -20687,12 +20687,12 @@ async function _pfImpCarregar(box) {
     feitos++;
   }
   S.prog = null; S.rodando = false; S.lidoEm = Date.now();
-  _pfImpDesenhar(box);
+  _pfImpDesenhar();
 }
 function _pfImpDesenhar(box) {
-  if (!box || !box.isConnected) box = document.querySelector(".pf-imp-box");
-  if (!box) return;
   const S = window._pfImp;
+  if (box) S.box = box; else box = S.box;   // o render() recria o painel (às vezes antes de ele entrar na página)
+  if (!box) return;
   const contas = S.ent === "F" ? ["filial"] : S.ent === "M" ? ["matriz"] : ["filial", "matriz"];
   const tot = { fat: 0, notas: 0, semImp: 0, icms: 0, difal: 0, pis: 0, cofins: 0, ipi: 0 };
   for (const [k, v] of Object.entries(S.dias)) {
