@@ -14408,7 +14408,7 @@ function renderVendasML(container) {
   const nm = v => v == null ? "—" : (mob && Math.abs(v) >= 1000 ? Math.round(v).toLocaleString("pt-BR") : n2(v));
   // a tabela é a conta: Venda − Tarifa − Frete − Custo − Impostos = Margem (o líquido do MP fica no card e no detalhe)
   const COLS = ["Venda", "Tarifa", "Frete", "Custo", "Impostos", "Contribuição", "Margem"];
-  const cabec = (cols, primeira = "Produto") => `<thead><tr>${mob ? "" : `<th>${primeira}</th>`}${cols.map(c => c === "Nota fiscal" ? `<th class="vml-nfcol">${c}</th>` : `<th>${mob && c === "Líquido" ? "Líq." : c}</th>`).join("")}</tr></thead>`;
+  const cabec = (cols, primeira = "Produto") => `<thead><tr>${mob ? "" : `<th>${primeira}</th>`}${cols.map(c => c === "Nota fiscal" ? `<th class="vml-nfcol">${c}</th>` : `<th>${mob && c === "Líquido" ? "Líq." : c}${c === "Contribuição" || c === "Margem" ? `<span class="vml-q" data-vml-ajuda title="O que é">?</span>` : ""}</th>`).join("")}</tr></thead>`;
   // monta a(s) linha(s): prod = célula do produto, nums = células dos números
   const linha = (prod, nums, attrs = "", cls = "") => mob
     ? `<tr class="vml-m1 ${cls}" ${attrs}><td colspan="${nums.length}">${prod}</td></tr><tr class="vml-m2 ${cls}" ${attrs}>${nums.join("")}</tr>`
@@ -14574,6 +14574,10 @@ function renderVendasML(container) {
     .vml .vml-b{font-size:11px !important;font-weight:500;font-family:inherit;letter-spacing:0;line-height:1.5;padding:0 7px;border-radius:6px;background:${T.isLight ? "#f0f0f2" : "#1b1b1f"};border:0.5px solid ${T.border2};color:${T.isLight ? "#3a3a40" : "#c8c8ce"};white-space:nowrap}
 
     [data-vml-copiar]{cursor:copy}
+    .vml-q{display:inline-flex;align-items:center;justify-content:center;width:13px;height:13px;margin-left:4px;border-radius:50%;background:${T.isLight ? "#d4d4d8" : "#3a3a40"};color:${T.isLight ? "#52525b" : "#c4c4cc"};font-size:9px;font-weight:700;cursor:pointer;vertical-align:1px;text-transform:none}
+    .vml-q:hover{background:${T.isLight ? "#a1a1aa" : "#55555c"}}
+    .vml-ajuda{position:fixed;z-index:9999;width:300px;padding:14px 16px;border-radius:10px;background:${T.card};border:0.5px solid ${T.border2};box-shadow:0 10px 30px rgba(0,0,0,.35);font-size:12px;line-height:1.6;color:${T.text2};text-align:left;white-space:normal}
+    .vml-ajuda b{color:${T.text};font-weight:600}
     [data-vml-copiar]:hover{filter:brightness(1.25)}
     .vml-b.vml-copiado{background:rgba(52,199,89,.2) !important;border-color:rgba(52,199,89,.4) !important;color:${verde} !important}
 
@@ -14709,7 +14713,7 @@ function renderVendasML(container) {
       ${card("Vendido", rs(tot.bruto), `${vendas.length} venda${vendas.length === 1 ? "" : "s"} · tíquete ${rs(vendas.length ? tot.bruto / vendas.length : null)}`)}
       ${card("Antes dos impostos", comCusto.length ? rs(tot.margem) : "—", (comCusto.length ? `${pct(tot.margem, brutoComCusto)} do vendido${semCustoN ? ` · ${semCustoN} sem custo` : ""}` : (semCustoN ? "sem custo no Bling" : "antes dos impostos")) + compTxt, tot.margem < 0 ? verm : verde)}
       ${card("Impostos", comNota.length ? rs(tot.impostos) : "—", comNota.length ? `${pct(tot.impostos, brutoComNota)}${tot.credito ? ` · já com o crédito de ${rs(tot.credito)}` : ""}` : "das notas emitidas")}
-      <div class="vml-c" style="border:1px solid ${T.cVerde}55"><small>Margem de contribuição</small><b style="color:${tot.margemLiq < 0 ? verm : verde}">${comNota.length ? rs(tot.margemLiq) : "—"}</b><div class="vml-sk">${comNota.length ? pct(tot.margemLiq, brutoComNota) : "depois dos impostos"}${aguardNota ? ` · ${aguardNota} aguardando nota` : ""}</div></div>
+      <div class="vml-c" style="border:1px solid ${T.cVerde}55"><small>Margem de contribuição<span class="vml-q" data-vml-ajuda title="O que é">?</span></small><b style="color:${tot.margemLiq < 0 ? verm : verde}">${comNota.length ? rs(tot.margemLiq) : "—"}</b><div class="vml-sk">${comNota.length ? pct(tot.margemLiq, brutoComNota) : "depois dos impostos"}${aguardNota ? ` · ${aguardNota} aguardando nota` : ""}</div></div>
       ${card("Tarifa ML", rs(tot.tarifa), pct(tot.tarifa, tot.bruto))}
       ${card("Frete", rs(tot.frete), pct(tot.frete, tot.bruto))}
       ${card("Líquido (MP)", rs(tot.liquido), `${pct(tot.liquido, tot.bruto)}${vendas.length ? (difN ? ` · <span data-vml-naobatem style="color:${verm};cursor:pointer;text-decoration:underline;text-underline-offset:2px" title="Ver quais são">${difN} não batem</span>` : " · ✓ bate") : ""}`)}
@@ -14741,6 +14745,24 @@ function renderVendasML(container) {
       if (e.target.closest("a")) return;
       const nfb = e.target.closest("[data-vml-nf]");
       if (nfb) { e.stopPropagation(); vendasAbrirNF(nfb.dataset.vmlNfc || (st.conta === "ambas" ? "filial" : st.conta), nfb.dataset.vmlNf); return; }
+      const aj = e.target.closest("[data-vml-ajuda]");
+      if (aj) {
+        e.stopPropagation();
+        document.querySelector(".vml-ajuda")?.remove();
+        const box = document.createElement("div"); box.className = "vml-ajuda";
+        box.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;"><b style="font-size:13px;">Contribuição e margem</b><span data-vml-ajuda-x style="cursor:pointer;color:${T.text3};font-size:14px;">✕</span></div>
+          <div><b>Contribuição</b> é o que cada venda deixa depois de todos os custos que vêm junto com ela: venda − tarifa − frete − custo do produto − impostos da nota (na Filial, já com o crédito de 4% da transferência).</div>
+          <div style="margin-top:6px;"><b>Margem</b> é a contribuição em % da venda. Verde a partir de 25%.</div>
+          <div style="margin-top:6px;">É o que sobra para pagar os custos fixos (aluguel, salários, contador, sistemas). Ainda não inclui o Ads. Venda sem nota emitida mostra o valor antes dos impostos.</div>`;
+        document.body.appendChild(box);
+        const r = aj.getBoundingClientRect();
+        box.style.left = Math.max(8, Math.min(window.innerWidth - 308, r.left - 150)) + "px";
+        box.style.top = (r.bottom + 8 + box.offsetHeight > window.innerHeight ? r.top - box.offsetHeight - 8 : r.bottom + 8) + "px";
+        const fechar = ev => { if (!ev || !box.contains(ev.target) || ev.target.closest("[data-vml-ajuda-x]")) { box.remove(); document.removeEventListener("click", fechar, true); } };
+        setTimeout(() => document.addEventListener("click", fechar, true), 0);
+        setTimeout(() => fechar(), 60000);
+        return;
+      }
       const cop = e.target.closest("[data-vml-copiar]");
       if (cop) {
         e.stopPropagation();
