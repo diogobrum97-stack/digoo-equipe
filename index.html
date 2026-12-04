@@ -902,6 +902,7 @@ onValue(ref(db,"/frete_ml_manual"),     snap => { state.frete_ml_manual = snap.v
 onValue(ref(db,"/fechamentos"),         snap => { state.fechamentos = snap.val() || {}; });
 onValue(ref(db,"/config_atributos"),    snap => { state.config_atributos = snap.val() || null; });
 onValue(ref(db,"/config_kits"),         snap => { state.config_kits = snap.val() || null; });
+onValue(ref(db,"/apuracoes_sped"),      snap => { window._spedDados = snap.val() || {}; try { _spedDesenhar(); if (window._pfImp?.box?.isConnected) _pfImpDesenhar(); } catch (_) {} });
 onValue(ref(db,"/picking_concluidos"),  snap => { state.picking_concluidos = snap.val() || {}; });
 onValue(ref(db,"/print_server_status"), snap => { state._printStatus = snap.val() || null; });
 onValue(ref(db,"/picking_locks"),       snap => { state.picking_locks = snap.val() || {}; });
@@ -8244,12 +8245,12 @@ const MENU_INFO = {
   "estoque": ["packages", "OPERAÇÃO"], "picking": ["box", "OPERAÇÃO"], "kits-full": ["stack-2", "OPERAÇÃO"], "produtos": ["layout-grid", "OPERAÇÃO"], "ajuste-filial": ["adjustments-horizontal", "OPERAÇÃO"],
   "perguntas": ["message-question", "ATENDIMENTO"], "reclamacoes-ml": ["alert-triangle", "ATENDIMENTO"], "cancelamentos": ["circle-x", "ATENDIMENTO"], "experiencia": ["mood-smile", "ATENDIMENTO"],
   "promocoes": ["discount", "ANÚNCIOS"], "clonar": ["copy", "ANÚNCIOS"],
-  "nf-full": ["truck-delivery", "FISCAL"], "nf-full-v2": ["truck-delivery", "FISCAL"], "nf-importacao": ["file-import", "FISCAL"], "nfs-emitidas": ["file-invoice", "FISCAL"], "painel-fiscal": ["report-money", "FISCAL"],
+  "nf-full": ["truck-delivery", "FISCAL"], "nf-full-v2": ["truck-delivery", "FISCAL"], "nf-importacao": ["file-import", "FISCAL"], "nfs-emitidas": ["file-invoice", "FISCAL"], "painel-fiscal": ["report-money", "FISCAL"], "apuracao-sped": ["file-invoice", "FISCAL"],
   "conferencia": ["scale", "FINANCEIRO"], "contas-pagar": ["credit-card", "FINANCEIRO"],
   "concluidas": ["checks", "EQUIPE"], "conversas": ["messages", "EQUIPE"], "email": ["mail", "GERAL"], "config": ["settings", "GERAL"], "_ideias": ["bulb", "GERAL"],
 };
 // Ordem dos itens dentro do painel (por grupo); o que não está aqui segue a ordem original
-const MENU_ORDEM = ["vendas", "anuncios", "saldo-mp", "conf-icms", "estoque", "produtos", "picking", "kits-full", "ajuste-filial", "perguntas", "reclamacoes-ml", "cancelamentos", "experiencia", "promocoes", "clonar", "nf-full", "nf-full-v2", "nf-importacao", "nfs-emitidas", "painel-fiscal", "conferencia", "contas-pagar"];
+const MENU_ORDEM = ["vendas", "anuncios", "saldo-mp", "conf-icms", "estoque", "produtos", "picking", "kits-full", "ajuste-filial", "perguntas", "reclamacoes-ml", "cancelamentos", "experiencia", "promocoes", "clonar", "nf-full", "nf-full-v2", "nf-importacao", "nfs-emitidas", "painel-fiscal", "apuracao-sped", "conferencia", "contas-pagar"];
 function menuCss() {
   if (document.getElementById("menu-cards-css")) return;
   const st = document.createElement("style");
@@ -8569,18 +8570,18 @@ function render(){
             { label: "Tarefas", tab: "tarefas", subs: [] },
             { label: "Equipe", tab: null, subs: [{label:"Concluídas",tab:"concluidas"},{label:"Conversas",tab:"conversas"}] },
             { label: "Mercado Livre", tab: null, subs: [{label:"Vendas",tab:"vendas"},{label:"Anúncios",tab:"anuncios"},{label:"Saldo MP",tab:"saldo-mp"},{label:"ICMS (temp)",tab:"conf-icms"},{label:"Estoque",tab:"estoque"},{label:"Produtos",tab:"produtos"},{label:"Cancelamentos",tab:"cancelamentos"},{label:"Experiência de Compra",tab:"experiencia"},{label:"Clonar Anúncio",tab:"clonar"},{label:"Perguntas",tab:"perguntas"},{label:"Reclamações",tab:"reclamacoes-ml"},{label:"Picking & Packing",tab:"picking"},{label:"Promoções",tab:"promocoes"},{label:"Kits Full",tab:"kits-full"},{label:"⚠ Ajuste Filial",tab:"ajuste-filial"}] },
-            { label: "Gestão", tab: null, subs: [{label:"Conferência",tab:"conferencia"},{label:"NF Transferência Full",tab:"nf-full"},{label:"Transferência Full V2 · teste",tab:"nf-full-v2"},{label:"NF Importação",tab:"nf-importacao"},{label:"Contas a Pagar",tab:"contas-pagar"},{label:"NFs Emitidas",tab:"nfs-emitidas"},{label:"Painel Fiscal",tab:"painel-fiscal"}] },
+            { label: "Gestão", tab: null, subs: [{label:"Conferência",tab:"conferencia"},{label:"NF Transferência Full",tab:"nf-full"},{label:"Transferência Full V2 · teste",tab:"nf-full-v2"},{label:"NF Importação",tab:"nf-importacao"},{label:"Contas a Pagar",tab:"contas-pagar"},{label:"NFs Emitidas",tab:"nfs-emitidas"},{label:"Painel Fiscal",tab:"painel-fiscal"},{label:"Apuração (SPED)",tab:"apuracao-sped"}] },
             { label: "Email", tab: "email", subs: [] },
           ].filter(g => {
             // Resicon só vê Gestão → Contas a Pagar
             if(currentUser === "Resicon") {
-              if(g.label === "Gestão") g.subs = g.subs.filter(s => s.tab === "contas-pagar");
+              if(g.label === "Gestão") g.subs = g.subs.filter(s => s.tab === "contas-pagar" || s.tab === "apuracao-sped");
               return g.label === "Gestão";
             }
             return true;
           });
           // Redirecionar Resicon para Contas a Pagar na entrada
-          if(currentUser === "Resicon" && !["contas-pagar"].includes(window._diogotab)) {
+          if(currentUser === "Resicon" && !["contas-pagar", "apuracao-sped"].includes(window._diogotab)) {
             window._diogotab = "contas-pagar";
           }
 
@@ -9366,6 +9367,11 @@ function render(){
             panel.style.maxHeight="none"; panel.style.overflowY="auto";
             let pfContainer = panel.querySelector(".pf-container");
             if(!pfContainer){ pfContainer=document.createElement("div"); pfContainer.className="pf-container"; panel.appendChild(pfContainer); renderPainelFiscal(pfContainer); }
+          }else if(window._diogotab==="apuracao-sped"){
+            panel.style.maxHeight="none"; panel.style.overflowY="auto";
+            let spContainer = panel.querySelector(".sped-container");
+            if(!spContainer){ spContainer=document.createElement("div"); spContainer.className="sped-container"; panel.appendChild(spContainer); }
+            renderApuracaoSped(spContainer);
           }else if(window._diogotab==="nfs-emitidas"){
             panel.style.maxHeight="none"; panel.style.overflowY="auto";
             let nfsContainer = panel.querySelector(".nfs-emitidas-container");
@@ -20686,7 +20692,43 @@ window._pfImp = window._pfImp || { ent: "A", dias: {}, rodando: false, lidoEm: 0
 function _pfImpMes() { const d = new Date(Date.now() - 3 * 3600e3); return d.toISOString().slice(0, 7); }
 // Mês escolhido nas setas (padrão: o atual). Cada mês é lido uma vez; mês fechado não é relido.
 const _pfMesSel = () => window._pfImp.mesSel || _pfImpMes();
+
+// Impostos das notas de transferência Matriz → Filial (e complementares de IPI) do mês, via Bling (cache no backend)
+async function _pfTransfCarregar(mes) {
+  const S = window._pfImp;
+  S.transf = S.transf || {}; S.transfLido = S.transfLido || {}; S.transfRod = S.transfRod || {}; S.transfProg = S.transfProg || {};
+  const atual = mes === _pfImpMes();
+  if (S.transfRod[mes] || (S.transfLido[mes] && (!atual || Date.now() - S.transfLido[mes] < 10 * 60000))) return;
+  if ((window._spedDados || {})[mes]?.fiscal_matriz) return;   // mês já apurado: o SPED traz isso
+  S.transfRod[mes] = true;
+  const somar = notas => {
+    const t = { n: 0, compl: 0, valor: 0, icms: 0, ipi: 0 };
+    for (const v of Object.values(notas || {})) {
+      if (!v || typeof v !== "object" || v.x || v.cancelada) continue;
+      t.n++; if (v.tipo === "compl") t.compl++;
+      t.valor += +v.valor || 0; t.icms += +v.icms || 0; t.ipi += +v.ipi || 0;
+    }
+    return t;
+  };
+  try {
+    const cache = (await get(ref(db, `/impostos_transf/${mes}`)).catch(() => null))?.val();
+    if (cache?._completo && !atual) { S.transf[mes] = somar(cache); S.transfLido[mes] = Date.now(); return; }
+    if (cache) { S.transf[mes] = somar(cache); _pfImpDesenhar(); }
+    for (let i = 0; i < 12; i++) {
+      S.transfProg[mes] = "Lendo as notas de transferência no Bling…"; _pfImpDesenhar();
+      let r = null;
+      try { r = await fetch(`${VERCEL_BACKEND}/api/bling-produtos?action=transf-impostos&mes=${mes}`).then(x => x.json()); } catch (_) {}
+      if (!r?.ok) { await new Promise(ok => setTimeout(ok, 2000)); continue; }
+      S.transf[mes] = somar(r.notas);
+      if (!r.parcial) break;
+    }
+    S.transfLido[mes] = Date.now();
+  } finally {
+    delete S.transfProg[mes]; S.transfRod[mes] = false; _pfImpDesenhar();
+  }
+}
 async function _pfImpCarregar(box) {
+  _pfTransfCarregar(_pfMesSel());
   const S = window._pfImp, mes = _pfMesSel(), atual = mes === _pfImpMes();
   S.lido = S.lido || {}; S.rodandoMes = S.rodandoMes || {};
   if (S.rodandoMes[mes] || (S.lido[mes] && !S.incompleto?.[mes] && (!atual || Date.now() - S.lido[mes] < 5 * 60000))) return;
@@ -20755,16 +20797,81 @@ function _pfImpDesenhar(box) {
   const contas = S.ent === "F" ? ["filial"] : S.ent === "M" ? ["matriz"] : ["filial", "matriz"];
   const mesSel = _pfMesSel(), atual = mesSel === _pfImpMes();
   const rmes = S.resumoMes?.[mesSel];
-  const tot = rmes ? contas.reduce((a, c) => { for (const [f, v] of Object.entries(rmes[c] || {})) a[f] = (a[f] || 0) + (+v || 0); return a; }, { fat: 0, notas: 0, semImp: 0, icms: 0, difal: 0, pis: 0, cofins: 0, ipi: 0 })
-    : _pfSomar(mesSel, contas);
+  const zero = () => ({ fat: 0, notas: 0, semImp: 0, icms: 0, difal: 0, pis: 0, cofins: 0, ipi: 0 });
+  const totDe = cs => rmes ? cs.reduce((a, c) => { for (const [f, v] of Object.entries(rmes[c] || {})) a[f] = (a[f] || 0) + (+v || 0); return a; }, zero()) : _pfSomar(mesSel, cs);
+  const tot = totDe(contas), totC = { filial: totDe(["filial"]), matriz: totDe(["matriz"]) };
   const rs = v => "R$ " + Math.round(v).toLocaleString("pt-BR");
-  const pc = v => tot.fat ? (v / tot.fat * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + "%" : "";
-  const totImp = tot.icms + tot.difal + tot.pis + tot.cofins + tot.ipi;
   const verde = "#34c75980", verm = "#E24B4A55";   // verde do Dashboard (Total hoje)
-  const card = (l, v, s, borda) => `<div style="background:${T.bg3};border:1px solid ${borda};border-radius:10px;padding:10px 14px;"><div style="font-size:11px;color:${T.text3};">${l}</div><div style="font-size:19px;font-weight:600;color:${T.text};margin-top:2px;">${v}</div><div style="font-size:11px;color:${T.text3};margin-top:1px;">${s}</div></div>`;
+  const card = (l, v, s, borda, tracejado) => `<div style="background:${T.bg3};border:1px ${tracejado ? "dashed" : "solid"} ${borda};border-radius:10px;padding:10px 14px;"><div style="font-size:11px;color:${T.text3};">${l}</div><div style="font-size:19px;font-weight:600;color:${T.text};margin-top:2px;">${v}</div><div style="font-size:11px;color:${T.text3};margin-top:1px;">${s}</div></div>`;
   const nomeMes = new Date(mesSel + "-15").toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
+  const nomeCurto = m => new Date(m + "-15").toLocaleDateString("pt-BR", { month: "short", year: "2-digit" }).replace(". de ", "/").replace(".", "");
   const seta = (id, txt, off) => `<button data-pf-mes="${id}" ${off ? "disabled" : ""} aria-label="${id === "-1" ? "Mês anterior" : "Próximo mês"}" style="width:28px;height:28px;border-radius:7px;border:0.5px solid ${T.border2};background:transparent;color:${T.text};font-size:15px;line-height:1;cursor:${off ? "default" : "pointer"};opacity:${off ? ".35" : "1"};font-family:inherit;">${txt}</button>`;
-  const sub = { icms: "ICMS das vendas", difal: "DIFAL e FCP", pis: "PIS das notas", cofins: "COFINS das notas", ipi: "IPI das notas" };
+
+  // ── SPED (apurado pela Resicon) e saldo de créditos do último SPED antes deste mês ──
+  const sped = window._spedDados || {};
+  const spM = sped[mesSel] || {};
+  const fisc = c => spM["fiscal_" + c]?.resumo || null;
+  const contrib = spM.contrib?.resumo || null;
+  const antes = slot => { const m = Object.keys(sped).filter(x => x < mesSel && sped[x]?.[slot]).sort().pop(); return m ? { mes: m, r: sped[m][slot].resumo } : null; };
+  const tr = S.transf?.[mesSel] || null;   // notas de transferência/complementar da Matriz para a Filial
+  const nomeC = { filial: "Filial", matriz: "Matriz" };
+
+  const linhas = {};
+  for (const k of ["icms", "difal", "ipi"]) {
+    let v = 0, apur = 0, prev = 0, partes = [];
+    for (const c of contas) {
+      const f = fisc(c);
+      if (f) {
+        apur++;
+        const x = k === "ipi" ? f.ipi : f[k];
+        v += x?.aPagar || 0;
+        if (k === "difal") partes.push(`${x?.guias || 0} guias`);
+        else if (x && (x.debitos || x.creditos)) partes.push(`${contas.length > 1 ? nomeC[c] + ": " : ""}débitos ${rs(x.debitos)} − créditos ${rs(x.creditos + (x.saldoAnterior || 0))}`);
+      } else {
+        prev++;
+        let bruto = totC[c][k];
+        const trv = c === "matriz" && tr && k !== "difal" ? tr[k] : 0;
+        bruto += trv;
+        const a = k === "difal" ? null : antes("fiscal_" + c);
+        const saldo = a ? ((k === "ipi" ? a.r.ipi?.saldoCredor : a.r.icms?.saldoCredor) || 0) : 0;
+        v += Math.max(0, bruto - saldo);
+        if (trv) partes.push(`${rs(trv)} das transferências`);
+        if (saldo) partes.push(`− saldo ${rs(saldo)} (${nomeCurto(a.mes)})`);
+      }
+    }
+    linhas[k] = { v, apurado: !prev, misto: apur && prev, sub: partes.join(" · ") };
+  }
+  for (const k of ["pis", "cofins"]) {
+    if (contrib) {
+      const x = contrib[k];
+      linhas[k] = { v: x.aPagar, apurado: true, sub: `${contas.length < 2 ? "Matriz + Filial · " : ""}apurado ${rs(x.apurado)} − créditos ${rs(x.creditosUsados)}` };
+    } else {
+      const a = contas.length > 1 ? antes("contrib") : null;
+      const saldo = a ? a.r[k].saldoCredor || 0 : 0;
+      linhas[k] = { v: Math.max(0, tot[k] - saldo), apurado: false, sub: saldo ? `− saldo ${rs(saldo)} (${nomeCurto(a.mes)})` : "" };
+    }
+  }
+  const ordem = ["icms", "difal", "ipi", "pis", "cofins"];
+  const totPagar = ordem.reduce((a, k) => a + linhas[k].v, 0);
+  const nApur = ordem.filter(k => linhas[k].apurado).length;
+  const algumApur = ordem.some(k => linhas[k].apurado || linhas[k].misto);
+  const status = nApur === ordem.length ? "apurado pela Resicon" : algumApur ? "em parte apurado pela Resicon" : "prévia pelas notas · antes dos créditos do mês";
+  const rot = { icms: "ICMS", difal: "DIFAL", ipi: "IPI", pis: "PIS", cofins: "COFINS" };
+  const tag = l => l.apurado ? "apurado" : l.misto ? "em parte apurado" : "prévia";
+
+  // ── Créditos: saldo do SPED deste mês (passa para o seguinte) ou, se ainda não veio, do último SPED antes ──
+  const cred = [];
+  const deOnde = slot => spM[slot] ? { mes: mesSel, r: spM[slot].resumo } : antes(slot);
+  for (const c of contas) {
+    const o = deOnde("fiscal_" + c); if (!o) continue;
+    const quando = `saldo de ${nomeCurto(o.mes)}`;
+    if (o.r.icms?.saldoCredor) cred.push(card(`ICMS ${c === "matriz" ? "Matriz (RS)" : "Filial (SP)"}`, rs(o.r.icms.saldoCredor), `${quando} · ${c === "matriz" ? "só abate o ICMS do RS" : "só abate o ICMS de SP"}`, verde, true));
+    if (o.r.ipi?.saldoCredor) cred.push(card(`IPI ${nomeC[c]}`, rs(o.r.ipi.saldoCredor), quando, verde, true));
+  }
+  const oc = deOnde("contrib");
+  if (oc && (oc.r.pis.saldoCredor || oc.r.cofins.saldoCredor)) cred.push(card("PIS e COFINS", rs(oc.r.pis.saldoCredor + oc.r.cofins.saldoCredor), `saldo de ${nomeCurto(oc.mes)} · PIS ${rs(oc.r.pis.saldoCredor)} · COFINS ${rs(oc.r.cofins.saldoCredor)}`, verde, true));
+  const credTit = "Créditos a usar · saldo do último SPED de cada imposto";
+
   box.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
       <div style="display:flex;align-items:center;gap:8px;">${seta("-1", "‹", false)}
@@ -20776,20 +20883,20 @@ function _pfImpDesenhar(box) {
     </div>
     ${S.prog?.[mesSel] ? `<div style="font-size:12px;color:${T.text2};margin-bottom:8px;">${S.prog[mesSel]}</div>`
       : S.incompleto?.[mesSel] ? `<div style="font-size:12px;color:${T.cAmarelo};margin-bottom:8px;">${S.incompleto[mesSel]} dia(s) ainda incompletos — clique em Atualizar para continuar a leitura.</div>` : ""}
+    ${S.transfProg?.[mesSel] ? `<div style="font-size:12px;color:${T.text2};margin-bottom:8px;">${S.transfProg[mesSel]}</div>` : ""}
     ${card("Faturamento do mês", rs(tot.fat), `${tot.notas} nota${tot.notas === 1 ? "" : "s"} de venda${atual ? " até hoje" : ""}${tot.semImp ? ` · ${tot.semImp} sem o detalhe dos impostos` : ""}`, verde)}
-    <div style="font-size:11px;color:${T.text3};margin:14px 0 6px;">Impostos das notas de venda</div>
+    <div style="font-size:11px;color:${T.text3};margin:14px 0 6px;">Imposto a pagar · ${status}</div>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;">
-      ${["icms", "difal", "pis", "cofins", "ipi"].map(k => card(k === "difal" ? "DIFAL" : k.toUpperCase(), tot[k] ? rs(tot[k]) : "—", `${tot[k] ? pc(tot[k]) + " · " : ""}${sub[k]}`, verm)).join("")}
+      ${ordem.map(k => { const l = linhas[k]; return card(rot[k], l.v ? rs(l.v) : "R$ 0", [tag(l), l.sub].filter(Boolean).join(" · "), verm); }).join("")}
     </div>
     <div style="margin-top:8px;display:flex;justify-content:space-between;align-items:center;background:${T.bg3};border:1px solid ${verm};border-radius:10px;padding:10px 14px;">
-      <div><div style="font-size:11px;color:${T.text3};">Total de impostos</div><div style="font-size:11px;color:${T.text3};">${pc(totImp)} do faturamento · antes dos créditos</div></div>
-      <div style="font-size:19px;font-weight:600;color:${T.text};">${rs(totImp)}</div>
+      <div><div style="font-size:11px;color:${T.text3};">Total a pagar</div><div style="font-size:11px;color:${T.text3};">${tot.fat ? (totPagar / tot.fat * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + "% do faturamento · " : ""}${nApur === ordem.length ? "apurado" : "prévia"}</div></div>
+      <div style="font-size:19px;font-weight:600;color:${T.text};">${rs(totPagar)}</div>
     </div>
-    <div style="font-size:11px;color:${T.text3};margin:14px 0 6px;">Créditos</div>
-    <div style="border:1px dashed ${verde};border-radius:10px;padding:10px 14px;">
-      <div style="font-size:11px;color:${T.text3};">Créditos do mês</div>
-      <div style="font-size:12px;color:${T.text2};margin-top:3px;">Aguardando a definição com a Resicon de qual documento usar. Quando entrar, mostra o crédito de cada tributo e o saldo a pagar.</div>
-    </div>`;
+    ${tr && tr.n && contas.includes("matriz") && !fisc("matriz") ? `<div style="font-size:11px;color:${T.text3};margin-top:6px;">Transferências para a Filial no mês: ${tr.n} nota${tr.n === 1 ? "" : "s"}${tr.compl ? ` (${tr.compl} complementar${tr.compl === 1 ? "" : "es"} de IPI)` : ""} · ICMS ${rs(tr.icms)} · IPI ${rs(tr.ipi)}</div>` : ""}
+    <div style="font-size:11px;color:${T.text3};margin:14px 0 6px;">${credTit}</div>
+    ${cred.length ? `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;">${cred.join("")}</div>`
+      : `<div style="border:1px dashed ${verde};border-radius:10px;padding:10px 14px;"><div style="font-size:12px;color:${T.text2};">Os créditos aparecem quando a Resicon enviar o SPED do mês em Gestão → Apuração (SPED).</div></div>`}`;
   box.querySelectorAll("[data-pf-ent]").forEach(b => b.onclick = () => { S.ent = b.dataset.pfEnt; _pfImpDesenhar(box); _pfDocsDesenhar(); });
   box.querySelectorAll("[data-pf-mes]").forEach(b => b.onclick = () => {
     if (b.disabled) return;
@@ -20798,6 +20905,132 @@ function _pfImpDesenhar(box) {
     S.mesSel = m > _pfImpMes() ? _pfImpMes() : m;
     _pfImpDesenhar(box); _pfDocsDesenhar(); _pfImpCarregar(box);
   });
+}
+
+// Lê um TXT do SPED (EFD ICMS/IPI ou EFD Contribuições) e devolve só o resumo da apuração.
+function _spedLer(txt) {
+  const n = v => { const x = parseFloat(String(v || "").replace(/\./g, "").replace(",", ".")); return isNaN(x) ? 0 : x; };
+  const r2 = v => Math.round(v * 100) / 100;
+  const linhas = String(txt).split(/\r?\n/);
+  let h = null; const reg = {};
+  for (const l of linhas) {
+    if (l.charAt(0) !== "|") continue;
+    const f = l.split("|"), r = f[1];
+    if (r === "9999") break;
+    if (r === "0000") { h = f; continue; }
+    (reg[r] = reg[r] || []).push(f);
+  }
+  if (!h) throw new Error("Não parece um arquivo do SPED (falta o registro 0000).");
+  const dt = s => /^\d{8}$/.test(s || "") ? `${s.slice(4, 8)}-${s.slice(2, 4)}` : null;
+  if (reg.E100 || reg.E110 || reg.E520) {
+    // EFD ICMS/IPI: |0000|COD_VER|COD_FIN|DT_INI|DT_FIN|NOME|CNPJ|...
+    const mes = dt(h[4]), cnpj = String(h[7] || "").replace(/\D/g, "");
+    const e = (reg.E110 || [])[0] || [];
+    const icms = {
+      debitos: r2(n(e[2]) + n(e[4]) + n(e[5])), creditos: r2(n(e[6]) + n(e[8]) + n(e[9])),
+      saldoAnterior: r2(n(e[10])), aPagar: r2(n(e[13]) + n(e[15])), saldoCredor: r2(n(e[14])),
+    };
+    const g316 = reg.E316 || [];
+    const difal = { aPagar: r2(g316.reduce((s, f) => s + n(f[3]), 0)), guias: g316.length };
+    const i = (reg.E520 || [])[0];
+    const ipi = i ? { saldoAnterior: r2(n(i[2])), debitos: r2(n(i[3]) + n(i[5])), creditos: r2(n(i[4]) + n(i[6])), saldoCredor: r2(n(i[7])), aPagar: r2(n(i[8])) } : null;
+    // Parte das transferências para a Filial (CFOP 6152): ICMS pelo C190, IPI pelo E510 (CST 99 = complementar)
+    const icmsTransf = (reg.C190 || []).filter(f => f[3] === "6152").reduce((s, f) => s + n(f[7]), 0);
+    const ipiTransf = (reg.E510 || []).filter(f => f[2] === "6152").reduce((s, f) => s + n(f[6]), 0);
+    if (ipi) ipi.transf = r2(ipiTransf);
+    icms.transf = r2(icmsTransf);
+    return { tipo: "fiscal", mes, cnpj, icms, difal, ipi };
+  }
+  if (reg.M200 || reg.M600 || reg["0110"]) {
+    // EFD Contribuições: |0000|COD_VER|TIPO_ESCRIT|IND_SIT_ESP|NUM_REC_ANT|DT_INI|DT_FIN|NOME|CNPJ|...
+    const mes = dt(h[6]), cnpj = String(h[9] || "").replace(/\D/g, "");
+    const m = (r) => {
+      const f = (reg[r] || [])[0] || [];
+      return { apurado: r2(n(f[2]) + n(f[9])), creditosUsados: r2(n(f[3]) + n(f[4])), aPagar: r2(n(f[13])) };
+    };
+    const saldo = r => r2((reg[r] || []).reduce((s, f) => s + n(f[f.length - 2]), 0));
+    const pis = { ...m("M200"), saldoCredor: saldo("1100") };
+    const cofins = { ...m("M600"), saldoCredor: saldo("1500") };
+    const receita = r2((reg.M210 || []).reduce((s, f) => s + n(f[3]), 0));
+    return { tipo: "contrib", mes, cnpj, pis, cofins, receita };
+  }
+  throw new Error("Arquivo do SPED sem os registros de apuração (E110/E520 ou M200/M600).");
+}
+
+// ═══════════════ Apuração (SPED) — a Resicon sobe os TXT do mês ═══════════════
+// /apuracoes_sped/{AAAA-MM}/{fiscal_matriz|fiscal_filial|contrib} = { resumo, arquivo, enviadoEm, enviadoPor }
+const SPED_SLOTS = [
+  { k: "fiscal_matriz", nome: "SPED Fiscal · Matriz RS", sub: "ICMS, DIFAL e IPI", tipo: "fiscal", cnpj: "40981026000182" },
+  { k: "fiscal_filial", nome: "SPED Fiscal · Filial SP", sub: "ICMS e DIFAL", tipo: "fiscal", cnpj: "40981026000344" },
+  { k: "contrib", nome: "SPED Contribuições", sub: "PIS e COFINS · Matriz e Filial", tipo: "contrib", cnpj: "40981026000182" },
+];
+const _spedMesAnt = () => { const d = new Date(Date.now() - 3 * 3600e3); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - 1); return d.toISOString().slice(0, 7); };
+const _spedMesNome = m => new Date(m + "-15").toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
+window._spedS = window._spedS || { mes: null, box: null, msg: {}, ocupado: null };
+
+function renderApuracaoSped(box) { window._spedS.box = box; _spedDesenhar(); }
+
+function _spedDesenhar() {
+  const S = window._spedS, box = S.box;
+  if (!box || !box.isConnected) return;
+  S.mes = S.mes || _spedMesAnt();
+  const dados = (window._spedDados || {})[S.mes] || {};
+  const rs = v => "R$ " + Number(v || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const esc = v => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  const maxMes = _spedMesAnt();
+  const seta = (d, txt, off) => `<button data-sped-mes="${d}" ${off ? "disabled" : ""} style="width:28px;height:28px;border-radius:7px;border:0.5px solid ${T.border2};background:transparent;color:${T.text};font-size:15px;cursor:${off ? "default" : "pointer"};opacity:${off ? ".35" : "1"};font-family:inherit;">${txt}</button>`;
+  const resumoTxt = (sl, r) => {
+    if (!r) return "";
+    if (sl.tipo === "contrib") return `PIS a pagar ${rs(r.pis.aPagar)} · COFINS a pagar ${rs(r.cofins.aPagar)} · saldo de créditos ${rs(r.pis.saldoCredor + r.cofins.saldoCredor)}`;
+    return `ICMS a pagar ${rs(r.icms.aPagar)} · DIFAL ${rs(r.difal.aPagar)}${r.ipi ? ` · IPI ${rs(r.ipi.aPagar)}` : ""} · saldo credor ICMS ${rs(r.icms.saldoCredor)}`;
+  };
+  box.innerHTML = `
+    <div style="padding:16px 20px;font-family:'Inter',sans-serif;max-width:760px;">
+      <div style="font-size:16px;font-weight:600;color:${T.text};">Apuração (SPED)</div>
+      <div style="font-size:12px;color:${T.text3};margin:2px 0 16px;">Envie os arquivos TXT do SPED de cada mês. O Painel Fiscal passa a mostrar os impostos apurados e os saldos de crédito.</div>
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;">${seta(-1, "‹", false)}<div style="min-width:180px;text-align:center;font-size:14px;font-weight:600;color:${T.text};">${_spedMesNome(S.mes)}</div>${seta(1, "›", S.mes >= maxMes)}</div>
+      <div style="background:${T.bg3};border:0.5px solid ${T.border};border-radius:10px;padding:2px 14px;">
+        ${SPED_SLOTS.map((sl, i) => {
+          const d = dados[sl.k], msg = S.msg[sl.k], ocup = S.ocupado === sl.k;
+          const quando = d ? new Date(d.enviadoEm).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
+          return `<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;${i ? `border-top:0.5px solid ${T.border};` : ""}">
+            <div style="min-width:0;">
+              <div style="font-size:13px;color:${T.text};font-weight:500;">${sl.nome}</div>
+              <div style="font-size:11px;color:${T.text3};margin-top:1px;">${sl.sub}${d ? ` · enviado ${quando}${d.enviadoPor ? " por " + esc(d.enviadoPor) : ""}` : ""}</div>
+              ${d ? `<div style="font-size:11px;color:${T.text2};margin-top:3px;">${resumoTxt(sl, d.resumo)}</div>` : ""}
+              ${msg ? `<div style="font-size:11px;color:${msg.erro ? T.cVermelho : T.text2};margin-top:3px;">${esc(msg.txt)}</div>` : ""}
+            </div>
+            <button data-sped-env="${sl.k}" ${ocup ? "disabled" : ""} style="flex-shrink:0;background:none;border:0.5px solid ${T.border2};border-radius:8px;padding:6px 12px;font-size:12px;color:${T.text};cursor:pointer;font-family:inherit;">${ocup ? "Lendo..." : d ? "Substituir" : "Enviar TXT"}</button>
+          </div>`;
+        }).join("")}
+      </div>
+    </div>`;
+  box.querySelectorAll("[data-sped-mes]").forEach(b => b.onclick = () => {
+    if (b.disabled) return;
+    const d = new Date(S.mes + "-15"); d.setMonth(d.getMonth() + Number(b.dataset.spedMes));
+    S.mes = d.toISOString().slice(0, 7); S.msg = {}; _spedDesenhar();
+  });
+  // o input fica fora do painel: o render() redesenha a aba e não pode perder a escolha do arquivo
+  let inp = document.getElementById("sped-arquivo");
+  if (!inp) { inp = document.createElement("input"); inp.type = "file"; inp.accept = ".txt,text/plain"; inp.id = "sped-arquivo"; inp.style.display = "none"; document.body.appendChild(inp); }
+  box.querySelectorAll("[data-sped-env]").forEach(b => b.onclick = () => { inp.dataset.slot = b.dataset.spedEnv; inp.dataset.mes = S.mes; inp.value = ""; inp.click(); });
+  inp.onchange = async () => {
+    const f = inp.files?.[0], sl = SPED_SLOTS.find(x => x.k === inp.dataset.slot);
+    if (!f || !sl) return;
+    const mes = inp.dataset.mes || S.mes;
+    S.ocupado = sl.k; S.msg[sl.k] = null; _spedDesenhar();
+    inp.value = "";
+    try {
+      const txt = await new Promise((ok, err) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = () => err(new Error("Não deu para ler o arquivo.")); fr.readAsText(f, "ISO-8859-1"); });
+      const r = _spedLer(txt);
+      if (r.tipo !== sl.tipo) throw new Error(sl.tipo === "contrib" ? "Esse arquivo é um SPED Fiscal (ICMS/IPI). Aqui vai o SPED Contribuições." : "Esse arquivo é um SPED Contribuições. Aqui vai o SPED Fiscal (ICMS/IPI).");
+      if (r.cnpj !== sl.cnpj) throw new Error(`Esse arquivo é do CNPJ ${r.cnpj || "?"}. Aqui vai o da ${sl.k === "fiscal_filial" ? "Filial (40981026000344)" : "Matriz (40981026000182)"}.`);
+      if (r.mes !== mes) throw new Error(`Esse arquivo é de ${r.mes ? _spedMesNome(r.mes) : "outro mês"}. Mude o mês acima ou escolha outro arquivo.`);
+      await set(ref(db, `/apuracoes_sped/${mes}/${sl.k}`), { resumo: r, arquivo: f.name, enviadoEm: Date.now(), enviadoPor: currentUser || null });
+      S.msg[sl.k] = { txt: "Arquivo lido e salvo." };
+    } catch (e) { S.msg[sl.k] = { erro: true, txt: e.message || String(e) }; }
+    S.ocupado = null; _spedDesenhar();
+  };
 }
 
 async function renderPainelFiscal(panel) {
@@ -20815,7 +21048,7 @@ async function renderPainelFiscal(panel) {
   const btnRef = document.createElement("button");
   btnRef.textContent = "↻ Atualizar";
   btnRef.style.cssText = `background:none;border:0.5px solid ${T.border};border-radius:8px;padding:6px 14px;font-size:12px;color:${T.text2};cursor:pointer;font-family:inherit;`;
-  btnRef.addEventListener("click", () => { window._pfImp.lido = {}; window._pfImp.forcar = true; panel.querySelector(".pf-container") && renderPainelFiscal(panel); });
+  btnRef.addEventListener("click", () => { window._pfImp.lido = {}; window._pfImp.transfLido = {}; window._pfImp.forcar = true; panel.querySelector(".pf-container") && renderPainelFiscal(panel); });
   header.appendChild(btnRef);
   panel.appendChild(header);
 
