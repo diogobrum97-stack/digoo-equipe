@@ -14243,7 +14243,7 @@ function vendasImpostosCarregar(chaves) {
     }
     const dd = st.dados[k]; if (!dd) continue;
     const imp = st.impostos[k]?.pedidos || {};
-    const falta = st.impostos[k]?.v !== 3 || (dd.vendas || []).some(v => (v.nfs || []).some(n => Number(n.numero) && !imp[n.pedido]));
+    const falta = st.impostos[k]?.v !== 4 || (dd.vendas || []).some(v => (v.nfs || []).some(n => Number(n.numero) && !imp[n.pedido]));
     if (!falta || Date.now() - (st._impBusca[k] || 0) < 10 * 60000) continue;
     st._impBusca[k] = Date.now();
     fetch(`${VERCEL_BACKEND}/api/ml-vendas?action=impostos-dia&conta=${conta}&data=${dia}`).then(r => r.json())
@@ -20669,6 +20669,12 @@ async function _pfImpCarregar(box) {
   S.lido = S.lido || {}; S.rodandoMes = S.rodandoMes || {};
   if (S.rodandoMes[mes] || (S.lido[mes] && !S.incompleto?.[mes] && (!atual || Date.now() - S.lido[mes] < 5 * 60000))) return;
   S.rodandoMes[mes] = true;
+  S.resumoMes = S.resumoMes || {};
+  if (!atual && !S.forcar) {
+    const rm = (await get(ref(db, `/impostos_mes/${mes}`)).catch(() => null))?.val();
+    if (rm?.v === 4) { S.resumoMes[mes] = rm; S.rodandoMes[mes] = false; S.lido[mes] = Date.now(); S.incompleto = { ...(S.incompleto || {}), [mes]: 0 }; _pfImpDesenhar(); return; }
+  }
+  S.forcar = false;
   const hoje = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
   const nDias = atual ? +hoje.slice(8, 10) : new Date(+mes.slice(0, 4), +mes.slice(5, 7), 0).getDate();
   const lista = [];
@@ -20679,7 +20685,7 @@ async function _pfImpCarregar(box) {
     const k = `${conta}|${dia}`;
     try {
       let v = (await get(ref(db, `/vendas_impostos/${conta}/${dia}`))).val();
-      const velho = !v || v.parcial || v.v !== 3 || (dia >= ontem && Date.now() - (v.atualizado_em || 0) > 15 * 60000);
+      const velho = !v || v.parcial || v.v !== 4 || (dia >= ontem && Date.now() - (v.atualizado_em || 0) > 15 * 60000);
       // dia grande volta "parcial" (o backend tem ~35 s por chamada): continua chamando até completar
       for (let t = 0; velho && t < 15; t++) {
         S.prog = S.prog || {}; S.prog[mes] = `Lendo as notas do mês… ${feitos + 1}/${lista.length}`; _pfImpDesenhar();
@@ -20689,25 +20695,26 @@ async function _pfImpCarregar(box) {
         v = r; if (!r.parcial) break;
       }
       if (v) S.dias[k] = v;
-      if (!v || v.parcial || v.v !== 3) incompletos++;
+      if (!v || v.parcial || v.v !== 4) incompletos++;
     } catch (_) { incompletos++; }
     feitos++;
   }
   if (S.prog) delete S.prog[mes];
   S.rodandoMes[mes] = false; S.lido[mes] = Date.now();
   S.incompleto = S.incompleto || {}; S.incompleto[mes] = incompletos;
+  if (!atual && !incompletos) {
+    const rm = { v: 4, atualizado_em: Date.now(), filial: _pfSomar(mes, ["filial"]), matriz: _pfSomar(mes, ["matriz"]) };
+    S.resumoMes[mes] = rm;
+    set(ref(db, `/impostos_mes/${mes}`), rm).catch(() => {});
+  } else delete S.resumoMes[mes];
   _pfImpDesenhar();
 }
-function _pfImpDesenhar(box) {
-  const S = window._pfImp;
-  if (box) S.box = box; else box = S.box;   // o render() recria o painel (às vezes antes de ele entrar na página)
-  if (!box) return;
-  const contas = S.ent === "F" ? ["filial"] : S.ent === "M" ? ["matriz"] : ["filial", "matriz"];
+// Soma das notas de um mês (por conta), a partir dos dias carregados
+function _pfSomar(mes, contas) {
   const tot = { fat: 0, notas: 0, semImp: 0, icms: 0, difal: 0, pis: 0, cofins: 0, ipi: 0 };
-  const mesSel = _pfMesSel(), atual = mesSel === _pfImpMes();
-  for (const [k, v] of Object.entries(S.dias)) {
+  for (const [k, v] of Object.entries(window._pfImp.dias)) {
     const [ct, dia] = k.split("|");
-    if (!contas.includes(ct) || dia.slice(0, 7) !== mesSel) continue;
+    if (!contas.includes(ct) || dia.slice(0, 7) !== mes) continue;
     const vistos = new Set();
     for (const p of Object.values(v.pedidos || {})) {
       if (vistos.has(p.nf)) continue; vistos.add(p.nf);   // pacote: a mesma nota em vários pedidos
@@ -20717,6 +20724,17 @@ function _pfImpDesenhar(box) {
       tot.pis += +p.pis || 0; tot.cofins += +p.cofins || 0; tot.ipi += +p.ipi || 0;
     }
   }
+  return tot;
+}
+function _pfImpDesenhar(box) {
+  const S = window._pfImp;
+  if (box) S.box = box; else box = S.box;   // o render() recria o painel (às vezes antes de ele entrar na página)
+  if (!box) return;
+  const contas = S.ent === "F" ? ["filial"] : S.ent === "M" ? ["matriz"] : ["filial", "matriz"];
+  const mesSel = _pfMesSel(), atual = mesSel === _pfImpMes();
+  const rmes = S.resumoMes?.[mesSel];
+  const tot = rmes ? contas.reduce((a, c) => { for (const [f, v] of Object.entries(rmes[c] || {})) a[f] = (a[f] || 0) + (+v || 0); return a; }, { fat: 0, notas: 0, semImp: 0, icms: 0, difal: 0, pis: 0, cofins: 0, ipi: 0 })
+    : _pfSomar(mesSel, contas);
   const rs = v => "R$ " + Math.round(v).toLocaleString("pt-BR");
   const pc = v => tot.fat ? (v / tot.fat * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + "%" : "";
   const totImp = tot.icms + tot.difal + tot.pis + tot.cofins + tot.ipi;
@@ -20775,7 +20793,7 @@ async function renderPainelFiscal(panel) {
   const btnRef = document.createElement("button");
   btnRef.textContent = "↻ Atualizar";
   btnRef.style.cssText = `background:none;border:0.5px solid ${T.border};border-radius:8px;padding:6px 14px;font-size:12px;color:${T.text2};cursor:pointer;font-family:inherit;`;
-  btnRef.addEventListener("click", () => { window._pfImp.lido = {}; panel.querySelector(".pf-container") && renderPainelFiscal(panel); });
+  btnRef.addEventListener("click", () => { window._pfImp.lido = {}; window._pfImp.forcar = true; panel.querySelector(".pf-container") && renderPainelFiscal(panel); });
   header.appendChild(btnRef);
   panel.appendChild(header);
 
