@@ -20832,6 +20832,18 @@ async function renderPainelFiscal(panel) {
 // Firebase: /{nfse_tomadas|cte_tomados|nfe_tomadas}/{ano}/{mes}/{chave}, gravados pela captura da VPS.
 // A captura ainda guarda só o valor total de cada documento (sem os impostos destacados).
 const PF_CNPJ = { F: "40981026000344", M: "40981026000182" };
+const _pfImpDoc = (k, n) => {
+  const i = n?.impostos; if (!i) return null;
+  if (k === "nfse") return (+i.issRetido || 0) + (+i.irrfRetido || 0) + (+i.pisRetido || 0) + (+i.cofinsRetido || 0) + (+i.csllRetido || 0);
+  return (+i.vICMS || 0) + (+i.vPIS || 0) + (+i.vCOFINS || 0) + (+i.vIPI || 0) + (+i.vST || 0);
+};
+const _pfImpDocTxt = (k, n) => {
+  const i = n?.impostos; if (!i) return "";
+  const f = v => "R$ " + (+v || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const p = k === "nfse" ? [["ISS", i.issRetido], ["IRRF", i.irrfRetido], ["PIS", i.pisRetido], ["COFINS", i.cofinsRetido], ["CSLL", i.csllRetido]]
+    : [["ICMS", i.vICMS], ["ST", i.vST], ["IPI", i.vIPI], ["PIS", i.vPIS], ["COFINS", i.vCOFINS]];
+  return p.filter(([, v]) => +v).map(([l, v]) => `${l} ${f(v)}`).join(" · ");
+};
 const PF_TIPOS = [
   { k: "nfe", nome: "NF-e de compra", quem: "Fornecedor", plural: "fornecedores", nomeDe: n => n.emitenteRazaoSocial || n.fornecedor, valorDe: n => n.valorTotal ?? n.valor },
   { k: "cte", nome: "CT-e de frete", quem: "Transportadora", plural: "transportadoras", nomeDe: n => n.emitenteRazaoSocial || n.fornecedor, valorDe: n => n.valorTotal ?? n.valor },
@@ -20856,9 +20868,11 @@ function _pfDocsDesenhar(box) {
     const docs = _pfDocsDoMes(tp, mes, S.ent);
     const val = docs.reduce((s, n) => s + (+tp.valorDe(n) || 0), 0);
     const emit = new Set(docs.map(n => tp.nomeDe(n))).size;
+    const comImp = docs.filter(n => n.impostos), imp = comImp.reduce((s, n) => s + _pfImpDoc(tp.k, n), 0);
+    const impTxt = comImp.length ? ` · ${rs(imp)} ${tp.k === "nfse" ? "em retenções" : "de crédito possível"}${comImp.length < docs.length ? " (parcial)" : ""}` : "";
     const alerta = tp.k === "cte" && cteParado;
     const sub = alerta ? `<span style="color:${T.cAmarelo};">captura parada${ultCte ? " desde " + ultCte.slice(8, 10) + "/" + ultCte.slice(5, 7) + "/" + ultCte.slice(0, 4) : ""}</span>`
-      : docs.length ? `${emit} ${emit === 1 ? tp.quem.toLowerCase() : tp.plural}` : "nenhum no mês";
+      : docs.length ? `${emit} ${emit === 1 ? tp.quem.toLowerCase() : tp.plural}${impTxt}` : "nenhum no mês";
     return `<div data-pf-doc="${tp.k}" style="cursor:pointer;background:${T.bg3};border:1px solid ${alerta ? T.cAmarelo + "88" : T.border2};border-radius:10px;padding:10px 14px;">
       <div style="display:flex;justify-content:space-between;font-size:11px;color:${T.text3};"><span>${tp.nome}</span><span>${docs.length}</span></div>
       <div style="font-size:19px;font-weight:600;color:${T.text};margin-top:2px;">${docs.length ? rs(val) : "—"}</div>
@@ -20896,18 +20910,19 @@ function _pfDocsModal(k) {
       <div style="background:${T.bg3};border-radius:8px;padding:8px 12px;"><div style="font-size:11px;color:${T.text3};">Documentos</div><div style="font-size:15px;font-weight:600;color:${T.text};">${docs.length}</div></div>
     </div>
     <div style="overflow:auto;padding:0 18px;">
-      <div style="display:grid;grid-template-columns:minmax(0,1fr) 120px;gap:8px;padding:6px 0;font-size:11px;color:${T.text3};border-bottom:0.5px solid ${T.border};"><span>${tp.quem}</span><span style="text-align:right;">Valor</span></div>
-      ${docs.length ? docs.map(n => `<div style="display:grid;grid-template-columns:minmax(0,1fr) 120px;gap:8px;padding:8px 0;border-bottom:0.5px solid ${T.border};font-size:12px;align-items:center;">
+      <div style="display:grid;grid-template-columns:minmax(0,1fr) 110px 110px;gap:8px;padding:6px 0;font-size:11px;color:${T.text3};border-bottom:0.5px solid ${T.border};"><span>${tp.quem}</span><span style="text-align:right;">Valor</span><span style="text-align:right;">${k === "nfse" ? "Retido" : "Imposto"}</span></div>
+      ${docs.length ? docs.map(n => `<div title="${_pfImpDocTxt(k, n)}" style="display:grid;grid-template-columns:minmax(0,1fr) 110px 110px;gap:8px;padding:8px 0;border-bottom:0.5px solid ${T.border};font-size:12px;align-items:center;">
         <div style="min-width:0;"><div style="color:${T.text};font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${String(tp.nomeDe(n) || "—").replace(/</g, "&lt;")}</div>
         <div style="font-size:11px;color:${T.text3};">${n.dataEmissao ? n.dataEmissao.slice(8, 10) + "/" + n.dataEmissao.slice(5, 7) : ""}${n.numero ? " · nº " + String(n.numero).replace(/</g, "&lt;") : ""}</div></div>
-        <span style="text-align:right;color:${T.text};font-variant-numeric:tabular-nums;">${rs(tp.valorDe(n))}</span></div>`).join("")
+        <span style="text-align:right;color:${T.text};font-variant-numeric:tabular-nums;">${rs(tp.valorDe(n))}</span>
+        <span style="text-align:right;color:${n.impostos ? T.text2 : T.text3};font-variant-numeric:tabular-nums;">${n.impostos ? rs(_pfImpDoc(k, n)) : "—"}</span></div>`).join("")
       : `<div style="padding:14px 0;font-size:12px;color:${T.text3};">Nenhum documento no mês.</div>`}
       <div data-pf-hist-t style="margin:12px 0 6px;font-size:12px;color:${T.text2};cursor:pointer;user-select:none;">Ver meses anteriores ›</div>
       <div data-pf-hist style="display:none;margin-bottom:10px;">
         ${hist.map(([m, q, v]) => `<div style="display:grid;grid-template-columns:70px 1fr 120px;gap:8px;padding:6px 0;border-bottom:0.5px solid ${T.border};font-size:12px;color:${T.text2};"><span>${m}</span><span style="color:${T.text3};">${q} doc${q === 1 ? "" : "s"}</span><span style="text-align:right;color:${T.text};font-variant-numeric:tabular-nums;">${q ? rs(v) : "—"}</span></div>`).join("")}
       </div>
     </div>
-    <div style="padding:10px 18px 14px;font-size:11px;color:${T.text3};line-height:1.5;border-top:0.5px solid ${T.border};">${k === "nfse" ? "As retenções (IRRF, PIS, COFINS, CSLL, ISS) ainda não são lidas da nota: a captura guarda só o valor total." : "Os impostos destacados (que podem virar crédito) ainda não são lidos do documento: a captura guarda só o valor total."}</div>
+    <div style="padding:10px 18px 14px;font-size:11px;color:${T.text3};line-height:1.5;border-top:0.5px solid ${T.border};">${k === "nfse" ? "Retido = ISS, IRRF, PIS, COFINS e CSLL descontados do prestador, que a Digoo recolhe." : "Imposto = ICMS, IPI, PIS e COFINS destacados, que podem virar crédito (vale o que a contadora confirmar)."} Passe o mouse na linha para ver cada tributo. Documentos capturados antes de 04/12 mostram "—": a captura passou a ler os impostos só a partir dessa data.</div>
   </div>`;
   document.body.appendChild(ov);
   ov.addEventListener("click", e => { if (e.target === ov || e.target.closest("[data-pf-x]")) ov.remove(); });
