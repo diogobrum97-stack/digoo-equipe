@@ -18799,62 +18799,96 @@ function renderListaPromocoes(container, promocoes, BACKEND, fmtVal, fmtData, to
     return;
   }
 
-  const cards = promocoes.map((p, idx) => {
-    const diasRestantes = p.dias_restantes;
-    const urgente = diasRestantes !== null && diasRestantes <= 3;
-    const atencao = diasRestantes !== null && diasRestantes > 3 && diasRestantes <= 7;
-    const corDias = urgente ? T.cVermelho : atencao ? T.cAmarelo : T.text2;
-    const corBorda = urgente ? T.cVermelho : atencao ? T.cAmarelo : T.border;
-    const TIPOS_PROMO = { SMART: "Automática ML", PRICE_MATCHING: "Preço competitivo", PRICE_MATCHING_MELI_ALL: "Preço competitivo", MARKETPLACE_CAMPAIGN: "Campanha ML", SELLER_CAMPAIGN: "Campanha", DEAL: "Oferta do dia", LIGHTNING: "Relâmpago", DOD: "Oferta do dia", VOLUME: "Desc. por volume", PRE_NEGOTIATED: "Pré-negociada", UNHEALTHY_STOCK: "Estoque parado", PRICE_DISCOUNT: "Desconto" };
+  const _promUltimo = {};
+  const _pFmtN = (n, c = 1) => (Math.round((n || 0) * 10 ** c) / 10 ** c).toLocaleString("pt-BR");
+  const _pFmtD = (iso) => { const d = new Date(iso); return isNaN(d) ? "—" : String(d.getDate()).padStart(2, "0") + "/" + String(d.getMonth() + 1).padStart(2, "0"); };
+  const _pRs = (n) => "R$ " + (Math.abs(n) < 100 ? n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : Math.round(n).toLocaleString("pt-BR"));
+  const _pDias = (n) => { n = Math.max(1, Math.round(n)); return `${n} ${n === 1 ? "dia" : "dias"}`; };
+  const _pRitmo = (t) => t <= 0 ? "nenhuma venda" : t >= 1.5 ? `${_pFmtN(t)} vendas por dia` : Math.round(1 / t) <= 1 ? "1 venda por dia" : `1 venda a cada ${Math.round(1 / t)} dias`;
+
+  // Lista em linhas (uma promoção por linha, ordenável). O detalhe "nessa promo × anterior" abre ao clicar.
+  const PROM_COLS = "minmax(0,2.6fr) 100px 78px 104px 118px 92px 74px 18px";
+  const TIPOS_PROMO = { SMART: "Automática ML", PRICE_MATCHING: "Preço competitivo", PRICE_MATCHING_MELI_ALL: "Preço competitivo", MARKETPLACE_CAMPAIGN: "Campanha ML", SELLER_CAMPAIGN: "Campanha", DEAL: "Oferta do dia", LIGHTNING: "Relâmpago", DOD: "Oferta do dia", VOLUME: "Desc. por volume", PRE_NEGOTIATED: "Pré-negociada", UNHEALTHY_STOCK: "Estoque parado", PRICE_DISCOUNT: "Desconto" };
+  const _promRow = window._promRow = {};   // valores para ordenar: vence, est, vd, luc
+  const linhas = promocoes.map((p, idx) => {
+    const dr = p.dias_restantes;
+    const corDias = dr !== null && dr <= 3 ? T.cVermelho : dr !== null && dr <= 7 ? T.cAmarelo : T.text;
     const tipoTxt = TIPOS_PROMO[p.tipo_promo] || p.nome_promo || p.tipo_promo || "";
-    const labelDias = diasRestantes === null ? `Sem prazo${tipoTxt ? " · " + tipoTxt : ""}` : diasRestantes <= 0 ? "Vencida" : `${diasRestantes}d restantes`;
-    const animBadge = urgente ? "animation:pulse-badge 1s ease-in-out infinite;" : "";
-    const corAcao = urgente ? T.cVermelho : atencao ? T.cAmarelo : T.cAzul;
-
-    return `<div style="background:${T.card};border:0.5px solid ${corBorda};border-radius:12px;overflow:hidden;">
-
-      <!-- Cabeçalho clicável -->
-      <div style="padding:18px;cursor:pointer;"
-        onclick="window._abrirPainelPromo('${p.item_id}','${idx}')">
-
-        <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px;">
-          <div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1;">
-            <img src="${p.thumbnail||''}" style="width:40px;height:40px;border-radius:8px;object-fit:contain;background:${T.bg3};flex-shrink:0;" onerror="this.style.display='none'">
-            <div style="min-width:0;">
-              <div style="font-size:13px;font-weight:500;color:${T.text};overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${p.titulo}</div>
-              <div style="font-size:11px;color:${T.text2};margin-top:2px;">${p.desconto_pct}% de desconto · ${p.sku||p.item_id}</div>
-            </div>
+    const est = typeof p.estoque === "number" ? p.estoque : null;
+    const mat = window._ofMatrizDisp ? window._ofMatrizDisp(p.sku) : null;
+    _promRow[idx] = { vence: dr === null ? 9999 : dr, est: est ?? 99999, vd: -1, luc: -1e9, nome: (p.titulo || "").toLowerCase() };
+    const num = "text-align:right;font-variant-numeric:tabular-nums;";
+    return `<div class="prom-lin" data-prom-idx="${idx}" style="border-top:0.5px solid ${T.border};">
+      <div class="prom-row" onclick="window._promToggle(${idx})" style="display:grid;grid-template-columns:${PROM_COLS};gap:10px;align-items:center;padding:10px 14px;cursor:pointer;">
+        <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+          <img src="${p.thumbnail || ""}" style="width:34px;height:34px;border-radius:7px;object-fit:contain;background:${T.bg3};flex-shrink:0;" onerror="this.style.display='none'">
+          <div style="min-width:0;">
+            <div style="font-size:12px;font-weight:500;color:${T.text};overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${p.titulo}</div>
+            <div style="font-size:11px;color:${T.text3};overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${p.sku || p.item_id}${tipoTxt ? " · " + tipoTxt : ""}</div>
+            <div id="prom-aviso-${idx}" style="font-size:11px;color:${T.cAmarelo};overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></div>
           </div>
-          <span style="font-size:11px;font-weight:600;color:${corDias};background:${corDias}18;border-radius:4px;padding:3px 10px;white-space:nowrap;margin-left:10px;flex-shrink:0;${animBadge}">${labelDias}</span>
         </div>
-
-        <!-- 4 métricas -->
-        <div class="m-prom-met" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;">
-          <div style="background:${T.bg3};border-radius:8px;padding:10px;">
-            <div style="font-size:10px;color:${T.text2};">Preço com desc.</div>
-            <div style="font-size:14px;font-weight:600;color:${T.text};margin-top:3px;">${fmtVal(_pPreco(p))}</div>
-            <div style="font-size:10px;color:${T.text2};text-decoration:line-through;">${fmtVal(p.preco_original)}</div>
-          </div>
-          <div style="background:${T.bg3};border-radius:8px;padding:10px;">
-            <div style="font-size:10px;color:${T.text2};">Vence em</div>
-            <div style="font-size:14px;font-weight:600;color:${corDias};margin-top:3px;">${diasRestantes !== null ? (diasRestantes <= 0 ? "Vencida" : diasRestantes+"d") : "Sem prazo"}</div>
-            <div style="font-size:10px;color:${T.text2};">${p.finish_date ? fmtData(p.finish_date) : "o ML não informa"}</div>
-          </div>
-          <div style="background:${T.bg3};border-radius:8px;padding:10px;">
-            <div style="font-size:10px;color:${T.text2};">Início</div>
-            <div style="font-size:14px;font-weight:600;color:${T.text};margin-top:3px;">${p.start_date ? fmtData(p.start_date) : "—"}</div>
-            <div style="font-size:10px;color:${T.text2};">da promoção</div>
-          </div>
-          <div id="prom-ant-${idx}" class="m-prom-ant" style="grid-column:1 / -1;background:${T.bg3};border-radius:8px;padding:12px;">
-            <div style="font-size:11px;color:${T.text2};">Comparando com a promo anterior...</div>
-          </div>
+        <div class="prom-c-preco" style="${num}"><div style="font-size:12px;font-weight:600;color:${T.text};">${fmtVal(_pPreco(p))}</div><div style="font-size:11px;color:${T.text3};">${p.desconto_pct}% · <span style="text-decoration:line-through;">${fmtVal(p.preco_original)}</span></div></div>
+        <div style="${num}"><div style="font-size:12px;font-weight:600;color:${corDias};">${dr === null ? "—" : dr <= 0 ? "Vencida" : dr + "d"}</div><div style="font-size:11px;color:${T.text3};">${p.finish_date ? _pFmtD(p.finish_date) : "sem prazo"}</div></div>
+        <div class="prom-c-vd" id="prom-vd-${idx}" style="${num}font-size:11px;color:${T.text3};">…</div>
+        <div id="prom-luc-${idx}" style="${num}font-size:11px;color:${T.text3};">…</div>
+        <div id="prom-est-${idx}" style="${num}"><div style="font-size:12px;font-weight:600;color:${T.text};">${est ?? "—"}</div><div style="font-size:11px;color:${T.text3};">Full</div></div>
+        <div class="prom-c-mat" style="${num}"><div style="font-size:12px;color:${T.text2};">${mat == null ? "—" : mat}</div><div style="font-size:11px;color:${T.text3};">Matriz</div></div>
+        <div id="prom-chev-${idx}" style="color:${T.text3};font-size:12px;text-align:center;">›</div>
+      </div>
+      <div id="prom-det-${idx}" style="display:none;padding:0 14px 12px;">
+        <div id="prom-ant-${idx}" class="m-prom-ant" style="background:${T.bg3};border-radius:8px;padding:12px;">
+          <div style="font-size:11px;color:${T.text2};">Comparando com a promo anterior...</div>
         </div>
       </div>
-
     </div>`;
   }).join("");
 
-  container.innerHTML = `<div class="m-prom-lista" style="display:grid;grid-template-columns:repeat(4,1fr);gap:14px;">${cards}</div>`;
+  const th = (k, txt, al) => `<span ${k ? `data-prom-ord="${k}"` : ""} style="text-align:${al || "right"};${k ? "cursor:pointer;user-select:none;" : ""}">${txt}${k ? `<span data-prom-seta="${k}" style="margin-left:3px;"></span>` : ""}</span>`;
+  container.innerHTML = `<div style="background:${T.card};border:0.5px solid ${T.border};border-radius:12px;overflow:hidden;">
+    <div class="prom-row prom-head" style="display:grid;grid-template-columns:${PROM_COLS};gap:10px;padding:9px 14px;font-size:11px;color:${T.text3};background:${T.bg2};">
+      ${th("nome", "Produto", "left")}<span class="prom-c-preco" style="text-align:right;">Preço</span>${th("vence", "Vence")}<span class="prom-c-vd" style="display:contents;">${th("vd", "Vendas/dia")}</span>${th("luc", "Lucro/dia")}${th("est", "Estoque")}<span class="prom-c-mat" style="text-align:right;">Matriz</span><span></span>
+    </div>
+    <div class="m-prom-lista" id="prom-linhas">${linhas}</div></div>`;
+  if (!document.getElementById("prom-lin-css")) {
+    const st = document.createElement("style"); st.id = "prom-lin-css";
+    st.textContent = `.prom-row:not(.prom-head):hover{background:${T.isLight ? "rgba(0,0,0,.025)" : "rgba(255,255,255,.03)"}}
+      @media(max-width:760px){.prom-row{grid-template-columns:minmax(0,1fr) 54px 72px 58px 14px !important}.prom-c-preco,.prom-c-vd,.prom-c-mat{display:none !important}}`;
+    document.head.appendChild(st);
+  }
+  // Abre/fecha o detalhe da linha
+  window._promToggle = (idx) => {
+    const d = document.getElementById(`prom-det-${idx}`), ch = document.getElementById(`prom-chev-${idx}`);
+    if (!d) return;
+    const abrir = d.style.display === "none";
+    d.style.display = abrir ? "block" : "none";
+    if (ch) ch.textContent = abrir ? "⌄" : "›";
+  };
+  // Ordenação por coluna (padrão: vence primeiro)
+  const ordenar = () => {
+    const o = window._promOrd || (window._promOrd = { k: "vence", d: 1 });
+    const box = document.getElementById("prom-linhas"); if (!box) return;
+    const els = [...box.children];
+    els.sort((a, b) => {
+      const x = _promRow[a.dataset.promIdx]?.[o.k], y = _promRow[b.dataset.promIdx]?.[o.k];
+      return (typeof x === "string" ? x.localeCompare(y) : (x ?? 0) - (y ?? 0)) * o.d;
+    }).forEach(e => box.appendChild(e));
+    container.querySelectorAll("[data-prom-seta]").forEach(s => { s.textContent = s.dataset.promSeta === o.k ? (o.d > 0 ? "↑" : "↓") : ""; });
+  };
+  window._promOrdenar = ordenar;
+  container.querySelectorAll("[data-prom-ord]").forEach(e => e.onclick = () => {
+    const k = e.dataset.promOrd, o = window._promOrd || { k: "vence", d: 1 };
+    window._promOrd = o.k === k ? { k, d: -o.d } : { k, d: k === "luc" || k === "vd" ? -1 : 1 };
+    ordenar();
+  });
+  ordenar();
+  // Matriz ainda carregando: redesenha a coluna quando chegar
+  if (window._ofMatrizDisp && promocoes.some(p => window._ofMatrizDisp(p.sku) == null)) setTimeout(() => {
+    promocoes.forEach((p, idx) => {
+      const m = window._ofMatrizDisp(p.sku), el = document.querySelector(`[data-prom-idx="${idx}"] .prom-c-mat div`);
+      if (el && m != null) el.textContent = m;
+    });
+  }, 2500);
 
   // Buscar tendências do Firebase e dispara atualização em background
   (async () => {
@@ -18921,12 +18955,6 @@ function renderListaPromocoes(container, promocoes, BACKEND, fmtVal, fmtData, to
     return "";
   }
 
-  const _promUltimo = {};
-  const _pFmtN = (n, c = 1) => (Math.round((n || 0) * 10 ** c) / 10 ** c).toLocaleString("pt-BR");
-  const _pFmtD = (iso) => { const d = new Date(iso); return isNaN(d) ? "—" : String(d.getDate()).padStart(2, "0") + "/" + String(d.getMonth() + 1).padStart(2, "0"); };
-  const _pRs = (n) => "R$ " + (Math.abs(n) < 100 ? n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : Math.round(n).toLocaleString("pt-BR"));
-  const _pDias = (n) => { n = Math.max(1, Math.round(n)); return `${n} ${n === 1 ? "dia" : "dias"}`; };
-  const _pRitmo = (t) => t <= 0 ? "nenhuma venda" : t >= 1.5 ? `${_pFmtN(t)} vendas por dia` : Math.round(1 / t) <= 1 ? "1 venda por dia" : `1 venda a cada ${Math.round(1 / t)} dias`;
 
   // Todos os números da comparação, usados pelo card e pela análise
   function _promCalc(idx, v) {
@@ -19008,11 +19036,38 @@ function renderListaPromocoes(container, promocoes, BACKEND, fmtVal, fmtData, to
     }
     const aberto = !!document.getElementById(`prom-drawer-${idx}`);   // análise aberta no painel lateral
     const aviso = _pAvisoAtiva(p);
+    // Colunas da linha: vendas/dia (com a variação), lucro/dia (diferença pra antes), estoque e quanto dura
+    {
+      const R = _promRow[idx] || (_promRow[idx] = {});
+      const elVd = document.getElementById(`prom-vd-${idx}`), elL = document.getElementById(`prom-luc-${idx}`), elE = document.getElementById(`prom-est-${idx}`), elA = document.getElementById(`prom-aviso-${idx}`);
+      const pctTxt = v.aguardando || c.pct === null ? "" : (() => { const q = Math.round(c.pct), cor = c.poucas ? T.text3 : q >= 10 ? T.cVerde : q <= -10 ? T.cVermelho : T.text3; return ` <span style="color:${cor};">${q >= 10 ? "↑" : q <= -10 ? "↓" : "→"}${q > 300 ? _pFmtN(c.taxaA / c.taxaB, 0) + "x" : Math.abs(q) + "%"}</span>`; })();
+      if (elVd) elVd.innerHTML = `<div style="font-size:12px;font-weight:600;color:${T.text};">${_pFmtN(c.taxaA)}${pctTxt}</div><div style="font-size:11px;color:${T.text3};">${ant && !c.poucasAnt ? `antes ${_pFmtN(c.taxaB)}` : `${c.vendasA} em ${_pDias(c.diasA)}`}</div>`;
+      R.vd = c.taxaA;
+      if (elL) {
+        if (v.aguardando || !c.lucro || c.lucro.lp == null || c.poucas) {
+          elL.innerHTML = `<div style="font-size:12px;color:${T.text3};">—</div><div style="font-size:11px;color:${T.text3};">${v.aguardando ? "a partir do 3º dia" : c.lucro ? `${_pRs(c.lucro.diaA)}/dia` : "sem comparação"}</div>`;
+          R.luc = -1e9;
+        } else {
+          const dif = c.lucro.diaA - c.lucro.diaB, igual = Math.abs(c.lucro.lp) < 10;
+          elL.innerHTML = `<div style="font-size:12px;font-weight:600;color:${igual ? T.text2 : dif > 0 ? T.cVerde : T.cVermelho};">${igual ? "igual" : `${dif > 0 ? "+" : "−"}${_pRs(Math.abs(dif))}`}</div><div style="font-size:11px;color:${T.text3};">${_pRs(c.lucro.diaA)}/dia</div>`;
+          R.luc = dif;
+        }
+      }
+      if (elE && c.estoque != null) {
+        const dura = c.taxaA > 0 ? c.estoque / c.taxaA : null;
+        const dr = p.dias_restantes, curto = dura != null && dr != null && dr > 0 && dura < dr;
+        elE.innerHTML = `<div style="font-size:12px;font-weight:600;color:${curto ? T.cAmarelo : T.text};">${c.estoque}</div><div style="font-size:11px;color:${curto ? T.cAmarelo : T.text3};">${dura == null ? "Full" : `~${Math.max(1, Math.round(dura))}d`}</div>`;
+        if (curto) elE.title = `Estoque do Full acaba em ~${Math.round(dura)} dias, antes da promoção vencer (${dr} dias)`;
+      }
+      if (elA) elA.textContent = aviso || "";
+      if (window._promOrdT) clearTimeout(window._promOrdT);
+      window._promOrdT = setTimeout(() => window._promOrdenar?.(), 300);
+    }
     box.innerHTML = `<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));">${esquerda}${direita}</div>
       ${aviso ? `<div style="margin-top:10px;font-size:11px;color:${T.cAmarelo};line-height:1.5;">${aviso}</div>` : ""}
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:12px;padding:8px 12px;background:${T.card};border-radius:8px;">
         <span style="font-size:12px;color:${T.text};">${resumo}</span>
-        <span id="prom-btn-analise-${idx}" style="font-size:11px;color:${T.text2};border:0.5px solid ${T.border};border-radius:6px;padding:5px 10px;white-space:nowrap;">Ver análise</span>
+        <span id="prom-btn-analise-${idx}" onclick="event.stopPropagation();window._abrirPainelPromo('${p.item_id}','${idx}')" style="font-size:11px;color:${T.text2};border:0.5px solid ${T.border};border-radius:6px;padding:5px 10px;white-space:nowrap;cursor:pointer;">Ver análise</span>
       </div>`;
     if (aberto) _renderAnalisePromo(idx);
   }
@@ -19352,7 +19407,7 @@ function renderListaPromocoes(container, promocoes, BACKEND, fmtVal, fmtData, to
     const pn = document.getElementById("prom-painel"), vu = document.getElementById("prom-painel-veu");
     if (pn) { pn.style.transform = "translateX(102%)"; setTimeout(() => { if (pn.style.transform !== "translateX(0px)") pn.innerHTML = ""; }, 220); }
     if (vu) vu.style.display = "none";
-    document.querySelectorAll(".m-prom-lista > div").forEach(c => c.style.outline = "");
+    document.querySelectorAll(".m-prom-lista > div").forEach(c => c.style.background = "");
   };
   window._abrirPainelPromo = function(itemId, idx) {
     if (document.getElementById(`prom-drawer-${idx}`)) return window._fecharPainelPromo();   // tocou no mesmo card: fecha
@@ -19377,7 +19432,7 @@ function renderListaPromocoes(container, promocoes, BACKEND, fmtVal, fmtData, to
         <button onclick="window._fecharPainelPromo()" aria-label="Fechar" style="font-size:14px;line-height:1;padding:6px 9px;border-radius:6px;border:0.5px solid ${T.border};background:transparent;color:${T.text2};cursor:pointer;">✕</button>
       </div>
       <div id="prom-drawer-${idx}" style="display:block;"><div style="padding:16px;font-size:11px;color:${T.text2};">Carregando análise...</div></div>`;
-    document.querySelectorAll(".m-prom-lista > div").forEach((c, i) => c.style.outline = i === +idx ? `1px solid ${T.text2}` : "");
+    document.querySelectorAll(".m-prom-lista > div").forEach(c => c.style.background = c.dataset.promIdx === String(idx) ? T.bg3 : "");
     vu.style.display = "block";
     requestAnimationFrame(() => { pn.style.transform = "translateX(0px)"; });
     window._loadPromDrawer(itemId, idx);
