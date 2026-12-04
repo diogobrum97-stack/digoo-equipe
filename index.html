@@ -14407,8 +14407,8 @@ function renderVendasML(container) {
   const mob = window.innerWidth < 768;
   const nm = v => v == null ? "—" : (mob && Math.abs(v) >= 1000 ? Math.round(v).toLocaleString("pt-BR") : n2(v));
   // a tabela é a conta: Venda − Tarifa − Frete − Custo − Impostos = Margem (o líquido do MP fica no card e no detalhe)
-  const COLS = ["Venda", "Tarifa", "Frete", "Custo", "Impostos", "Contribuição", "Margem"];
-  const cabec = (cols, primeira = "Produto") => `<thead><tr>${mob ? "" : `<th>${primeira}</th>`}${cols.map(c => c === "Nota fiscal" ? `<th class="vml-nfcol">${c}</th>` : `<th>${mob && c === "Líquido" ? "Líq." : c}${c === "Contribuição" || c === "Margem" ? `<span class="vml-q" data-vml-ajuda title="O que é">?</span>` : ""}</th>`).join("")}</tr></thead>`;
+  const COLS = ["Venda", "Tarifa", "Frete", "Custo", "Impostos", "Contribuição", "MC %"];
+  const cabec = (cols, primeira = "Produto") => `<thead><tr>${mob ? "" : `<th>${primeira}</th>`}${cols.map(c => c === "Nota fiscal" ? `<th class="vml-nfcol">${c}</th>` : `<th>${mob && c === "Líquido" ? "Líq." : c}${c === "Contribuição" || c === "MC %" ? `<span class="vml-q" data-vml-ajuda title="O que é">?</span>` : ""}</th>`).join("")}</tr></thead>`;
   // monta a(s) linha(s): prod = célula do produto, nums = células dos números
   const linha = (prod, nums, attrs = "", cls = "") => mob
     ? `<tr class="vml-m1 ${cls}" ${attrs}><td colspan="${nums.length}">${prod}</td></tr><tr class="vml-m2 ${cls}" ${attrs}>${nums.join("")}</tr>`
@@ -14731,7 +14731,7 @@ function renderVendasML(container) {
         ${libs.length > 1 ? `<span class="vml-libr">total <b style="color:${T.text}">R$ ${n2(libTot)}</b></span>` : ""}</div>` : ""}
     </div>
     ${corpo}
-    ${vendas.length && st.visao !== "exc" ? `<div class="vml-sk" style="margin-top:6px">Contribuição = venda − tarifa − frete − custo − impostos da nota (Filial: com o crédito de 4% da transferência) · Margem = contribuição ÷ venda · sem nota ainda, mostra o valor antes dos impostos · selo verde a partir de 25% · toque na venda para ver o detalhe</div>` : ""}
+    ${vendas.length && st.visao !== "exc" ? `<div class="vml-sk" style="margin-top:6px">Contribuição = venda − tarifa − frete − custo − impostos da nota (Filial: com o crédito de 4% da transferência) · MC % = contribuição ÷ venda · sem nota ainda, mostra o valor antes dos impostos · selo verde a partir de 25% · toque na venda para ver o detalhe</div>` : ""}
   </div>`;
   // morph num miolo próprio (o morph sincroniza os atributos do alvo — não pode ser o container)
   let raiz = container._vmlRaiz;
@@ -14750,9 +14750,9 @@ function renderVendasML(container) {
         e.stopPropagation();
         document.querySelector(".vml-ajuda")?.remove();
         const box = document.createElement("div"); box.className = "vml-ajuda";
-        box.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;"><b style="font-size:13px;">Contribuição e margem</b><span data-vml-ajuda-x style="cursor:pointer;color:${T.text3};font-size:14px;">✕</span></div>
+        box.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;"><b style="font-size:13px;">Contribuição e MC %</b><span data-vml-ajuda-x style="cursor:pointer;color:${T.text3};font-size:14px;">✕</span></div>
           <div><b>Contribuição</b> é o que cada venda deixa depois de todos os custos que vêm junto com ela: venda − tarifa − frete − custo do produto − impostos da nota (na Filial, já com o crédito de 4% da transferência).</div>
-          <div style="margin-top:6px;"><b>Margem</b> é a contribuição em % da venda. Verde a partir de 25%.</div>
+          <div style="margin-top:6px;"><b>MC %</b> (margem de contribuição) é a contribuição em % da venda. Verde a partir de 25%.</div>
           <div style="margin-top:6px;">É o que sobra para pagar os custos fixos (aluguel, salários, contador, sistemas). Ainda não inclui o Ads. Venda sem nota emitida mostra o valor antes dos impostos.</div>`;
         document.body.appendChild(box);
         const r = aj.getBoundingClientRect();
