@@ -14243,7 +14243,7 @@ function vendasImpostosCarregar(chaves) {
     }
     const dd = st.dados[k]; if (!dd) continue;
     const imp = st.impostos[k]?.pedidos || {};
-    const falta = (dd.vendas || []).some(v => (v.nfs || []).some(n => Number(n.numero) && !imp[n.pedido]));
+    const falta = st.impostos[k]?.v !== 2 || (dd.vendas || []).some(v => (v.nfs || []).some(n => Number(n.numero) && !imp[n.pedido]));
     if (!falta || Date.now() - (st._impBusca[k] || 0) < 10 * 60000) continue;
     st._impBusca[k] = Date.now();
     fetch(`${VERCEL_BACKEND}/api/ml-vendas?action=impostos-dia&conta=${conta}&data=${dia}`).then(r => r.json())
@@ -14322,7 +14322,7 @@ function renderVendasML(container) {
     if (v.status === "cancelada") return { ...v, imp: null, margemLiq: null };
     const tab = st.impostos?.[`${v.conta}|${v._dia}`]?.pedidos || {};
     const ped = (v.pedidos || []).map(String);
-    if (!ped.length || !ped.every(p => tab[p])) return { ...v, imp: null, margemLiq: null };
+    if (!ped.length || !ped.every(p => tab[p] && !tab[p].semImp)) return { ...v, imp: null, margemLiq: null };
     const vistos = new Set(), uni = ped.filter(p => { const n = tab[p].nf || p; if (vistos.has(n)) return false; vistos.add(n); return true; });
     const s = f => uni.reduce((a, p) => a + (Number(tab[p][f]) || 0), 0);
     const imp = { icms: s("icms"), difal: s("difal") + s("fcp"), st: s("st"), ipi: s("ipi"), pis: s("pis"), cofins: s("cofins") };
@@ -20675,7 +20675,7 @@ async function _pfImpCarregar(box) {
     const k = `${conta}|${dia}`;
     try {
       let v = (await get(ref(db, `/vendas_impostos/${conta}/${dia}`))).val();
-      const velho = !v || v.parcial || (dia >= new Date(Date.now() - 27 * 3600e3).toISOString().slice(0, 10) && Date.now() - (v.atualizado_em || 0) > 15 * 60000);
+      const velho = !v || v.parcial || v.v !== 2 || (dia >= new Date(Date.now() - 27 * 3600e3).toISOString().slice(0, 10) && Date.now() - (v.atualizado_em || 0) > 15 * 60000);
       for (let t = 0; velho && t < 4; t++) {
         S.prog = `Lendo as notas do mês… ${feitos + 1}/${lista.length}`; _pfImpDesenhar(box);
         const r = await fetch(`${VERCEL_BACKEND}/api/ml-vendas?action=impostos-dia&conta=${conta}&data=${dia}${v?.parcial ? "&montar=1" : ""}`).then(x => x.json());
@@ -20694,13 +20694,14 @@ function _pfImpDesenhar(box) {
   if (!box) return;
   const S = window._pfImp;
   const contas = S.ent === "F" ? ["filial"] : S.ent === "M" ? ["matriz"] : ["filial", "matriz"];
-  const tot = { fat: 0, notas: 0, icms: 0, difal: 0, pis: 0, cofins: 0, ipi: 0 };
+  const tot = { fat: 0, notas: 0, semImp: 0, icms: 0, difal: 0, pis: 0, cofins: 0, ipi: 0 };
   for (const [k, v] of Object.entries(S.dias)) {
     if (!contas.includes(k.split("|")[0])) continue;
     const vistos = new Set();
     for (const p of Object.values(v.pedidos || {})) {
       if (vistos.has(p.nf)) continue; vistos.add(p.nf);   // pacote: a mesma nota em vários pedidos
       tot.notas++; tot.fat += +p.valor || 0;
+      if (p.semImp) { tot.semImp++; continue; }
       tot.icms += (+p.icms || 0) + (+p.st || 0); tot.difal += (+p.difal || 0) + (+p.fcp || 0);
       tot.pis += +p.pis || 0; tot.cofins += +p.cofins || 0; tot.ipi += +p.ipi || 0;
     }
@@ -20720,7 +20721,7 @@ function _pfImpDesenhar(box) {
       </div>
     </div>
     ${S.prog ? `<div style="font-size:12px;color:${T.text2};margin-bottom:8px;">${S.prog}</div>` : ""}
-    ${card("Faturamento do mês", rs(tot.fat), `${tot.notas} nota${tot.notas === 1 ? "" : "s"} de venda até hoje`, verde)}
+    ${card("Faturamento do mês", rs(tot.fat), `${tot.notas} nota${tot.notas === 1 ? "" : "s"} de venda até hoje${tot.semImp ? ` · ${tot.semImp} sem o detalhe dos impostos` : ""}`, verde)}
     <div style="font-size:11px;color:${T.text3};margin:14px 0 6px;">Impostos das notas de venda</div>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;">
       ${["icms", "difal", "pis", "cofins", "ipi"].map(k => card(k === "difal" ? "DIFAL" : k.toUpperCase(), tot[k] ? rs(tot[k]) : "—", `${tot[k] ? pc(tot[k]) + " · " : ""}${sub[k]}`, verm)).join("")}
