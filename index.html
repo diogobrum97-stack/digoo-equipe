@@ -14243,7 +14243,7 @@ function vendasImpostosCarregar(chaves) {
     }
     const dd = st.dados[k]; if (!dd) continue;
     const imp = st.impostos[k]?.pedidos || {};
-    const falta = st.impostos[k]?.v !== 2 || (dd.vendas || []).some(v => (v.nfs || []).some(n => Number(n.numero) && !imp[n.pedido]));
+    const falta = st.impostos[k]?.v !== 3 || (dd.vendas || []).some(v => (v.nfs || []).some(n => Number(n.numero) && !imp[n.pedido]));
     if (!falta || Date.now() - (st._impBusca[k] || 0) < 10 * 60000) continue;
     st._impBusca[k] = Date.now();
     fetch(`${VERCEL_BACKEND}/api/ml-vendas?action=impostos-dia&conta=${conta}&data=${dia}`).then(r => r.json())
@@ -20679,7 +20679,7 @@ async function _pfImpCarregar(box) {
     const k = `${conta}|${dia}`;
     try {
       let v = (await get(ref(db, `/vendas_impostos/${conta}/${dia}`))).val();
-      const velho = !v || v.parcial || v.v !== 2 || (dia >= ontem && Date.now() - (v.atualizado_em || 0) > 15 * 60000);
+      const velho = !v || v.parcial || v.v !== 3 || (dia >= ontem && Date.now() - (v.atualizado_em || 0) > 15 * 60000);
       // dia grande volta "parcial" (o backend tem ~35 s por chamada): continua chamando até completar
       for (let t = 0; velho && t < 15; t++) {
         S.prog = S.prog || {}; S.prog[mes] = `Lendo as notas do mês… ${feitos + 1}/${lista.length}`; _pfImpDesenhar();
@@ -20689,7 +20689,7 @@ async function _pfImpCarregar(box) {
         v = r; if (!r.parcial) break;
       }
       if (v) S.dias[k] = v;
-      if (!v || v.parcial || v.v !== 2) incompletos++;
+      if (!v || v.parcial || v.v !== 3) incompletos++;
     } catch (_) { incompletos++; }
     feitos++;
   }
