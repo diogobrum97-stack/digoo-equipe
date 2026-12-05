@@ -20957,58 +20957,59 @@ function _pfImpDesenhar(box) {
     return cardP(rot[k], stTxt(l), rs(l.v), rows, verm, !l.apurado, dica);
   };
 
-  // ── Créditos: dois cards (ICMS e PIS/COFINS), cada um com uma tabelinha por conta/imposto:
-  // tinha no início · entrou no mês · usou · sobra. Coluna sem SPED: só o início (oficial ou estimado).
+  // ── Créditos: um card por tipo (ICMS de cada conta, IPI se houver, PIS/COFINS), com a história do mês:
+  // tinha no início + entrou no mês − usou = sobra para o mês seguinte. Sem SPED do mês: só o início (oficial ou estimado).
+  const nomeMesCap = m => { const t = nomeMesSo(m); return t.charAt(0).toUpperCase() + t.slice(1); };
   const prox = nomeMesSo(mesMais(mesSel, 1));
-  const colFiscal = (c, k) => {
-    const f = fisc(c);
-    if (f) {
-      const x = k === "ipi" ? f.ipi : f.icms;
-      if (!x) return null;
-      const ini = x.saldoAnterior || 0, novos = x.creditos || 0, sobra = x.saldoCredor || 0;
-      return { apur: true, ini, novos, usou: Math.max(0, ini + novos - sobra), sobra };
-    }
-    const s2 = saldoFiscal(c, k, mesSel);
-    return { apur: false, ini: s2 ? s2.v : null, est: !!(s2 && !s2.oficial) };
-  };
-  const credCard = (titulo, cols) => {
-    // cols: [{ nome, apur, ini, novos, usou, sobra, est }]
-    const apurTodas = cols.every(x => x.apur), algum = cols.some(x => x.apur);
-    const st = apurTodas ? "apurado" : algum ? "em parte apurado" : atual ? "estimativa" : "aguardando Resicon";
-    const valor = apurTodas ? cols.reduce((a, x) => a + x.sobra, 0) : algum ? cols.filter(x => x.apur).reduce((a, x) => a + x.sobra, 0) : cols.some(x => x.ini != null) ? cols.reduce((a, x) => a + (x.ini || 0), 0) : null;
-    const sub = apurTodas ? `sobra para ${prox}` : algum ? `sobra para ${prox} · só o que já foi apurado` : valor != null ? `disponível no início do mês${cols.some(x => x.est) ? " · estimado" : ""}` : (atual ? "aparece com o SPED do mês anterior" : "aguardando o SPED do mês");
-    const cel = (x, campo) => {
-      if (x.apur) { const v = x[campo]; return campo === "novos" ? (v ? "+ " : "") + n0(v) : campo === "usou" ? (v ? "− " : "") + n0(v) : n0(v); }
-      if (campo === "ini") return x.ini == null ? "—" : n0(x.ini) + (x.est ? "*" : "");
-      return campo === "sobra" ? "aguardando" : "—";
-    };
-    const th = `padding:4px 0 4px 8px;text-align:right;font-weight:400;font-size:11px;color:${T.text2};`;
-    const td = `padding:4px 0 4px 8px;text-align:right;font-size:12px;color:${T.text};border-top:0.5px solid ${T.border};`;
-    const tdl = `padding:4px 0;text-align:left;font-size:12px;color:${T.text2};border-top:0.5px solid ${T.border};`;
-    return `<div style="background:${T.bg3};border:1px ${apurTodas ? "solid" : "dashed"} ${verde};border-radius:10px;padding:10px 14px;">
-      <div style="display:flex;justify-content:space-between;gap:8px;"><span style="font-size:12px;color:${T.text2};">${titulo}</span><span style="font-size:11px;color:${T.text2};">${st}</span></div>
-      <div style="font-size:20px;font-weight:600;color:${valor == null ? T.text2 : T.text};margin-top:4px;">${valor == null ? "—" : rs(valor)}</div>
-      <div style="font-size:11px;color:${T.text2};margin:1px 0 6px;">${sub}</div>
-      <table style="width:100%;border-collapse:collapse;table-layout:fixed;">
-        <tr><th style="${th}text-align:left;padding-left:0;"></th>${cols.map(x => `<th style="${th}">${x.nome}</th>`).join("")}</tr>
-        ${[["ini", "Tinha no início"], ["novos", "Entrou no mês"], ["usou", "Usou"], ["sobra", "Sobra"]].map(([k, l]) => `<tr><td style="${tdl}">${l}</td>${cols.map(x => `<td style="${td}">${cel(x, k)}</td>`).join("")}</tr>`).join("")}
-      </table>
-      ${cols.some(x => x.est) ? `<div style="font-size:11px;color:${T.text2};margin-top:4px;">* estimado pelas notas do mês anterior</div>` : ""}
+  const semTxt = atual ? "estimativa" : "aguardando Resicon";
+  const credCard = (titulo, d) => {
+    // d: { apur, ini, novos, usou, sobra, est, falta }
+    const fmt = v => v == null ? "—" : n0(v);
+    const sinal = (v, s) => v == null ? "—" : (v ? s + " " : "") + n0(v);
+    if (d.apur) return `<div style="background:${T.bg3};border:1px solid ${verde};border-radius:10px;padding:10px 14px;">
+      <div style="display:flex;justify-content:space-between;gap:8px;"><span style="font-size:12px;color:${T.text2};">${titulo}</span><span style="font-size:11px;color:${T.text2};">apurado</span></div>
+      <div style="font-size:20px;font-weight:600;color:${T.text};margin-top:4px;">${rs(d.sobra)}</div>
+      <div style="font-size:11px;color:${T.text2};margin:1px 0 7px;">sobra para ${prox}</div>
+      ${[["Tinha no início", fmt(d.ini)], ["Entrou no mês", sinal(d.novos, "+")], ["Usou", sinal(d.usou, "−")]].map(([l, v]) => `<div style="display:flex;justify-content:space-between;font-size:12px;padding:4px 0;border-top:0.5px solid ${T.border};"><span style="color:${T.text2};">${l}</span><span style="color:${T.text};">${v}</span></div>`).join("")}
+    </div>`;
+    return `<div style="background:${T.bg3};border:1px dashed ${verde};border-radius:10px;padding:10px 14px;">
+      <div style="display:flex;justify-content:space-between;gap:8px;"><span style="font-size:12px;color:${T.text2};">${titulo}</span><span style="font-size:11px;color:${T.text2};">${atual ? (d.ini == null ? "estimativa" : d.est ? "estimado" : "oficial") : semTxt}</span></div>
+      <div style="font-size:20px;font-weight:600;color:${d.ini == null ? T.text2 : T.text};margin-top:4px;">${d.ini == null ? "—" : rs(d.ini)}</div>
+      <div style="font-size:11px;color:${T.text2};margin:1px 0 7px;">${d.ini == null ? d.falta : `disponível no início${d.est ? " · estimado" : ""}`}</div>
+      ${[["Tinha no início", fmt(d.ini)], ["Entrou no mês", "—"], ["Usou", "—"]].map(([l, v]) => `<div style="display:flex;justify-content:space-between;font-size:12px;padding:4px 0;border-top:0.5px solid ${T.border};"><span style="color:${T.text2};">${l}</span><span style="color:${T.text};">${v}</span></div>`).join("")}
     </div>`;
   };
-  const colsIcms = [];
-  for (const c of ["matriz", "filial"]) if (contas.includes(c)) colsIcms.push({ nome: nomeC[c], ...colFiscal(c, "icms") });
-  if (contas.includes("matriz")) { const ip = colFiscal("matriz", "ipi"); if (ip && (ip.ini || ip.sobra || ip.novos)) colsIcms.push({ nome: "IPI Matriz", ...ip }); }
-  let colsPc;
-  if (contrib) {
-    colsPc = ["pis", "cofins"].map(k => {
-      const x = contrib[k], ini = x.saldoInicial, sobra = x.saldoCredor || 0, usou = x.creditosUsados || 0;
-      return { nome: k.toUpperCase(), apur: true, ini: ini ?? 0, sobra, usou, novos: Math.max(0, sobra + usou - (ini || 0)) };
-    });
-  } else {
-    colsPc = ["pis", "cofins"].map(k => { const s2 = saldoContrib(k, mesSel); return { nome: k.toUpperCase(), apur: false, ini: s2 ? s2.v : null, est: !!(s2 && !s2.oficial) }; });
+  const credCards = [];
+  const faltaFiscal = c => atual ? `aparece com o SPED de ${nomeMesSo(mesMais(mesSel, -1))}` : `falta o SPED Fiscal da ${nomeC[c]} de ${nomeMesSo(mesSel)}`;
+  for (const c of contas) {
+    const f = fisc(c);
+    for (const k of ["icms", "ipi"]) {
+      const titulo = k === "icms" ? `ICMS ${c === "matriz" ? "Matriz (RS)" : "Filial (SP)"}` : `IPI ${nomeC[c]}`;
+      if (f) {
+        const x = k === "ipi" ? f.ipi : f.icms;
+        if (!x || (k === "ipi" && !x.saldoAnterior && !x.saldoCredor && !x.creditos)) continue;
+        const ini = x.saldoAnterior || 0, novos = x.creditos || 0, sobra = x.saldoCredor || 0;
+        credCards.push(credCard(titulo, { apur: true, ini, novos, sobra, usou: Math.max(0, ini + novos - sobra) }));
+      } else {
+        const s2 = saldoFiscal(c, k, mesSel);
+        if (k === "ipi" && !s2?.v) continue;
+        credCards.push(credCard(titulo, { apur: false, ini: s2 ? s2.v : null, est: s2 && !s2.oficial, falta: faltaFiscal(c) }));
+      }
+    }
   }
-  const credCards = [credCard(contas.length > 1 ? "Créditos de ICMS" : `Créditos de ICMS · ${nomeC[contas[0]]}`, colsIcms), credCard(contas.length > 1 ? "Créditos de PIS e COFINS" : "Créditos de PIS e COFINS · empresa toda", colsPc)];
+  {
+    const titulo = contas.length > 1 ? "PIS e COFINS" : "PIS e COFINS · empresa toda";
+    if (contrib) {
+      const sobra = (contrib.pis.saldoCredor || 0) + (contrib.cofins.saldoCredor || 0);
+      const usou = (contrib.pis.creditosUsados || 0) + (contrib.cofins.creditosUsados || 0);
+      const ini = contrib.pis.saldoInicial == null ? null : (contrib.pis.saldoInicial || 0) + (contrib.cofins.saldoInicial || 0);
+      credCards.push(credCard(titulo, { apur: true, ini, sobra, usou, novos: ini == null ? null : Math.max(0, sobra + usou - ini) }));
+    } else {
+      const a1 = saldoContrib("pis", mesSel), b1 = saldoContrib("cofins", mesSel);
+      const tem = a1 || b1;
+      credCards.push(credCard(titulo, { apur: false, ini: tem ? (a1?.v || 0) + (b1?.v || 0) : null, est: tem && !tem.oficial, falta: atual ? `aparece com o SPED de ${nomeMesSo(mesMais(mesSel, -1))}` : `falta o SPED Contribuições de ${nomeMesSo(mesSel)}` }));
+    }
+  }
 
   const nomeMes = new Date(mesSel + "-15").toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
   const seta = (id, txt, off) => `<button data-pf-mes="${id}" ${off ? "disabled" : ""} aria-label="${id === "-1" ? "Mês anterior" : "Próximo mês"}" style="width:28px;height:28px;border-radius:7px;border:0.5px solid ${T.border2};background:transparent;color:${T.text};font-size:15px;line-height:1;cursor:${off ? "default" : "pointer"};opacity:${off ? ".35" : "1"};font-family:inherit;">${txt}</button>`;
@@ -21035,7 +21036,7 @@ function _pfImpDesenhar(box) {
     <div style="font-size:12px;color:${T.text2};margin:16px 0 6px;">Impostos</div>
     <div style="${grid(170)}">${ordem.map(cardImp).join("")}</div>
     <div style="font-size:12px;color:${T.text2};margin:16px 0 6px;">Créditos</div>
-    <div style="${grid(300)}">${credCards.join("")}</div>`;
+    <div style="${grid(200)}">${credCards.join("")}</div>`;
   box.querySelectorAll("[data-pf-ent]").forEach(b => b.onclick = () => { S.ent = b.dataset.pfEnt; _pfImpDesenhar(box); _pfDocsDesenhar(); });
   box.querySelectorAll("[data-pf-mes]").forEach(b => b.onclick = () => {
     if (b.disabled) return;
