@@ -8581,14 +8581,11 @@ function render(){
             { label: "Mercado Livre", tab: null, subs: [{label:"Vendas",tab:"vendas"},{label:"Anúncios",tab:"anuncios"},{label:"Saldo MP",tab:"saldo-mp"},{label:"ICMS (temp)",tab:"conf-icms"},{label:"Estoque",tab:"estoque"},{label:"Produtos",tab:"produtos"},{label:"Cancelamentos",tab:"cancelamentos"},{label:"Experiência de Compra",tab:"experiencia"},{label:"Clonar Anúncio",tab:"clonar"},{label:"Perguntas",tab:"perguntas"},{label:"Reclamações",tab:"reclamacoes-ml"},{label:"Picking & Packing",tab:"picking"},{label:"Promoções",tab:"promocoes"},{label:"Kits Full",tab:"kits-full"},{label:"⚠ Ajuste Filial",tab:"ajuste-filial"}] },
             { label: "Gestão", tab: null, subs: [{label:"Conferência",tab:"conferencia"},{label:"NF Transferência Full",tab:"nf-full"},{label:"Transferência Full V2 · teste",tab:"nf-full-v2"},{label:"NF Importação",tab:"nf-importacao"},{label:"Contas a Pagar",tab:"contas-pagar"},{label:"NFs Emitidas",tab:"nfs-emitidas"},{label:"Painel Fiscal",tab:"painel-fiscal"},{label:"Apuração (SPED)",tab:"apuracao-sped"}] },
             { label: "Email", tab: "email", subs: [] },
-          ].filter(g => {
-            // Resicon só vê Gestão → Contas a Pagar
-            if(currentUser === "Resicon") {
-              if(g.label === "Gestão") g.subs = g.subs.filter(s => s.tab === "contas-pagar" || s.tab === "apuracao-sped");
-              return g.label === "Gestão";
-            }
-            return true;
-          });
+          ].filter(g => currentUser !== "Resicon");
+          // Resicon: só Contas a pagar e Apuração (SPED), direto no topo (sem menu)
+          if(currentUser === "Resicon") navGroups.push(
+            { label: "Contas a pagar", tab: "contas-pagar", subs: [] },
+            { label: "Apuração (SPED)", tab: "apuracao-sped", subs: [] });
           // Redirecionar Resicon para Contas a Pagar na entrada
           if(currentUser === "Resicon" && !["contas-pagar", "apuracao-sped"].includes(window._diogotab)) {
             window._diogotab = "contas-pagar";
@@ -8682,7 +8679,8 @@ function render(){
               mais: '<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>',
             };
             const grupo = l => navGroups.find(g => g.label === l);
-            const mlGrupo = grupo("Mercado Livre"), gesGrupo = grupo("Gestão"), eqGrupo = grupo("Equipe");
+            const mlGrupo = grupo("Mercado Livre"), eqGrupo = grupo("Equipe");
+            const gesGrupo = currentUser === "Resicon" ? { subs: navGroups.map(g => ({ label: g.label, tab: g.tab })) } : grupo("Gestão");
             const maisSubs = [
               ...(eqGrupo ? eqGrupo.subs : []),
               ...(grupo("Email") ? [{ label: "Email", tab: "email" }] : []),
