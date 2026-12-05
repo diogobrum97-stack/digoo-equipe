@@ -8446,6 +8446,15 @@ function render(){
     const chev=document.createElement("span");chev.className="chevron"+(isOpen?" open":"");chev.textContent="";
     // Botão Claude no header
     if(isOpen&&currentUser===member.name){
+      // Trocar usuário (só o Diogo vê; continua visível enquanto ele vê o sistema como outro usuário)
+      if(member.name === "Diogo" && (window._usuarioReal || currentUser) === "Diogo") {
+        const uBtn = document.createElement("button");
+        uBtn.style.cssText=`background:none;border:0.5px solid ${T.isLight?"rgba(0,0,0,0.2)":"rgba(255,255,255,0.25)"};border-radius:50%;width:26px;height:26px;color:${T.isLight?"#111":"rgba(255,255,255,0.4)"};cursor:pointer;display:flex;align-items:center;justify-content:center;margin-right:6px;flex-shrink:0;transition:all 0.15s;padding:0;`;
+        uBtn.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="7" r="4"/><path d="M6 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2"/></svg>`;
+        uBtn.className = "m-hbtn"; uBtn.title = "Trocar usuário"; uBtn.setAttribute("aria-label", "Trocar usuário");
+        uBtn.addEventListener("click", e => { e.stopPropagation(); _verComoMenu(uBtn); });
+        header.appendChild(uBtn);
+      }
       const chatBtn=document.createElement("button");
       chatBtn.style.cssText=`background:none;border:0.5px solid ${T.isLight?"rgba(0,0,0,0.2)":"rgba(255,255,255,0.25)"};border-radius:50%;width:26px;height:26px;color:${T.isLight?"#111":"rgba(255,255,255,0.4)"};font-size:12px;cursor:pointer;display:flex;align-items:center;justify-content:center;margin-right:6px;flex-shrink:0;transition:all 0.15s;`;
       chatBtn.textContent="✦";
@@ -20693,6 +20702,50 @@ function _pfImpMes() { const d = new Date(Date.now() - 3 * 3600e3); return d.toI
 // Mês escolhido nas setas (padrão: o atual). Cada mês é lido uma vez; mês fechado não é relido.
 const _pfMesSel = () => window._pfImp.mesSel || _pfImpMes();
 
+
+// ── Ver o sistema como outro usuário (só nesta aba; não mexe no login salvo do aparelho) ──
+function _verComoMenu(btn) {
+  let m = document.getElementById("vercomo-menu");
+  if (m) { m.remove(); return; }
+  const r = btn.getBoundingClientRect();
+  m = document.createElement("div"); m.id = "vercomo-menu";
+  m.style.cssText = `position:fixed;top:${r.bottom + 8}px;left:${Math.max(8, r.right - 190)}px;width:190px;background:${T.isLight ? "#fff" : "#18181b"};border:0.5px solid ${T.isLight ? "#d4d4d8" : "#2a2a2e"};border-radius:10px;padding:6px;z-index:100000;font-family:Inter,sans-serif;box-shadow:0 10px 28px rgba(0,0,0,.35);`;
+  m.innerHTML = `<div style="font-size:11px;color:${T.text3};padding:4px 12px 6px;">Ver o sistema como</div>` +
+    MEMBERS.map(u => `<div data-vc="${u.name}" style="display:flex;justify-content:space-between;align-items:center;padding:8px 12px;font-size:13px;color:${T.text};cursor:pointer;border-radius:6px;">${u.name}${u.name === currentUser ? `<span style="font-size:11px;color:${T.text3};">atual</span>` : ""}</div>`).join("");
+  m.querySelectorAll("[data-vc]").forEach(el => {
+    el.onmouseenter = () => el.style.background = T.isLight ? "#f4f4f5" : "#1f1f22";
+    el.onmouseleave = () => el.style.background = "none";
+    el.onclick = () => { m.remove(); _verComo(el.dataset.vc); };
+  });
+  document.body.appendChild(m);
+  setTimeout(() => document.addEventListener("click", function fora(ev) { if (!m.contains(ev.target)) { m.remove(); document.removeEventListener("click", fora); } }), 0);
+}
+function _verComo(nome) {
+  if (!window._usuarioReal && currentUser !== "Diogo") return;
+  window._usuarioReal = "Diogo";
+  if (nome === currentUser) return;
+  currentUser = nome;
+  const titulo = document.getElementById("equipe-titulo");
+  if (nome === "Diogo" || nome === "Resicon") {
+    openCard = "Diogo"; diogoPinUnlocked = true; diogoAutoFullscreen = true; diogoCardFullscreen = true;
+    window._diogotab = nome === "Resicon" ? "contas-pagar" : "dashboard";
+  } else {
+    openCard = null; diogoAutoFullscreen = false; diogoCardFullscreen = false;
+  }
+  if (titulo) titulo.style.display = nome === "Resicon" ? "none" : "";
+  if (nome === "Diogo") window._usuarioReal = null;
+  render();
+  _verComoFaixa();
+  setTimeout(() => window.scrollTo(0, 0), 50);
+}
+function _verComoFaixa() {
+  let f = document.getElementById("vercomo-faixa");
+  if (!window._usuarioReal || currentUser === "Diogo") { if (f) f.remove(); return; }
+  if (!f) { f = document.createElement("div"); f.id = "vercomo-faixa"; document.body.appendChild(f); }
+  f.style.cssText = `position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:100000;display:flex;align-items:center;gap:12px;background:${T.isLight ? "#fff" : "#0b0b0b"};border:0.5px solid ${T.isLight ? "#d4d4d8" : "#2a2a2e"};border-radius:10px;padding:7px 8px 7px 14px;font:400 12px Inter,sans-serif;color:${T.text2};box-shadow:0 8px 24px rgba(0,0,0,.35);`;
+  f.innerHTML = `Vendo como ${currentUser}<button style="background:none;border:0.5px solid ${T.isLight ? "#d4d4d8" : "#3f3f46"};border-radius:7px;color:${T.text};font:500 12px Inter,sans-serif;padding:4px 10px;cursor:pointer;">Voltar para Diogo</button>`;
+  f.querySelector("button").onclick = () => _verComo("Diogo");
+}
 // Impostos das notas de transferência Matriz → Filial (e complementares de IPI) do mês, via Bling (cache no backend)
 async function _pfTransfCarregar(mes) {
   const S = window._pfImp;
