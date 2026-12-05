@@ -20957,23 +20957,28 @@ function _pfImpDesenhar(box) {
     return cardP(rot[k], stTxt(l), rs(l.v), rows, verm, !l.apurado, dica);
   };
 
-  // ── Créditos: saldo que sobra para o mês seguinte (já apurado) ou disponível no início do mês ──
+  // ── Créditos: sempre o saldo disponível para usar NESTE mês (o que havia no início dele) ──
+  // Oficial: saldo anterior do SPED do próprio mês, ou o que sobrou no SPED do mês anterior. Senão, estimado pela cadeia.
   const credIt = [];
   for (const c of contas) for (const k of ["icms", "ipi"]) {
     const f = fisc(c);
-    if (f) { const v = k === "ipi" ? f.ipi?.saldoCredor : f.icms?.saldoCredor; if (v) credIt.push({ k, c, v, sobra: true }); }
-    else { const s2 = saldoFiscal(c, k, mesSel); if (s2?.v) credIt.push({ k, c, v: s2.v, sobra: false, est: !s2.oficial }); }
+    const ofic = f ? (k === "ipi" ? f.ipi?.saldoAnterior : f.icms?.saldoAnterior) : null;
+    if (f && ofic != null) { if (ofic) credIt.push({ k, c, v: ofic, est: false }); continue; }
+    const s2 = saldoFiscal(c, k, mesSel); if (s2?.v) credIt.push({ k, c, v: s2.v, est: !s2.oficial });
   }
-  if (contrib) { const v = contrib.pis.saldoCredor + contrib.cofins.saldoCredor; if (v) credIt.push({ k: "pc", v, sobra: true }); }
-  else if (contas.length > 1) { const a1 = saldoContrib("pis", mesSel), b1 = saldoContrib("cofins", mesSel); const v = (a1?.v || 0) + (b1?.v || 0); if (a1 || b1) credIt.push({ k: "pc", v, sobra: false, est: !(a1 || b1).oficial }); }
+  if (contas.length > 1) {
+    const a1 = saldoContrib("pis", mesSel), b1 = saldoContrib("cofins", mesSel);
+    if ((a1?.v || 0) + (b1?.v || 0)) credIt.push({ k: "pc", v: (a1?.v || 0) + (b1?.v || 0), pis: a1?.v || 0, cofins: b1?.v || 0, est: !(a1 || b1).oficial });
+  }
   const credTot = credIt.reduce((a, x) => a + x.v, 0);
-  const credSt = !credIt.length ? "sem SPED" : credIt.every(x => x.sobra) ? `sobra p/ ${nomeMesSo(mesMais(mesSel, 1))}` : credIt.every(x => !x.sobra) ? "início do mês" : "saldos";
+  const credSt = !credIt.length ? "sem saldo do mês anterior" : credIt.some(x => x.est) ? "para usar no mês · estimado" : "para usar no mês";
   const somaK = f => credIt.filter(f).reduce((a, x) => a + x.v, 0);
   const credRows = [
-    [contas.length > 1 ? "ICMS" : `ICMS ${nomeC[contas[0]]}`, n0(somaK(x => x.k === "icms"))],
-    somaK(x => x.k === "ipi") ? ["IPI", n0(somaK(x => x.k === "ipi"))] : ["PIS e COFINS", contas.length > 1 ? n0(somaK(x => x.k === "pc")) : "na visão Ambas"],
+    [(somaK(x => x.k === "ipi") ? "ICMS e IPI" : "ICMS") + (contas.length > 1 ? "" : ` ${nomeC[contas[0]]}`), n0(somaK(x => x.k === "icms" || x.k === "ipi"))],
+    ["PIS e COFINS", contas.length > 1 ? n0(somaK(x => x.k === "pc")) : "na visão Ambas"],
   ];
-  const credDica = credIt.map(x => `${x.k === "pc" ? "PIS e COFINS" : x.k.toUpperCase() + " " + nomeC[x.c]}: ${rs(x.v)} ${x.sobra ? "sobra para o mês seguinte (oficial)" : x.est ? "no início do mês (estimado)" : "no início do mês (oficial)"}${x.k === "icms" ? (x.c === "matriz" ? " · só abate o ICMS do RS" : " · só abate o ICMS de SP") : ""}`).join("\n");
+  const credDica = credIt.length ? credIt.map(x => `${x.k === "pc" ? `PIS e COFINS: ${rs(x.v)} (PIS ${rs(x.pis)} · COFINS ${rs(x.cofins)})` : `${x.k.toUpperCase()} ${nomeC[x.c]}: ${rs(x.v)}`}${x.est ? " · estimado" : " · oficial"}${x.k === "icms" ? (x.c === "matriz" ? " · só abate o ICMS do RS" : " · só abate o ICMS de SP") : ""}`).join("\n")
+    : "Aparece quando a Resicon enviar o SPED do mês anterior em Apuração (SPED).";
 
   const nomeMes = new Date(mesSel + "-15").toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
   const seta = (id, txt, off) => `<button data-pf-mes="${id}" ${off ? "disabled" : ""} aria-label="${id === "-1" ? "Mês anterior" : "Próximo mês"}" style="width:28px;height:28px;border-radius:7px;border:0.5px solid ${T.border2};background:transparent;color:${T.text};font-size:15px;line-height:1;cursor:${off ? "default" : "pointer"};opacity:${off ? ".35" : "1"};font-family:inherit;">${txt}</button>`;
@@ -20996,7 +21001,7 @@ function _pfImpDesenhar(box) {
     <div style="${grid(220)}">
       ${cardP("Faturamento", atual ? "até hoje" : "mês inteiro", rs(tot.fat), fatRows, verde, false)}
       ${cardP("Total a pagar", tudoApur ? "apurado" : algumApur ? "em parte apurado" : atual ? "estimativa" : "aguardando Resicon", rs(totPagar), [["% do faturamento", tot.fat ? (totPagar / tot.fat * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + "%" : "—"], ["Vencimento", vence]], verm, !tudoApur)}
-      ${cardP("Créditos", credSt, rs(credTot), credRows, verde, true, credDica)}
+      ${cardP("Créditos", credSt, credIt.length ? rs(credTot) : "—", credRows, verde, true, credDica)}
     </div>
     <div style="font-size:12px;color:${T.text2};margin:16px 0 6px;">Impostos</div>
     <div style="${grid(170)}">${ordem.map(cardImp).join("")}</div>`;
