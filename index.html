@@ -20963,19 +20963,24 @@ function _pfImpDesenhar(box) {
   for (const c of contas) for (const k of ["icms", "ipi"]) {
     const f = fisc(c);
     const ofic = f ? (k === "ipi" ? f.ipi?.saldoAnterior : f.icms?.saldoAnterior) : null;
-    if (f && ofic != null) { if (ofic) credIt.push({ k, c, v: ofic, est: false }); continue; }
-    const s2 = saldoFiscal(c, k, mesSel); if (s2?.v) credIt.push({ k, c, v: s2.v, est: !s2.oficial });
+    if (f && ofic != null) { if (ofic || k === "icms") credIt.push({ k, c, v: ofic, est: false }); continue; }
+    const s2 = saldoFiscal(c, k, mesSel); if (s2 && (s2.v || k === "icms")) credIt.push({ k, c, v: s2.v, est: !s2.oficial });
   }
-  if (contas.length > 1) {
+  if (contas.length > 1 && contrib && contrib.pis.saldoInicial != null) {
+    // o SPED Contribuições do próprio mês diz quanto crédito vinha de antes (oficial)
+    const v = (contrib.pis.saldoInicial || 0) + (contrib.cofins.saldoInicial || 0);
+    credIt.push({ k: "pc", v, pis: contrib.pis.saldoInicial || 0, cofins: contrib.cofins.saldoInicial || 0, est: false, zeroOk: true });
+  } else if (contas.length > 1) {
     const a1 = saldoContrib("pis", mesSel), b1 = saldoContrib("cofins", mesSel);
     if ((a1?.v || 0) + (b1?.v || 0)) credIt.push({ k: "pc", v: (a1?.v || 0) + (b1?.v || 0), pis: a1?.v || 0, cofins: b1?.v || 0, est: !(a1 || b1).oficial });
   }
   const credTot = credIt.reduce((a, x) => a + x.v, 0);
-  const credSt = !credIt.length ? "sem saldo do mês anterior" : credIt.some(x => x.est) ? "para usar no mês · estimado" : "para usar no mês";
+  const credFalta = contas.some(c => !credIt.some(x => x.k === "icms" && x.c === c)) || (contas.length > 1 && !credIt.some(x => x.k === "pc"));
+  const credSt = !credIt.length ? "aguardando SPED" : credIt.some(x => x.est) ? "para usar no mês · estimado" : credFalta ? "para usar no mês · em parte" : "para usar no mês";
   const somaK = f => credIt.filter(f).reduce((a, x) => a + x.v, 0);
   const credRows = [
-    [(somaK(x => x.k === "ipi") ? "ICMS e IPI" : "ICMS") + (contas.length > 1 ? "" : ` ${nomeC[contas[0]]}`), n0(somaK(x => x.k === "icms" || x.k === "ipi"))],
-    ["PIS e COFINS", contas.length > 1 ? n0(somaK(x => x.k === "pc")) : "na visão Ambas"],
+    [(somaK(x => x.k === "ipi") ? "ICMS e IPI" : "ICMS") + (contas.length > 1 ? "" : ` ${nomeC[contas[0]]}`), credIt.some(x => x.k !== "pc") ? n0(somaK(x => x.k === "icms" || x.k === "ipi")) + (contas.some(c => !credIt.some(x => x.k === "icms" && x.c === c)) ? ` · falta ${contas.filter(c => !credIt.some(x => x.k === "icms" && x.c === c)).map(c => nomeC[c]).join(", ")}` : "") : "aguardando SPED"],
+    ["PIS e COFINS", contas.length > 1 ? (credIt.some(x => x.k === "pc") ? n0(somaK(x => x.k === "pc")) : "aguardando SPED") : "na visão Ambas"],
   ];
   const credDica = credIt.length ? credIt.map(x => `${x.k === "pc" ? `PIS e COFINS: ${rs(x.v)} (PIS ${rs(x.pis)} · COFINS ${rs(x.cofins)})` : `${x.k.toUpperCase()} ${nomeC[x.c]}: ${rs(x.v)}`}${x.est ? " · estimado" : " · oficial"}${x.k === "icms" ? (x.c === "matriz" ? " · só abate o ICMS do RS" : " · só abate o ICMS de SP") : ""}`).join("\n")
     : "Aparece quando a Resicon enviar o SPED do mês anterior em Apuração (SPED).";
@@ -21057,8 +21062,11 @@ function _spedLer(txt) {
       return { apurado: r2(n(f[2]) + n(f[9])), creditosUsados: r2(n(f[3]) + n(f[4])), aPagar: r2(n(f[13])) };
     };
     const saldo = r => r2((reg[r] || []).reduce((s, f) => s + n(f[f.length - 2]), 0));
-    const pis = { ...m("M200"), saldoCredor: saldo("1100") };
-    const cofins = { ...m("M600"), saldoCredor: saldo("1500") };
+    // saldo no INÍCIO do mês: créditos de períodos anteriores ainda disponíveis (SD_CRED_DISP_EFD), sem os do próprio mês
+    const per = h[6] ? h[6].slice(2, 8) : "";
+    const saldoIni = r => r2((reg[r] || []).filter(f => f[2] !== per).reduce((s, f) => s + n(f[12]), 0));
+    const pis = { ...m("M200"), saldoCredor: saldo("1100"), saldoInicial: saldoIni("1100") };
+    const cofins = { ...m("M600"), saldoCredor: saldo("1500"), saldoInicial: saldoIni("1500") };
     const receita = r2((reg.M210 || []).reduce((s, f) => s + n(f[3]), 0));
     return { tipo: "contrib", mes, cnpj, pis, cofins, receita };
   }
