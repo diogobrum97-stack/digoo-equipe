@@ -20929,23 +20929,23 @@ function _pfImpDesenhar(box) {
   const tudoApur = ordem.every(k => linhas[k].apurado), algumApur = ordem.some(k => linhas[k].algum);
   const vence = nomeMesSo(mesMais(mesSel, 1));
   const st = l => l.apurado ? "apurado" : "estimativa";
-  const sm = t => `<div style="font-size:11px;color:${T.text3};margin-top:1px;">${t}</div>`;
+  const sm = t => `<div style="font-size:12px;color:${T.text2};margin-top:1px;">${t}</div>`;
   const cardImp = k => {
     const l = linhas[k];
     const dividir = l.partes.length > 1 && l.partes.some(p => p.c) && (k !== "ipi" || l.partes.some(p => p.c === "filial" && p.v));
     const corpo = dividir
       ? l.partes.map(p => sm(`${nomeC[p.c]} ${rs(p.v)} · ${p.apur ? "apurado" : "estimativa"}${p.det ? " · " + p.det : ""}`)).join("")
       : sm([st(l), ...l.partes.map(p => p.det).filter(Boolean)].join(" · "));
-    return `<div style="background:${T.bg3};border:1px ${l.apurado ? "solid" : "dashed"} ${verm};border-radius:10px;padding:10px 14px;"><div style="font-size:11px;color:${T.text3};">${rot[k]}</div><div style="font-size:19px;font-weight:600;color:${T.text};margin-top:2px;">${rs(l.v)}</div>${corpo}</div>`;
+    return `<div style="background:${T.bg3};border:1px ${l.apurado ? "solid" : "dashed"} ${verm};border-radius:10px;padding:10px 14px;"><div style="font-size:12px;color:${T.text2};">${rot[k]}</div><div style="font-size:19px;font-weight:600;color:${T.text};margin-top:2px;">${rs(l.v)}</div>${corpo}</div>`;
   };
-  const card = (l, v, s, borda, tracejado) => `<div style="background:${T.bg3};border:1px ${tracejado ? "dashed" : "solid"} ${borda};border-radius:10px;padding:10px 14px;"><div style="font-size:11px;color:${T.text3};">${l}</div><div style="font-size:19px;font-weight:600;color:${T.text};margin-top:2px;">${v}</div><div style="font-size:11px;color:${T.text3};margin-top:1px;">${s}</div></div>`;
+  const card = (l, v, s, borda, tracejado) => `<div style="background:${T.bg3};border:1px ${tracejado ? "dashed" : "solid"} ${borda};border-radius:10px;padding:10px 14px;"><div style="font-size:12px;color:${T.text2};">${l}</div><div style="font-size:19px;font-weight:600;color:${T.text};margin-top:2px;">${v}</div><div style="font-size:12px;color:${T.text2};margin-top:1px;">${s}</div></div>`;
 
   // ── Faixa: o que a Resicon já apurou neste mês ──
   const quando = d => d?.enviadoEm ? new Date(d.enviadoEm).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }) : "";
   const linhaSt = (nome, d, extra) => `<div style="display:flex;justify-content:space-between;gap:10px;font-size:12px;padding:5px 0;border-top:0.5px solid ${T.border};"><span style="color:${T.text};">${nome}</span><span style="color:${d ? T.text2 : T.cAmarelo};">${d ? `apurado · enviado ${quando(d)}` : `aguardando${extra ? " · " + extra : ""}`}</span></div>`;
   const faixa = atual
-    ? `<div style="font-size:11px;color:${T.text3};margin-bottom:10px;">Mês em andamento: a Resicon apura depois que o mês fecha. Até lá, os valores são estimativa.</div>`
-    : `<div style="border:0.5px solid ${T.border};border-radius:10px;padding:6px 12px 4px;margin-bottom:10px;"><div style="font-size:11px;color:${T.text3};padding-bottom:3px;">Apuração da Resicon</div>${[
+    ? `<div style="font-size:12px;color:${T.text2};margin-bottom:10px;">Mês em andamento: a Resicon apura depois que o mês fecha. Até lá, os valores são estimativa.</div>`
+    : `<div style="border:0.5px solid ${T.border};border-radius:10px;padding:6px 12px 4px;margin-bottom:10px;"><div style="font-size:12px;color:${T.text2};padding-bottom:3px;">Apuração da Resicon</div>${[
         contas.includes("matriz") ? linhaSt("ICMS, DIFAL e IPI · Matriz", spDe(mesSel, "fiscal_matriz")) : "",
         contas.includes("filial") ? linhaSt("ICMS e DIFAL · Filial", spDe(mesSel, "fiscal_filial")) : "",
         linhaSt("PIS e COFINS · Matriz e Filial", spDe(mesSel, "contrib"), "fecha perto do dia 20"),
@@ -20972,7 +20972,7 @@ function _pfImpDesenhar(box) {
   box.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
       <div style="display:flex;align-items:center;gap:8px;">${seta("-1", "‹", false)}
-        <div style="min-width:220px;text-align:center;"><div style="font-size:15px;font-weight:600;color:${T.text};">Impostos de ${nomeMes}</div><div style="font-size:11px;color:${T.text3};">${atual ? "Mês atual · até hoje" : "Mês fechado"} · vence em ${vence}</div></div>
+        <div style="min-width:220px;text-align:center;"><div style="font-size:15px;font-weight:600;color:${T.text};">Impostos de ${nomeMes}</div><div style="font-size:12px;color:${T.text2};">${atual ? "Mês atual · até hoje" : "Mês fechado"} · vence em ${vence}</div></div>
         ${seta("1", "›", atual)}</div>
       <div style="display:inline-flex;gap:2px;padding:3px;background:${T.bg3};border-radius:8px;">
         ${[["A", "Ambas"], ["F", "Filial SP"], ["M", "Matriz RS"]].map(([k, l]) => `<button data-pf-ent="${k}" style="padding:5px 14px;border-radius:6px;font-size:12px;cursor:pointer;font-family:inherit;border:1px solid ${S.ent === k ? T.border2 : "transparent"};background:${S.ent === k ? T.card : "transparent"};color:${S.ent === k ? T.text : T.text3};font-weight:${S.ent === k ? 600 : 400};">${l}</button>`).join("")}
@@ -20983,14 +20983,14 @@ function _pfImpDesenhar(box) {
     ${S.transfProg?.[mesSel] ? `<div style="font-size:12px;color:${T.text2};margin-bottom:8px;">${S.transfProg[mesSel]}</div>` : ""}
     ${faixa}
     ${card("Faturamento do mês", rs(tot.fat), `${tot.notas} nota${tot.notas === 1 ? "" : "s"} de venda${atual ? " até hoje" : ""}${tot.semImp ? ` · ${tot.semImp} sem o detalhe dos impostos` : ""}`, verde)}
-    <div style="font-size:11px;color:${T.text3};margin:14px 0 6px;">Imposto a pagar · ${tudoApur ? "apurado pela Resicon" : algumApur ? "em parte apurado · o resto é estimativa" : "estimativa pelas notas · antes dos créditos novos do mês"}</div>
+    <div style="font-size:12px;color:${T.text2};margin:14px 0 6px;">Imposto a pagar · ${tudoApur ? "apurado pela Resicon" : algumApur ? "em parte apurado · o resto é estimativa" : "estimativa pelas notas · antes dos créditos novos do mês"}</div>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;">${ordem.map(cardImp).join("")}</div>
     <div style="margin-top:8px;display:flex;justify-content:space-between;align-items:center;background:${T.bg3};border:1px ${tudoApur ? "solid" : "dashed"} ${verm};border-radius:10px;padding:10px 14px;">
-      <div><div style="font-size:11px;color:${T.text3};">Total a pagar · vence em ${vence}</div><div style="font-size:11px;color:${T.text3};">${tot.fat ? (totPagar / tot.fat * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + "% do faturamento · " : ""}${tudoApur ? "apurado" : algumApur ? "em parte estimativa" : "estimativa"}</div></div>
+      <div><div style="font-size:12px;color:${T.text2};">Total a pagar · vence em ${vence}</div><div style="font-size:12px;color:${T.text2};">${tot.fat ? (totPagar / tot.fat * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + "% do faturamento · " : ""}${tudoApur ? "apurado" : algumApur ? "em parte estimativa" : "estimativa"}</div></div>
       <div style="font-size:19px;font-weight:600;color:${T.text};">${rs(totPagar)}</div>
     </div>
-    ${tr && tr.n && contas.includes("matriz") && !fisc("matriz") ? `<div style="font-size:11px;color:${T.text3};margin-top:6px;">Transferências para a Filial no mês: ${tr.n} nota${tr.n === 1 ? "" : "s"}${tr.compl ? ` (${tr.compl} complementar${tr.compl === 1 ? "" : "es"} de IPI)` : ""} · ICMS ${rs(tr.icms)} · IPI ${rs(tr.ipi)}</div>` : ""}
-    <div style="font-size:11px;color:${T.text3};margin:14px 0 6px;">Créditos</div>
+    ${tr && tr.n && contas.includes("matriz") && !fisc("matriz") ? `<div style="font-size:12px;color:${T.text2};margin-top:6px;">Transferências para a Filial no mês: ${tr.n} nota${tr.n === 1 ? "" : "s"}${tr.compl ? ` (${tr.compl} complementar${tr.compl === 1 ? "" : "es"} de IPI)` : ""} · ICMS ${rs(tr.icms)} · IPI ${rs(tr.ipi)}</div>` : ""}
+    <div style="font-size:12px;color:${T.text2};margin:14px 0 6px;">Créditos</div>
     ${cred.length ? `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;">${cred.join("")}</div>`
       : `<div style="border:1px dashed ${verde};border-radius:10px;padding:10px 14px;"><div style="font-size:12px;color:${T.text2};">Os créditos aparecem quando a Resicon enviar o SPED em Apuração (SPED).</div></div>`}`;
 
@@ -21093,7 +21093,7 @@ function _spedDesenhar() {
           return `<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;${i ? `border-top:0.5px solid ${T.border};` : ""}">
             <div style="min-width:0;">
               <div style="font-size:13px;color:${T.text};font-weight:500;">${sl.nome}</div>
-              <div style="font-size:11px;color:${T.text3};margin-top:1px;">${sl.sub}${d ? ` · enviado ${quando}${d.enviadoPor ? " por " + esc(d.enviadoPor) : ""}` : ""}</div>
+              <div style="font-size:12px;color:${T.text2};margin-top:1px;">${sl.sub}${d ? ` · enviado ${quando}${d.enviadoPor ? " por " + esc(d.enviadoPor) : ""}` : ""}</div>
               ${d ? `<div style="font-size:11px;color:${T.text2};margin-top:3px;">${resumoTxt(sl, d.resumo)}</div>` : ""}
               ${msg ? `<div style="font-size:11px;color:${msg.erro ? T.cVermelho : T.text2};margin-top:3px;">${esc(msg.txt)}</div>` : ""}
             </div>
@@ -21266,11 +21266,11 @@ function _pfDocsDesenhar(box) {
     const sub = alerta ? `<span style="color:${T.cAmarelo};">captura parada${ultCte ? " desde " + ultCte.slice(8, 10) + "/" + ultCte.slice(5, 7) + "/" + ultCte.slice(0, 4) : ""}</span>`
       : docs.length ? `${emit} ${emit === 1 ? tp.quem.toLowerCase() : tp.plural}${impTxt}` : "nenhum no mês";
     return `<div data-pf-doc="${tp.k}" style="cursor:pointer;background:${T.bg3};border:1px solid ${alerta ? T.cAmarelo + "88" : T.border2};border-radius:10px;padding:10px 14px;">
-      <div style="display:flex;justify-content:space-between;font-size:11px;color:${T.text3};"><span>${tp.nome}</span><span>${docs.length}</span></div>
+      <div style="display:flex;justify-content:space-between;font-size:12px;color:${T.text2};"><span>${tp.nome}</span><span>${docs.length}</span></div>
       <div style="font-size:19px;font-weight:600;color:${T.text};margin-top:2px;">${docs.length ? rs(val) : "—"}</div>
-      <div style="font-size:11px;color:${T.text3};margin-top:1px;">${sub}</div></div>`;
+      <div style="font-size:12px;color:${T.text2};margin-top:1px;">${sub}</div></div>`;
   }).join("");
-  box.innerHTML = `<div style="font-size:11px;color:${T.text3};margin:2px 0 6px;">Documentos recebidos</div>
+  box.innerHTML = `<div style="font-size:12px;color:${T.text2};margin:2px 0 6px;">Documentos recebidos</div>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;">${cards}</div>`;
   box.querySelectorAll("[data-pf-doc]").forEach(c => c.onclick = () => _pfDocsModal(c.dataset.pfDoc));
 }
@@ -21294,18 +21294,18 @@ function _pfDocsModal(k) {
   const ent = S.ent === "F" ? "Filial SP" : S.ent === "M" ? "Matriz RS" : "Matriz e Filial";
   ov.innerHTML = `<div style="background:${T.card};border:0.5px solid ${T.border2};border-radius:14px;width:100%;max-width:680px;max-height:86vh;display:flex;flex-direction:column;font-family:Inter,sans-serif;">
     <div style="padding:16px 18px 0;display:flex;justify-content:space-between;align-items:flex-start;">
-      <div><div style="font-size:15px;font-weight:600;color:${T.text};">${tp.nome} · ${nomeMes}</div><div style="font-size:11px;color:${T.text3};margin-top:2px;">${ent}</div></div>
+      <div><div style="font-size:15px;font-weight:600;color:${T.text};">${tp.nome} · ${nomeMes}</div><div style="font-size:12px;color:${T.text2};margin-top:2px;">${ent}</div></div>
       <button data-pf-x style="background:none;border:none;color:${T.text3};font-size:18px;cursor:pointer;line-height:1;">✕</button>
     </div>
     <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;padding:12px 18px;">
-      <div style="background:${T.bg3};border-radius:8px;padding:8px 12px;"><div style="font-size:11px;color:${T.text3};">Valor</div><div style="font-size:15px;font-weight:600;color:${T.text};">${rs(val)}</div></div>
-      <div style="background:${T.bg3};border-radius:8px;padding:8px 12px;"><div style="font-size:11px;color:${T.text3};">Documentos</div><div style="font-size:15px;font-weight:600;color:${T.text};">${docs.length}</div></div>
+      <div style="background:${T.bg3};border-radius:8px;padding:8px 12px;"><div style="font-size:12px;color:${T.text2};">Valor</div><div style="font-size:15px;font-weight:600;color:${T.text};">${rs(val)}</div></div>
+      <div style="background:${T.bg3};border-radius:8px;padding:8px 12px;"><div style="font-size:12px;color:${T.text2};">Documentos</div><div style="font-size:15px;font-weight:600;color:${T.text};">${docs.length}</div></div>
     </div>
     <div style="overflow:auto;padding:0 18px;">
-      <div style="display:grid;grid-template-columns:minmax(0,1fr) 110px 110px;gap:8px;padding:6px 0;font-size:11px;color:${T.text3};border-bottom:0.5px solid ${T.border};"><span>${tp.quem}</span><span style="text-align:right;">Valor</span><span style="text-align:right;">${k === "nfse" ? "Retido" : "Imposto"}</span></div>
+      <div style="display:grid;grid-template-columns:minmax(0,1fr) 110px 110px;gap:8px;padding:6px 0;font-size:12px;color:${T.text2};border-bottom:0.5px solid ${T.border};"><span>${tp.quem}</span><span style="text-align:right;">Valor</span><span style="text-align:right;">${k === "nfse" ? "Retido" : "Imposto"}</span></div>
       ${docs.length ? docs.map(n => `<div title="${_pfImpDocTxt(k, n)}" style="display:grid;grid-template-columns:minmax(0,1fr) 110px 110px;gap:8px;padding:8px 0;border-bottom:0.5px solid ${T.border};font-size:12px;align-items:center;">
         <div style="min-width:0;"><div style="color:${T.text};font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${String(tp.nomeDe(n) || "—").replace(/</g, "&lt;")}</div>
-        <div style="font-size:11px;color:${T.text3};">${n.dataEmissao ? n.dataEmissao.slice(8, 10) + "/" + n.dataEmissao.slice(5, 7) : ""}${n.numero ? " · nº " + String(n.numero).replace(/</g, "&lt;") : ""}</div></div>
+        <div style="font-size:12px;color:${T.text2};">${n.dataEmissao ? n.dataEmissao.slice(8, 10) + "/" + n.dataEmissao.slice(5, 7) : ""}${n.numero ? " · nº " + String(n.numero).replace(/</g, "&lt;") : ""}</div></div>
         <span style="text-align:right;color:${T.text};font-variant-numeric:tabular-nums;">${rs(tp.valorDe(n))}</span>
         <span style="text-align:right;color:${n.impostos ? T.text2 : T.text3};font-variant-numeric:tabular-nums;">${n.impostos ? rs(_pfImpDoc(k, n)) : "—"}</span></div>`).join("")
       : `<div style="padding:14px 0;font-size:12px;color:${T.text3};">Nenhum documento no mês.</div>`}
@@ -21314,7 +21314,7 @@ function _pfDocsModal(k) {
         ${hist.map(([m, q, v]) => `<div style="display:grid;grid-template-columns:70px 1fr 120px;gap:8px;padding:6px 0;border-bottom:0.5px solid ${T.border};font-size:12px;color:${T.text2};"><span>${m}</span><span style="color:${T.text3};">${q} doc${q === 1 ? "" : "s"}</span><span style="text-align:right;color:${T.text};font-variant-numeric:tabular-nums;">${q ? rs(v) : "—"}</span></div>`).join("")}
       </div>
     </div>
-    <div style="padding:10px 18px 14px;font-size:11px;color:${T.text3};line-height:1.5;border-top:0.5px solid ${T.border};">${k === "nfse" ? "Retido = ISS, IRRF, PIS, COFINS e CSLL descontados do prestador, que a Digoo recolhe." : "Imposto = ICMS, IPI, PIS e COFINS destacados, que podem virar crédito (vale o que a contadora confirmar)."} Passe o mouse na linha para ver cada tributo. Documentos capturados antes de 04/12 mostram "—": a captura passou a ler os impostos só a partir dessa data.</div>
+    <div style="padding:10px 18px 14px;font-size:12px;color:${T.text2};line-height:1.5;border-top:0.5px solid ${T.border};">${k === "nfse" ? "Retido = ISS, IRRF, PIS, COFINS e CSLL descontados do prestador, que a Digoo recolhe." : "Imposto = ICMS, IPI, PIS e COFINS destacados, que podem virar crédito (vale o que a contadora confirmar)."} Passe o mouse na linha para ver cada tributo. Documentos capturados antes de 04/12 mostram "—": a captura passou a ler os impostos só a partir dessa data.</div>
   </div>`;
   document.body.appendChild(ov);
   ov.addEventListener("click", e => { if (e.target === ov || e.target.closest("[data-pf-x]")) ov.remove(); });
