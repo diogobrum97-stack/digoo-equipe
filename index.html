@@ -20938,7 +20938,7 @@ function _pfImpDesenhar(box) {
     <div ${dica ? `title="${esc(dica)}"` : ""} style="background:${T.bg3};border:1px ${tracejado ? "dashed" : "solid"} ${borda};border-radius:10px;padding:10px 14px;display:flex;flex-direction:column;">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><span style="font-size:12px;color:${T.text2};">${titulo}</span><span style="font-size:11px;color:${T.text2};white-space:nowrap;">${status}</span></div>
       <div style="font-size:20px;font-weight:600;color:${T.text};margin:4px 0 8px;">${valor}</div>
-      ${rows.slice(0, 2).map(([l, v]) => `<div style="display:flex;justify-content:space-between;gap:8px;font-size:12px;padding:4px 0;border-top:0.5px solid ${T.border};"><span style="color:${T.text2};">${l}</span><span style="color:${T.text};">${v}</span></div>`).join("")}
+      ${rows.map(([l, v]) => `<div style="display:flex;justify-content:space-between;gap:8px;font-size:12px;padding:4px 0;border-top:0.5px solid ${T.border};"><span style="color:${T.text2};">${l}</span><span style="color:${T.text};">${v}</span></div>`).join("")}
     </div>`;
   const stTxt = l => l.apurado ? "apurado" : l.algum ? "em parte apurado" : atual ? "estimativa" : "aguardando Resicon";
   const cardImp = k => {
@@ -20962,7 +20962,9 @@ function _pfImpDesenhar(box) {
   const nomeMesCap = m => { const t = nomeMesSo(m); return t.charAt(0).toUpperCase() + t.slice(1); };
   const prox = nomeMesSo(mesMais(mesSel, 1));
   const semTxt = atual ? "estimativa" : "aguardando Resicon";
+  const credRes = [];
   const credCard = (titulo, d) => {
+    if (!(titulo.startsWith("IPI") && !(d.apur ? d.sobra : d.ini))) credRes.push({ titulo, valor: d.apur ? d.sobra : d.ini, apur: d.apur });
     // d: { apur, ini, novos, usou, sobra, est, falta }
     const fmt = v => v == null ? "—" : n0(v);
     const sinal = (v, s) => v == null ? "—" : (v ? s + " " : "") + n0(v);
@@ -21032,11 +21034,14 @@ function _pfImpDesenhar(box) {
     <div style="${grid(220)}">
       ${cardP("Faturamento", atual ? "até hoje" : "mês inteiro", rs(tot.fat), fatRows, verde, false)}
       ${cardP("Total a pagar", tudoApur ? "apurado" : algumApur ? "em parte apurado" : atual ? "estimativa" : "aguardando Resicon", rs(totPagar), [["% do faturamento", tot.fat ? (totPagar / tot.fat * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + "%" : "—"], ["Vencimento", vence]], verm, !tudoApur)}
+      ${(() => { const tdA = credRes.every(x => x.apur), alg = credRes.some(x => x.apur);
+        return cardP("Créditos", tdA ? "apurado" : alg ? "em parte apurado" : atual ? "estimativa" : "aguardando Resicon",
+          credRes.some(x => x.valor != null) ? rs(credRes.reduce((a, x) => a + (x.valor || 0), 0)) : "—",
+          credRes.map(x => [x.titulo, x.valor == null ? "—" : n0(x.valor)]), verde, !tdA); })()}
     </div>
     <div style="font-size:12px;color:${T.text2};margin:16px 0 6px;">Impostos</div>
     <div style="${grid(170)}">${ordem.map(cardImp).join("")}</div>
-    <div style="font-size:12px;color:${T.text2};margin:16px 0 6px;">Créditos</div>
-    <div style="${grid(200)}">${credCards.join("")}</div>`;
+`;
   box.querySelectorAll("[data-pf-ent]").forEach(b => b.onclick = () => { S.ent = b.dataset.pfEnt; _pfImpDesenhar(box); _pfDocsDesenhar(); });
   box.querySelectorAll("[data-pf-mes]").forEach(b => b.onclick = () => {
     if (b.disabled) return;
