@@ -20901,12 +20901,12 @@ function _pfImpDesenhar(box) {
       const f = fisc(c);
       if (f) {
         const x = k === "ipi" ? f.ipi : f[k];
-        partes.push({ c, v: x?.aPagar || 0, apur: true, det: k === "difal" ? `${x?.guias || 0} guias` : x && (x.debitos || x.creditos) ? `débitos ${rs(x.debitos)} − créditos ${rs(x.creditos + (x.saldoAnterior || 0))}` : "" });
+        partes.push({ c, v: x?.aPagar || 0, apur: true, deb: x?.debitos || 0, cred: (x?.creditos || 0) + (x?.saldoAnterior || 0), guias: x?.guias || 0, det: k === "difal" ? `${x?.guias || 0} guias` : x && (x.debitos || x.creditos) ? `débitos ${rs(x.debitos)} − créditos ${rs(x.creditos + (x.saldoAnterior || 0))}` : "" });
       } else {
         const b = brutoFiscal(mesSel, c, k), s = saldoFiscal(c, k, mesSel);
         const usado = s ? Math.min(s.v, b.v) : 0;
         const det = [b.trv ? `${rs(b.trv)} das transferências` : "", usado ? `− crédito ${rs(usado)} (${deTxt(s)})` : ""].filter(Boolean).join(" · ");
-        partes.push({ c, v: Math.max(0, b.v - usado), apur: false, det });
+        partes.push({ c, v: Math.max(0, b.v - usado), apur: false, bruto: b.v, usado, trv: b.trv, det });
       }
     }
     linhas[k] = { v: partes.reduce((a, p) => a + p.v, 0), partes, apurado: partes.some(p => p.apur) && partes.every(p => p.apur || !p.v), algum: partes.some(p => p.apur) };   // parte estimada zerada (ex.: IPI da Filial) não tira o "apurado"
@@ -20914,13 +20914,13 @@ function _pfImpDesenhar(box) {
   for (const k of ["pis", "cofins"]) {
     if (contrib) {
       const x = contrib[k];
-      linhas[k] = { v: x.aPagar, apurado: true, algum: true, partes: [{ v: x.aPagar, apur: true, det: `${contas.length < 2 ? "Matriz + Filial · " : ""}apurado ${rs(x.apurado)} − créditos ${rs(x.creditosUsados)}` }] };
+      linhas[k] = { v: x.aPagar, apurado: true, algum: true, partes: [{ v: x.aPagar, apur: true, deb: x.apurado, cred: x.creditosUsados, det: `${contas.length < 2 ? "Matriz + Filial · " : ""}apurado ${rs(x.apurado)} − créditos ${rs(x.creditosUsados)}` }] };
     } else if (contas.length > 1) {
       const b = brutoContrib(mesSel, k), s = saldoContrib(k, mesSel);
       const usado = s ? Math.min(s.v, b.v) : 0;
-      linhas[k] = { v: Math.max(0, b.v - usado), apurado: false, algum: false, partes: [{ v: 0, apur: false, det: usado ? `− crédito ${rs(usado)} (${deTxt(s)})` : "" }] };
+      linhas[k] = { v: Math.max(0, b.v - usado), apurado: false, algum: false, partes: [{ v: Math.max(0, b.v - usado), apur: false, bruto: b.v, usado, det: usado ? `− crédito ${rs(usado)} (${deTxt(s)})` : "" }] };
     } else {
-      linhas[k] = { v: tot[k], apurado: false, algum: false, partes: [{ v: 0, apur: false, det: "só desta conta · o crédito é da empresa toda (veja em Ambas)" }] };
+      linhas[k] = { v: tot[k], apurado: false, algum: false, partes: [{ v: tot[k], apur: false, bruto: tot[k], usado: 0, det: "só desta conta · o crédito é da empresa toda (veja em Ambas)" }] };
     }
   }
   const ordem = ["icms", "difal", "ipi", "pis", "cofins"];
@@ -20930,47 +20930,59 @@ function _pfImpDesenhar(box) {
   const vence = nomeMesSo(mesMais(mesSel, 1));
   const st = l => l.apurado ? "apurado" : "estimativa";
   const sm = t => `<div style="font-size:12px;color:${T.text2};margin-top:1px;">${t}</div>`;
+  const n0 = v => Math.round(v || 0).toLocaleString("pt-BR");
+  const kk = v => v >= 1000 ? (v / 1000).toLocaleString("pt-BR", { maximumFractionDigits: v >= 100000 ? 0 : 1 }) + "k" : n0(v);
+  const esc = v => String(v ?? "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+  // card padrão: título + status, valor, e sempre duas linhas embaixo (rótulo · valor)
+  const cardP = (titulo, status, valor, rows, borda, tracejado, dica) => `
+    <div ${dica ? `title="${esc(dica)}"` : ""} style="background:${T.bg3};border:1px ${tracejado ? "dashed" : "solid"} ${borda};border-radius:10px;padding:10px 14px;display:flex;flex-direction:column;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><span style="font-size:12px;color:${T.text2};">${titulo}</span><span style="font-size:11px;color:${T.text2};white-space:nowrap;">${status}</span></div>
+      <div style="font-size:20px;font-weight:600;color:${T.text};margin:4px 0 8px;">${valor}</div>
+      ${rows.slice(0, 2).map(([l, v]) => `<div style="display:flex;justify-content:space-between;gap:8px;font-size:12px;padding:4px 0;border-top:0.5px solid ${T.border};"><span style="color:${T.text2};">${l}</span><span style="color:${T.text};">${v}</span></div>`).join("")}
+    </div>`;
+  const stTxt = l => l.apurado ? "apurado" : l.algum ? "em parte apurado" : atual ? "estimativa" : "aguardando Resicon";
   const cardImp = k => {
-    const l = linhas[k];
-    const dividir = l.partes.length > 1 && l.partes.some(p => p.c) && (k !== "ipi" || l.partes.some(p => p.c === "filial" && p.v));
-    const corpo = dividir
-      ? l.partes.map(p => sm(`${nomeC[p.c]} ${rs(p.v)} · ${p.apur ? "apurado" : "estimativa"}${p.det ? " · " + p.det : ""}`)).join("")
-      : sm([st(l), ...l.partes.map(p => p.det).filter(Boolean)].join(" · "));
-    return `<div style="background:${T.bg3};border:1px ${l.apurado ? "solid" : "dashed"} ${verm};border-radius:10px;padding:10px 14px;"><div style="font-size:12px;color:${T.text2};">${rot[k]}</div><div style="font-size:19px;font-weight:600;color:${T.text};margin-top:2px;">${rs(l.v)}</div>${corpo}</div>`;
-  };
-  const card = (l, v, s, borda, tracejado) => `<div style="background:${T.bg3};border:1px ${tracejado ? "dashed" : "solid"} ${borda};border-radius:10px;padding:10px 14px;"><div style="font-size:12px;color:${T.text2};">${l}</div><div style="font-size:19px;font-weight:600;color:${T.text};margin-top:2px;">${v}</div><div style="font-size:12px;color:${T.text2};margin-top:1px;">${s}</div></div>`;
-
-  // ── Faixa: o que a Resicon já apurou neste mês ──
-  const quando = d => d?.enviadoEm ? new Date(d.enviadoEm).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }) : "";
-  const linhaSt = (nome, d, extra) => `<div style="display:flex;justify-content:space-between;gap:10px;font-size:12px;padding:5px 0;border-top:0.5px solid ${T.border};"><span style="color:${T.text};">${nome}</span><span style="color:${d ? T.text2 : T.cAmarelo};">${d ? `apurado · enviado ${quando(d)}` : `aguardando${extra ? " · " + extra : ""}`}</span></div>`;
-  const faixa = atual
-    ? `<div style="font-size:12px;color:${T.text2};margin-bottom:10px;">Mês em andamento: a Resicon apura depois que o mês fecha. Até lá, os valores são estimativa.</div>`
-    : `<div style="border:0.5px solid ${T.border};border-radius:10px;padding:6px 12px 4px;margin-bottom:10px;"><div style="font-size:12px;color:${T.text2};padding-bottom:3px;">Apuração da Resicon</div>${[
-        contas.includes("matriz") ? linhaSt("ICMS, DIFAL e IPI · Matriz", spDe(mesSel, "fiscal_matriz")) : "",
-        contas.includes("filial") ? linhaSt("ICMS e DIFAL · Filial", spDe(mesSel, "fiscal_filial")) : "",
-        linhaSt("PIS e COFINS · Matriz e Filial", spDe(mesSel, "contrib"), "fecha perto do dia 20"),
-      ].join("").replace(`border-top:0.5px solid ${T.border};`, "")}</div>`;
-
-  // ── Créditos: o que sobra para o mês seguinte (se já apurado) ou o disponível no início do mês ──
-  const cred = [];
-  for (const c of contas) {
-    for (const k of ["icms", "ipi"]) {
-      const f = fisc(c);
-      const nm = k === "icms" ? `ICMS ${c === "matriz" ? "Matriz (RS)" : "Filial (SP)"}` : `IPI ${nomeC[c]}`;
-      const onde = k === "icms" ? (c === "matriz" ? " · só abate o ICMS do RS" : " · só abate o ICMS de SP") : "";
-      if (f) { const v = k === "ipi" ? f.ipi?.saldoCredor : f.icms?.saldoCredor; if (v) cred.push(card(nm, rs(v), `sobra para ${nomeMesSo(mesMais(mesSel, 1))} · oficial${onde}`, verde, true)); }
-      else { const s = saldoFiscal(c, k, mesSel); if (s?.v) cred.push(card(nm, rs(s.v), `no início do mês · ${deTxt(s)}${onde}`, verde, true)); }
+    const l = linhas[k], P = l.partes;
+    let rows;
+    if (["icms", "difal"].includes(k) && P.length > 1) rows = P.map(p => [nomeC[p.c] + (l.algum && !l.apurado ? (p.apur ? " · apurado" : " · estimativa") : ""), n0(p.v)]);
+    else if (k === "ipi" && P.length > 1 && P.some(p => p.c === "filial" && p.v)) rows = P.map(p => [nomeC[p.c], n0(p.v)]);
+    else {
+      const p = P.find(x => x.c === "matriz") || P[0];
+      if (p.apur) rows = k === "difal" ? [["Guias", n0(p.guias)], ["Crédito", "não tem"]] : [[k === "pis" || k === "cofins" ? "Apurado" : "Débitos", n0(p.deb)], [k === "pis" || k === "cofins" ? "Créditos usados" : "Créditos", n0(p.cred)]];
+      else if (k === "ipi") rows = [["Vendas", n0(P.reduce((a, x) => a + (x.bruto || 0) - (x.trv || 0), 0))], ["Transferências", n0(P.reduce((a, x) => a + (x.trv || 0), 0))]];
+      else if (k === "difal") rows = [["Das notas", n0(l.v)], ["Crédito", "não tem"]];
+      else rows = [["Das notas" + (P.some(x => x.trv) ? " e transf." : ""), n0(P.reduce((a, x) => a + (x.bruto || 0), 0))], ["Crédito usado", n0(P.reduce((a, x) => a + (x.usado || 0), 0))]];
     }
+    const dica = P.map(p => [p.c ? nomeC[p.c] : "", p.det].filter(Boolean).join(": ")).filter(Boolean).join(" · ");
+    return cardP(rot[k], stTxt(l), rs(l.v), rows, verm, !l.apurado, dica);
+  };
+
+  // ── Créditos: saldo que sobra para o mês seguinte (já apurado) ou disponível no início do mês ──
+  const credIt = [];
+  for (const c of contas) for (const k of ["icms", "ipi"]) {
+    const f = fisc(c);
+    if (f) { const v = k === "ipi" ? f.ipi?.saldoCredor : f.icms?.saldoCredor; if (v) credIt.push({ k, c, v, sobra: true }); }
+    else { const s2 = saldoFiscal(c, k, mesSel); if (s2?.v) credIt.push({ k, c, v: s2.v, sobra: false, est: !s2.oficial }); }
   }
-  if (contrib) { const v = contrib.pis.saldoCredor + contrib.cofins.saldoCredor; if (v) cred.push(card("PIS e COFINS", rs(v), `sobra para ${nomeMesSo(mesMais(mesSel, 1))} · oficial · PIS ${rs(contrib.pis.saldoCredor)} · COFINS ${rs(contrib.cofins.saldoCredor)}`, verde, true)); }
-  else { const a = saldoContrib("pis", mesSel), b = saldoContrib("cofins", mesSel); if (a?.v || b?.v) cred.push(card("PIS e COFINS", rs((a?.v || 0) + (b?.v || 0)), `no início do mês · ${deTxt(a || b)} · PIS ${rs(a?.v || 0)} · COFINS ${rs(b?.v || 0)}`, verde, true)); }
+  if (contrib) { const v = contrib.pis.saldoCredor + contrib.cofins.saldoCredor; if (v) credIt.push({ k: "pc", v, sobra: true }); }
+  else if (contas.length > 1) { const a1 = saldoContrib("pis", mesSel), b1 = saldoContrib("cofins", mesSel); const v = (a1?.v || 0) + (b1?.v || 0); if (a1 || b1) credIt.push({ k: "pc", v, sobra: false, est: !(a1 || b1).oficial }); }
+  const credTot = credIt.reduce((a, x) => a + x.v, 0);
+  const credSt = !credIt.length ? "sem SPED" : credIt.every(x => x.sobra) ? `sobra p/ ${nomeMesSo(mesMais(mesSel, 1))}` : credIt.every(x => !x.sobra) ? "início do mês" : "saldos";
+  const somaK = f => credIt.filter(f).reduce((a, x) => a + x.v, 0);
+  const credRows = [
+    [contas.length > 1 ? "ICMS" : `ICMS ${nomeC[contas[0]]}`, n0(somaK(x => x.k === "icms"))],
+    somaK(x => x.k === "ipi") ? ["IPI", n0(somaK(x => x.k === "ipi"))] : ["PIS e COFINS", contas.length > 1 ? n0(somaK(x => x.k === "pc")) : "na visão Ambas"],
+  ];
+  const credDica = credIt.map(x => `${x.k === "pc" ? "PIS e COFINS" : x.k.toUpperCase() + " " + nomeC[x.c]}: ${rs(x.v)} ${x.sobra ? "sobra para o mês seguinte (oficial)" : x.est ? "no início do mês (estimado)" : "no início do mês (oficial)"}${x.k === "icms" ? (x.c === "matriz" ? " · só abate o ICMS do RS" : " · só abate o ICMS de SP") : ""}`).join("\n");
 
   const nomeMes = new Date(mesSel + "-15").toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
   const seta = (id, txt, off) => `<button data-pf-mes="${id}" ${off ? "disabled" : ""} aria-label="${id === "-1" ? "Mês anterior" : "Próximo mês"}" style="width:28px;height:28px;border-radius:7px;border:0.5px solid ${T.border2};background:transparent;color:${T.text};font-size:15px;line-height:1;cursor:${off ? "default" : "pointer"};opacity:${off ? ".35" : "1"};font-family:inherit;">${txt}</button>`;
-  const tr = S.transf?.[mesSel] || null;
+  const totC = { filial: totDe(mesSel, ["filial"]), matriz: totDe(mesSel, ["matriz"]) };
+  const fatRows = [["Notas", n0(tot.notas) + (tot.semImp ? ` · ${tot.semImp} sem detalhe` : "")], contas.length > 1 ? ["Filial · Matriz", `${kk(totC.filial.fat)} · ${kk(totC.matriz.fat)}`] : ["Conta", nomeC[contas[0]]]];
+  const grid = min => `display:grid;grid-template-columns:repeat(auto-fit,minmax(${min}px,1fr));gap:8px;`;
 
   box.innerHTML = `
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
       <div style="display:flex;align-items:center;gap:8px;">${seta("-1", "‹", false)}
         <div style="min-width:220px;text-align:center;"><div style="font-size:15px;font-weight:600;color:${T.text};">Impostos de ${nomeMes}</div><div style="font-size:12px;color:${T.text2};">${atual ? "Mês atual · até hoje" : "Mês fechado"} · vence em ${vence}</div></div>
         ${seta("1", "›", atual)}</div>
@@ -20981,19 +20993,13 @@ function _pfImpDesenhar(box) {
     ${S.prog?.[mesSel] ? `<div style="font-size:12px;color:${T.text2};margin-bottom:8px;">${S.prog[mesSel]}</div>`
       : S.incompleto?.[mesSel] ? `<div style="font-size:12px;color:${T.cAmarelo};margin-bottom:8px;">${S.incompleto[mesSel]} dia(s) ainda incompletos — clique em Atualizar para continuar a leitura.</div>` : ""}
     ${S.transfProg?.[mesSel] ? `<div style="font-size:12px;color:${T.text2};margin-bottom:8px;">${S.transfProg[mesSel]}</div>` : ""}
-    ${faixa}
-    ${card("Faturamento do mês", rs(tot.fat), `${tot.notas} nota${tot.notas === 1 ? "" : "s"} de venda${atual ? " até hoje" : ""}${tot.semImp ? ` · ${tot.semImp} sem o detalhe dos impostos` : ""}`, verde)}
-    <div style="font-size:12px;color:${T.text2};margin:14px 0 6px;">Imposto a pagar · ${tudoApur ? "apurado pela Resicon" : algumApur ? "em parte apurado · o resto é estimativa" : "estimativa pelas notas · antes dos créditos novos do mês"}</div>
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;">${ordem.map(cardImp).join("")}</div>
-    <div style="margin-top:8px;display:flex;justify-content:space-between;align-items:center;background:${T.bg3};border:1px ${tudoApur ? "solid" : "dashed"} ${verm};border-radius:10px;padding:10px 14px;">
-      <div><div style="font-size:12px;color:${T.text2};">Total a pagar · vence em ${vence}</div><div style="font-size:12px;color:${T.text2};">${tot.fat ? (totPagar / tot.fat * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + "% do faturamento · " : ""}${tudoApur ? "apurado" : algumApur ? "em parte estimativa" : "estimativa"}</div></div>
-      <div style="font-size:19px;font-weight:600;color:${T.text};">${rs(totPagar)}</div>
+    <div style="${grid(220)}">
+      ${cardP("Faturamento", atual ? "até hoje" : "mês inteiro", rs(tot.fat), fatRows, verde, false)}
+      ${cardP("Total a pagar", tudoApur ? "apurado" : algumApur ? "em parte apurado" : atual ? "estimativa" : "aguardando Resicon", rs(totPagar), [["% do faturamento", tot.fat ? (totPagar / tot.fat * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + "%" : "—"], ["Vencimento", vence]], verm, !tudoApur)}
+      ${cardP("Créditos", credSt, rs(credTot), credRows, verde, true, credDica)}
     </div>
-    ${tr && tr.n && contas.includes("matriz") && !fisc("matriz") ? `<div style="font-size:12px;color:${T.text2};margin-top:6px;">Transferências para a Filial no mês: ${tr.n} nota${tr.n === 1 ? "" : "s"}${tr.compl ? ` (${tr.compl} complementar${tr.compl === 1 ? "" : "es"} de IPI)` : ""} · ICMS ${rs(tr.icms)} · IPI ${rs(tr.ipi)}</div>` : ""}
-    <div style="font-size:12px;color:${T.text2};margin:14px 0 6px;">Créditos</div>
-    ${cred.length ? `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;">${cred.join("")}</div>`
-      : `<div style="border:1px dashed ${verde};border-radius:10px;padding:10px 14px;"><div style="font-size:12px;color:${T.text2};">Os créditos aparecem quando a Resicon enviar o SPED em Apuração (SPED).</div></div>`}`;
-
+    <div style="font-size:12px;color:${T.text2};margin:16px 0 6px;">Impostos</div>
+    <div style="${grid(170)}">${ordem.map(cardImp).join("")}</div>`;
   box.querySelectorAll("[data-pf-ent]").forEach(b => b.onclick = () => { S.ent = b.dataset.pfEnt; _pfImpDesenhar(box); _pfDocsDesenhar(); });
   box.querySelectorAll("[data-pf-mes]").forEach(b => b.onclick = () => {
     if (b.disabled) return;
