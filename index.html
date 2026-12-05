@@ -21023,7 +21023,7 @@ function renderApuracaoSped(box) { window._spedS.box = box; _spedDesenhar(); }
 
 function _spedDesenhar() {
   const S = window._spedS, box = S.box;
-  if (!box || !box.isConnected) return;
+  if (!box) return;   // o render() monta o painel antes de colocá-lo na página: desenha mesmo assim
   S.mes = S.mes || _spedMesAnt();
   const dados = (window._spedDados || {})[S.mes] || {};
   const rs = v => "R$ " + Number(v || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
