@@ -21148,7 +21148,10 @@ function _spedDesenhar() {
               ${d ? `<div style="font-size:11px;color:${T.text2};margin-top:3px;">${resumoTxt(sl, d.resumo)}</div>` : ""}
               ${msg ? `<div style="font-size:11px;color:${msg.erro ? T.cVermelho : T.text2};margin-top:3px;">${esc(msg.txt)}</div>` : ""}
             </div>
-            <button data-sped-env="${sl.k}" ${ocup ? "disabled" : ""} style="flex-shrink:0;background:none;border:0.5px solid ${T.border2};border-radius:8px;padding:6px 12px;font-size:12px;color:${T.text};cursor:pointer;font-family:inherit;">${ocup ? "Lendo..." : d ? "Substituir" : "Enviar TXT"}</button>
+            <div style="display:flex;gap:6px;flex-shrink:0;">
+              ${d && !ocup ? `<button data-sped-rem="${sl.k}" style="background:none;border:0.5px solid ${S.confRem === sl.k ? T.cVermelho : T.border2};border-radius:8px;padding:6px 12px;font-size:12px;color:${S.confRem === sl.k ? T.cVermelho : T.text2};cursor:pointer;font-family:inherit;">${S.confRem === sl.k ? "Confirmar remoção" : "Remover"}</button>` : ""}
+              <button data-sped-env="${sl.k}" ${ocup ? "disabled" : ""} style="background:none;border:0.5px solid ${T.border2};border-radius:8px;padding:6px 12px;font-size:12px;color:${T.text};cursor:pointer;font-family:inherit;">${ocup ? "Lendo..." : d ? "Substituir" : "Enviar TXT"}</button>
+            </div>
           </div>`;
         }).join("")}
       </div>
@@ -21156,7 +21159,23 @@ function _spedDesenhar() {
   box.querySelectorAll("[data-sped-mes]").forEach(b => b.onclick = () => {
     if (b.disabled) return;
     const d = new Date(S.mes + "-15"); d.setMonth(d.getMonth() + Number(b.dataset.spedMes));
-    S.mes = d.toISOString().slice(0, 7); S.msg = {}; _spedDesenhar();
+    S.mes = d.toISOString().slice(0, 7); S.msg = {}; S.confRem = null; _spedDesenhar();
+  });
+  // Remover: 1º clique pede confirmação no próprio botão, 2º remove (volta sozinho depois de 5s)
+  box.querySelectorAll("[data-sped-rem]").forEach(b => b.onclick = async () => {
+    const k = b.dataset.spedRem;
+    if (S.confRem !== k) {
+      S.confRem = k; _spedDesenhar();
+      clearTimeout(S._remT); S._remT = setTimeout(() => { if (S.confRem === k) { S.confRem = null; _spedDesenhar(); } }, 5000);
+      return;
+    }
+    S.confRem = null;
+    try {
+      await remove(ref(db, `/apuracoes_sped/${S.mes}/${k}`));
+      if (window._spedDados?.[S.mes]) delete window._spedDados[S.mes][k];
+      S.msg[k] = { txt: "Arquivo removido." };
+    } catch (e) { S.msg[k] = { erro: true, txt: "Não deu para remover: " + (e.message || e) }; }
+    _spedDesenhar();
   });
   // o input fica fora do painel: o render() redesenha a aba e não pode perder a escolha do arquivo
   let inp = document.getElementById("sped-arquivo");
