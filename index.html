@@ -21035,9 +21035,11 @@ function _pfImpDesenhar(box) {
       ${cardP("Faturamento", atual ? "até hoje" : "mês inteiro", rs(tot.fat), fatRows, verde, false)}
       ${cardP("Total a pagar", tudoApur ? "apurado" : algumApur ? "em parte apurado" : atual ? "estimativa" : "aguardando Resicon", rs(totPagar), [["% do faturamento", tot.fat ? (totPagar / tot.fat * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + "%" : "—"], ["Vencimento", vence]], verm, !tudoApur)}
       ${(() => { const tdA = credRes.every(x => x.apur), alg = credRes.some(x => x.apur);
-        return cardP("Créditos", tdA ? "apurado" : alg ? "em parte apurado" : atual ? "estimativa" : "aguardando Resicon",
+        // apurado = o que sobra para o mês seguinte; sem SPED = o que tinha no início do mês
+        const tit = alg ? `Créditos para ${prox}` : `Créditos no início de ${nomeMesSo(mesSel)}`;
+        return cardP(tit, tdA ? "apurado" : alg ? "em parte apurado" : atual ? "estimativa" : "aguardando Resicon",
           credRes.some(x => x.valor != null) ? rs(credRes.reduce((a, x) => a + (x.valor || 0), 0)) : "—",
-          credRes.map(x => [x.titulo, x.valor == null ? "—" : n0(x.valor)]), verde, !tdA); })()}
+          credRes.map(x => [x.titulo + (alg && !x.apur ? " (início do mês)" : ""), x.valor == null ? "—" : n0(x.valor)]), verde, !tdA); })()}
     </div>
     <div style="font-size:12px;color:${T.text2};margin:16px 0 6px;">Impostos</div>
     <div style="${grid(170)}">${ordem.map(cardImp).join("")}</div>
