@@ -4367,7 +4367,7 @@ function renderDashboard(panel, color) {
     const grupo = document.createElement("div");
     grupo.id = "dash-resultado";
     grupo.style.cssText = "position:relative;display:grid;grid-template-columns:minmax(0,1fr) 14px minmax(0,0.75fr);gap:0;align-items:stretch;";
-    const cardM = mkKpiCard("dash-kpi-margem", "Antes dos impostos", "—", "venda − tarifa − frete − custo", COR_MARGEM + "18", COR_MARGEM, COR_MARGEM, [], "Mais lucrativos hoje");
+    const cardM = mkKpiCard("dash-kpi-margem", "Lucro bruto", "—", "antes dos impostos e créditos", COR_MARGEM + "18", COR_MARGEM, COR_MARGEM, [], "Mais lucrativos hoje");
     const cardP = mkKpiCard("dash-kpi-margem-pct", "Margem", "—", "SP — · RS —", COR_MARGEM + "18", COR_MARGEM, COR_MARGEM, [], "Mais lucrativos hoje");
     for (const c of [cardM, cardP]) c.style.borderTop = `0.5px solid ${T.border}`;
     // ponte: um pedaço do próprio card atravessa o espaço (cobre as bordas laterais pra parecer uma peça só)
@@ -16899,16 +16899,32 @@ window._dashMargemDesenhar = async (card) => {
   if (!estoqueBlingData && !estoqueBlingLoading && !window._fetchBlingProdutosRunning && tokenValido(state.bling_token)) {
     fetchBlingProdutos().then(() => { const c = document.getElementById("dash-kpi-margem"); if (c) window._dashMargemDesenhar(c); }).catch(() => {});
   }
-  let vendas = { filial: [], matriz: [] };
+  let vendas = { filial: [], matriz: [] }, impTab = { filial: {}, matriz: {} };
   try {
     const [f, m] = await Promise.all(["filial", "matriz"].map(c => get(ref(db, `/vendas_dia/${c}/${hoje}/vendas`)).then(x => x.val()).catch(() => null)));
     vendas = { filial: Object.values(f || {}), matriz: Object.values(m || {}) };
+    const [fi, mi] = await Promise.all(["filial", "matriz"].map(c => get(ref(db, `/vendas_impostos/${c}/${hoje}`)).then(x => x.val()).catch(() => null)));
+    impTab = { filial: fi?.pedidos || {}, matriz: mi?.pedidos || {} };
+    // Nota emitida que ainda não está no resumo de impostos: pede o resumo ao backend (no máx. a cada 10 min por conta)
+    window._dashImpBusca = window._dashImpBusca || {};
+    for (const c of ["filial", "matriz"]) {
+      const falta = vendas[c].some(v => (v?.nfs || []).some(n => Number(n.numero) && !impTab[c][n.pedido]));
+      if (!falta || Date.now() - (window._dashImpBusca[c] || 0) < 10 * 60000) continue;
+      window._dashImpBusca[c] = Date.now();
+      fetch(`${VERCEL_BACKEND}/api/ml-vendas?action=impostos-dia&conta=${c}&data=${hoje}`).then(r => r.json())
+        .then(j => { if (j.ok) { const el = document.getElementById("dash-kpi-margem"); if (el) window._dashMargemDesenhar(el); } }).catch(() => {});
+    }
   } catch (e) {}
   const custos = estoqueBlingData || {};
-  const soma = (lista) => {
+  // Lucro bruto = venda − tarifa − frete − custo (antes dos impostos).
+  // Margem = (lucro bruto − impostos da nota + crédito de 4% da transferência na Filial) ÷ venda.
+  // Venda ainda sem nota entra com a média de imposto (÷ venda) das notas do dia da mesma conta.
+  const soma = (lista, conta) => {
+    const tab = impTab[conta] || {};
     let margem = 0, bruto = 0, n = 0, total = 0; const porSku = {};
+    const comNota = [], semNota = [];
     for (const v of lista) {
-      if (!v || !(v.bruto > 0)) continue;
+      if (!v || !(v.bruto > 0) || v.status === "cancelada") continue;
       total++;
       if (v.liquido == null) continue;
       const its = v.itens || [];
@@ -16922,25 +16938,46 @@ window._dashMargemDesenhar = async (card) => {
         const x = porSku[k] = porSku[k] || { sku: k, qty: 0, revenue: 0 };
         x.qty += i.qtd || 1; x.revenue += m * parte;
       }
+      const ped = (v.pedidos || []).map(String);
+      if (ped.length && ped.every(p => tab[p] && !tab[p].semImp)) {
+        const vistos = new Set(), uni = ped.filter(p => { const k = tab[p].nf || p; if (vistos.has(k)) return false; vistos.add(k); return true; });
+        const sf = f => uni.reduce((a, p) => a + (Number(tab[p][f]) || 0), 0);
+        let imp = sf("icms") + sf("difal") + sf("fcp") + sf("st") + sf("ipi") + sf("pis") + sf("cofins");
+        if (conta === "filial") imp -= custo * 0.04;
+        comNota.push({ bruto: v.bruto, imp });
+      } else semNota.push({ bruto: v.bruto });
     }
-    return { margem, bruto, n, total, porSku };
+    return { margem, bruto, n, total, porSku, comNota, semNota };
   };
-  const F = soma(vendas.filial), M = soma(vendas.matriz);
-  const tot = { margem: F.margem + M.margem, bruto: F.bruto + M.bruto, n: F.n + M.n, total: F.total + M.total };
+  const F = soma(vendas.filial, "filial"), M = soma(vendas.matriz, "matriz");
+  // taxa média de imposto por conta (cai na da outra conta se uma ainda não tem nota hoje)
+  const taxa = (x) => { const b = x.comNota.reduce((a, c) => a + c.bruto, 0); return b > 0 ? x.comNota.reduce((a, c) => a + c.imp, 0) / b : null; };
+  const tF = taxa(F), tM = taxa(M), tG = taxa({ comNota: [...F.comNota, ...M.comNota] });
+  const posImp = (x, t) => {
+    const tx = t ?? tG;
+    if (tx == null) { x.impostos = null; x.liq = null; return x; }
+    x.impostos = x.comNota.reduce((a, c) => a + c.imp, 0) + x.semNota.reduce((a, c) => a + c.bruto * tx, 0);
+    x.liq = x.margem - x.impostos; x.estim = x.semNota.length; return x;
+  };
+  posImp(F, tF); posImp(M, tM);
+  const temImp = F.liq != null || M.liq != null;
+  const tot = { margem: F.margem + M.margem, bruto: F.bruto + M.bruto, n: F.n + M.n, total: F.total + M.total,
+    liq: temImp ? (F.liq ?? 0) + (M.liq ?? 0) : null, impostos: temImp ? (F.impostos ?? 0) + (M.impostos ?? 0) : null, estim: (F.estim || 0) + (M.estim || 0) };
   const pct = (x) => x.bruto > 0 ? Math.round(x.margem / x.bruto * 100) : null;
-  const pT = pct(tot), corP = tot.margem < 0 ? "#ff3d3d" : pT >= 25 ? "#34c759" : "#ff9f0a";
-  // Card dividido: à esquerda o lucro bruto (R$) com a mesma estrutura dos outros cards (rótulo, valor e etiqueta
-  // na mesma altura); à direita a margem (%), centralizada na largura e na altura da sua metade.
+  const pctL = (x) => x.bruto > 0 && x.liq != null ? Math.round(x.liq / x.bruto * 100) : null;
+  const pT = pctL(tot), corP = tot.liq < 0 ? "#ff3d3d" : pT >= 25 ? "#34c759" : "#ff9f0a";
+  // Card dividido: à esquerda o lucro bruto (R$), à direita a margem após impostos (%).
   // SP, RS e quantas vendas entraram ficam no clique, junto com os mais lucrativos.
-  const pc = (x) => x.n ? `${pct(x)}%` : "—";
-  const res = { dia: hoje, n: tot.n, valor: tot.n ? fmtR0(tot.margem) : "—", pct: !tot.n ? "—" : tot.margem < 0 ? "prejuízo" : `${pT}%`, cor: tot.n ? corP : T.text2,
+  const pc = (x) => x.n && x.liq != null ? `${pctL(x)}%` : "—";
+  const res = { dia: hoje, n: tot.n, valor: tot.n ? fmtR0(tot.margem) : "—", pct: !tot.n || tot.liq == null ? "—" : tot.liq < 0 ? "prejuízo" : `${pT}%`, cor: tot.n && tot.liq != null ? corP : T.text2,
     tag: `SP ${pc(F)} · RS ${pc(M)}`, drawer: null };
   if (tot.n) {
-    const conta = (x) => x.n ? `${fmtR0(x.margem)} · ${pct(x)}%` : "—";
+    const conta = (x) => !x.n ? "—" : `${fmtR0(x.margem)} bruto · ${x.liq != null ? `${pctL(x)}% após impostos` : "sem nota"}`;
     const resumoContas = `<div style="font-size:12px;color:${T.text};">
         <div style="display:flex;justify-content:space-between;padding:4px 0;"><span style="color:${T.text2};">Filial SP</span><span>${conta(F)}</span></div>
         <div style="display:flex;justify-content:space-between;padding:4px 0;"><span style="color:${T.text2};">Matriz RS</span><span>${conta(M)}</span></div>
-        <div style="font-size:10px;color:${T.text3};margin-top:4px;">${tot.n} de ${tot.total} vendas com custo e líquido</div>
+        ${tot.impostos != null ? `<div style="display:flex;justify-content:space-between;padding:4px 0;"><span style="color:${T.text2};">Impostos (já com créditos)</span><span>${fmtR0(tot.impostos)}</span></div>` : ""}
+        <div style="font-size:10px;color:${T.text3};margin-top:4px;">${tot.n} de ${tot.total} vendas com custo e líquido${tot.estim && tot.liq != null ? ` · ${tot.estim} sem nota ainda (imposto pela média do dia)` : ""}</div>
       </div><div style="border-top:0.5px solid ${T.border};margin:10px 0;"></div>`;
     const lista = Object.values({ ...F.porSku, ...Object.fromEntries(Object.entries(M.porSku).map(([k, v]) => [k, F.porSku[k] ? { ...v, qty: v.qty + F.porSku[k].qty, revenue: v.revenue + F.porSku[k].revenue } : v])) })
       .sort((a, b) => b.revenue - a.revenue).slice(0, 5);
