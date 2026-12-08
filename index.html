@@ -21236,7 +21236,7 @@ async function _resAdsCarregar(meses) {
   const R = window._res, ult = meses[meses.length - 1], hoje = _resHoje();
   const de = `${meses[0]}-01`, ate = ult === _resMesAtual() ? hoje : `${ult}-${String(_resDiasDoMes(ult)).padStart(2, "0")}`;
   const k = `${de}_${ate}`, x = R.ads[k];
-  if (x?.rod || (x?.em && (ate < hoje || Date.now() - x.em < 30 * 60000))) return;
+  if (x?.rod || (x?.em && (["filial", "matriz"].every(c => x[c]?.ok) ? (ate < hoje || Date.now() - x.em < 30 * 60000) : Date.now() - x.em < 60000))) return;
   R.ads[k] = { ...(x || {}), rod: true };
   const out = { em: Date.now() };
   await Promise.all(["filial", "matriz"].map(async c => {
