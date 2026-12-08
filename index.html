@@ -21165,13 +21165,41 @@ async function _resVendasCarregar(meses) {
       const [c, d] = falta[i++], k = `${c}|${d}`;
       try {
         const v = (await get(ref(db, `/vendas_dia/${c}/${d}/vendas`))).val();
+        const existe = v || (await get(ref(db, `/vendas_dia/${c}/${d}/atualizado_em`))).val();
         R.vendas[k] = Object.values(v || {}); R.vendasEm[k] = Date.now();
-        if (v) delete R.vendasNulo[k]; else R.vendasNulo[k] = true;
+        if (existe) delete R.vendasNulo[k]; else R.vendasNulo[k] = true;
       } catch (_) {}
       if (++feitos % 12 === 0) { R.vendasProg = `Lendo as vendas… ${feitos}/${falta.length}`; _resDesenhar(); }
     }
   };
   try { await Promise.all([1, 2, 3, 4, 5, 6].map(trab)); } finally { R.vendasRod = false; R.vendasProg = null; _resDesenhar(); }
+  _resMontarFaltantes();
+}
+// Dias que o OPS nunca montou (ninguém abriu a aba Vendas naquele dia): monta pelo backend, um por vez
+async function _resMontarFaltantes() {
+  const R = window._res, hoje = _resHoje();
+  if (R.montando) return;
+  R.montTent = R.montTent || {};
+  const faltam = Object.keys(R.vendasNulo).filter(k => k.split("|")[1] < hoje && !R.montTent[k]).sort();
+  if (!faltam.length) return;
+  R.montando = true;
+  let feitos = 0;
+  try {
+    for (const k of faltam) {
+      const [c, d] = k.split("|");
+      R.montTent[k] = true;
+      R.vendasProg = `Montando os dias que faltavam no OPS… ${++feitos}/${faltam.length}`; _resDesenhar();
+      for (let t = 0; t < 6; t++) {
+        let r = null;
+        try { r = await fetch(`${VERCEL_BACKEND}/api/ml-vendas?action=painel-vendas&conta=${c}&data=${d}`).then(x => x.json()); } catch (_) {}
+        if (r?.ok && !r.parcial) {
+          R.vendas[k] = (r.vendas || []).filter(Boolean); R.vendasEm[k] = Date.now(); delete R.vendasNulo[k];
+          break;
+        }
+        if (!r?.ok) await new Promise(ok => setTimeout(ok, 1500));
+      }
+    }
+  } finally { R.montando = false; R.vendasProg = null; _resDesenhar(); }
 }
 async function _resDespCarregar(m) {
   const R = window._res, atual = m === _resMesAtual(), d = R.desp[m];
@@ -21184,7 +21212,20 @@ async function _resDespCarregar(m) {
       R.despProg[m] = "Lendo as contas a pagar no Bling…"; _resDesenhar();
       let r = null;
       try { r = await fetch(`${VERCEL_BACKEND}/api/bling-produtos?action=despesas-mes&mes=${m}`).then(x => x.json()); } catch (_) {}
-      if (!r?.ok) { erros++; if (!R.desp[m]?.contas) R.desp[m] = { erro: r?.erro || "o Bling não respondeu" }; await new Promise(ok => setTimeout(ok, 2000)); continue; }
+      if (!r?.ok) {
+        erros++;
+        if (/HTTP 40[13]/.test(r?.erro || "") || erros >= 3) {
+          // sem acesso às contas do Bling: usa as contas lançadas no OPS (/contas_pagar/AAAA/MM)
+          const sn = await get(ref(db, `/contas_pagar/${m.replace("-", "/")}`)).catch(() => null);
+          const lista = Object.entries(sn?.val() || {}).filter(([, c]) => c && c.situacao !== "cancelado")
+            .map(([id, c]) => ({ id, valor: +c.valor || 0, cat: c.categoriaId ? String(c.categoriaId) : null, venc: c.vencimento || c.dataVencimento || "", comp: c.competencia || m, hist: c.historico || c.fornecedor || "" }));
+          R.desp[m] = { contas: lista, parcial: false, em: Date.now(), fonte: "ops", erroBling: r?.erro || "sem resposta" };
+          if (!R.cats?.length) R.cats = [...new Set(CATEGORIAS_CP.map(c => c.grupo))].map(g => ({ id: "g:" + g, nome: g, pai: null }))
+            .concat(CATEGORIAS_CP.map(c => ({ id: String(c.id), nome: c.label, pai: "g:" + c.grupo })));
+          break;
+        }
+        await new Promise(ok => setTimeout(ok, 2000)); continue;
+      }
       R.desp[m] = { contas: r.contas || [], parcial: !!r.parcial, faltam: r.faltam || 0, em: Date.now() };
       if (r.categorias?.length) R.cats = r.categorias;
       if (!r.parcial) break;
@@ -21293,6 +21334,7 @@ function _resCalcular() {
     const d = R.desp[m];
     if (!d?.contas) { desp.carregando = true; if (d?.erro) desp.erro = d.erro; continue; }
     if (d.parcial || R.despRod[m]) desp.parcial = true;
+    if (d.fonte === "ops") desp.fonteOps = d.erroBling;
     const fator = m === mesAt ? +hoje.slice(8, 10) / _resDiasDoMes(m) : 1;
     if (fator < 1) desp.prop = { dias: +hoje.slice(8, 10), de: _resDiasDoMes(m) };
     for (const c of d.contas) {
@@ -21351,7 +21393,7 @@ function _resDesenharJa() {
     imp.carregando ? "lendo as notas…" : imp.apur === X.meses.length ? "apurado pela Resicon (SPED)" : imp.apur ? "parte apurada pelo SPED, parte estimada pelas notas" : "estimado pelas notas, já com os créditos"]);
   lin.push(["_sub", "Margem de contribuição", X.contrib]);
   lin.push(["ads", "Publicidade (Mercado Ads)", -ads.v, ["filial", "matriz"].map(c => [c === "filial" ? "Filial" : "Matriz", ads[c]?.ok ? -(+ads[c].custo || 0) : (ads[c]?.erro ? `não deu para ler (${ads[c].erro})` : "—")]),
-    ads.carregando ? "lendo…" : ads.erro ? "parte não foi lida" : ""]);
+    ads.carregando ? "lendo…" : ["filial", "matriz"].filter(c => ads[c] && !ads[c].ok).map(c => `${c === "filial" ? "Filial" : "Matriz"} não lida: ${ads[c].erro || "erro"}${ads[c].detalhe ? " " + String(ads[c].detalhe).slice(0, 90) : ""}`).join(" · ")]);
   const catsDet = g => Object.values(g.cats).sort((a, b) => b.v - a.v).map(x => [`${x.nome}${x.n > 1 ? ` · ${x.n} contas` : ""}`, -x.v]);
   const propTxt = desp.prop ? `proporcional a ${desp.prop.dias} de ${desp.prop.de} dias` : "";
   lin.push(["var", "Custos variáveis", -desp.variavel.v, catsDet(desp.variavel), desp.carregando && !desp.erro ? "lendo as contas a pagar…" : propTxt]);
@@ -21372,6 +21414,7 @@ function _resDesenharJa() {
   const avisos = [];
   if (X.diasNulos) avisos.push(`${Math.round(X.diasNulos / 2)} dia(s) sem vendas registradas no OPS neste período`);
   if (desp.erro && desp.carregando) avisos.push(`Contas a pagar: ${desp.erro}`);
+  if (desp.fonteOps) avisos.push(/403/.test(desp.fonteOps) ? "Contas a pagar: o Bling recusou o acesso (falta a permissão de Contas a pagar no app do Bling). Por enquanto entram só as contas lançadas no OPS." : `Contas a pagar: o Bling não respondeu (${desp.fonteOps}). Por enquanto entram só as contas lançadas no OPS.`);
   if (temAtual) avisos.push("Mês atual: vendas e impostos até hoje; contas a pagar proporcionais aos dias que passaram");
   const fora = Object.values(desp.fora.cats);
 
