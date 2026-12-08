@@ -4367,7 +4367,7 @@ function renderDashboard(panel, color) {
     const grupo = document.createElement("div");
     grupo.id = "dash-resultado";
     grupo.style.cssText = "position:relative;display:grid;grid-template-columns:minmax(0,1fr) 14px minmax(0,0.75fr);gap:0;align-items:stretch;";
-    const cardM = mkKpiCard("dash-kpi-margem", "Lucro bruto", "—", "antes dos impostos e créditos", COR_MARGEM + "18", COR_MARGEM, COR_MARGEM, [], "Mais lucrativos hoje");
+    const cardM = mkKpiCard("dash-kpi-margem", "Lucro bruto", "—", "antes dos custos fixos e créditos", COR_MARGEM + "18", COR_MARGEM, COR_MARGEM, [], "Mais lucrativos hoje");
     const cardP = mkKpiCard("dash-kpi-margem-pct", "Margem", "—", "SP — · RS —", COR_MARGEM + "18", COR_MARGEM, COR_MARGEM, [], "Mais lucrativos hoje");
     for (const c of [cardM, cardP]) c.style.borderTop = `0.5px solid ${T.border}`;
     // ponte: um pedaço do próprio card atravessa o espaço (cobre as bordas laterais pra parecer uma peça só)
@@ -16916,8 +16916,8 @@ window._dashMargemDesenhar = async (card) => {
     }
   } catch (e) {}
   const custos = estoqueBlingData || {};
-  // Lucro bruto = venda − tarifa − frete − custo (antes dos impostos).
-  // Margem = (lucro bruto − impostos da nota + crédito de 4% da transferência na Filial) ÷ venda.
+  // Lucro bruto = venda − tarifa − frete − custo − impostos da nota (Filial: + crédito de 4% da transferência).
+  // Margem = lucro bruto ÷ venda (verde a partir de 15%).
   // Venda ainda sem nota entra com a média de imposto (÷ venda) das notas do dia da mesma conta.
   const soma = (lista, conta) => {
     const tab = impTab[conta] || {};
@@ -16965,14 +16965,14 @@ window._dashMargemDesenhar = async (card) => {
     liq: temImp ? (F.liq ?? 0) + (M.liq ?? 0) : null, impostos: temImp ? (F.impostos ?? 0) + (M.impostos ?? 0) : null, estim: (F.estim || 0) + (M.estim || 0) };
   const pct = (x) => x.bruto > 0 ? Math.round(x.margem / x.bruto * 100) : null;
   const pctL = (x) => x.bruto > 0 && x.liq != null ? Math.round(x.liq / x.bruto * 100) : null;
-  const pT = pctL(tot), corP = tot.liq < 0 ? "#ff3d3d" : pT >= 25 ? "#34c759" : "#ff9f0a";
-  // Card dividido: à esquerda o lucro bruto (R$), à direita a margem após impostos (%).
+  const pT = pctL(tot), corP = tot.liq < 0 ? "#ff3d3d" : pT >= 15 ? "#34c759" : "#ff9f0a";
+  // Card dividido: à esquerda o lucro bruto (R$, já sem os impostos da nota), à direita a margem (%).
   // SP, RS e quantas vendas entraram ficam no clique, junto com os mais lucrativos.
   const pc = (x) => x.n && x.liq != null ? `${pctL(x)}%` : "—";
-  const res = { dia: hoje, n: tot.n, valor: tot.n ? fmtR0(tot.margem) : "—", pct: !tot.n || tot.liq == null ? "—" : tot.liq < 0 ? "prejuízo" : `${pT}%`, cor: tot.n && tot.liq != null ? corP : T.text2,
+  const res = { dia: hoje, n: tot.n, valor: tot.n ? fmtR0(tot.liq ?? tot.margem) : "—", pct: !tot.n || tot.liq == null ? "—" : tot.liq < 0 ? "prejuízo" : `${pT}%`, cor: tot.n && tot.liq != null ? corP : T.text2,
     tag: `SP ${pc(F)} · RS ${pc(M)}`, drawer: null };
   if (tot.n) {
-    const conta = (x) => !x.n ? "—" : `${fmtR0(x.margem)} bruto · ${x.liq != null ? `${pctL(x)}% após impostos` : "sem nota"}`;
+    const conta = (x) => !x.n ? "—" : x.liq != null ? `${fmtR0(x.liq)} · ${pctL(x)}%` : `${fmtR0(x.margem)} antes dos impostos`;
     const resumoContas = `<div style="font-size:12px;color:${T.text};">
         <div style="display:flex;justify-content:space-between;padding:4px 0;"><span style="color:${T.text2};">Filial SP</span><span>${conta(F)}</span></div>
         <div style="display:flex;justify-content:space-between;padding:4px 0;"><span style="color:${T.text2};">Matriz RS</span><span>${conta(M)}</span></div>
