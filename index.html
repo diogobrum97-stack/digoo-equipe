@@ -4368,7 +4368,7 @@ function renderDashboard(panel, color) {
     grupo.id = "dash-resultado";
     grupo.style.cssText = "position:relative;display:grid;grid-template-columns:minmax(0,1fr) 14px minmax(0,0.75fr);gap:0;align-items:stretch;";
     const cardM = mkKpiCard("dash-kpi-margem", "Lucro bruto", "—", "antes dos custos fixos e créditos", COR_MARGEM + "18", COR_MARGEM, COR_MARGEM, [], "Mais lucrativos hoje");
-    const cardP = mkKpiCard("dash-kpi-margem-pct", "Margem", "—", "SP — · RS —", COR_MARGEM + "18", COR_MARGEM, COR_MARGEM, [], "Mais lucrativos hoje");
+    const cardP = mkKpiCard("dash-kpi-margem-pct", "Margem de contribuição", "—", "SP — · RS —", COR_MARGEM + "18", COR_MARGEM, COR_MARGEM, [], "Mais lucrativos hoje");
     for (const c of [cardM, cardP]) c.style.borderTop = `0.5px solid ${T.border}`;
     // ponte: um pedaço do próprio card atravessa o espaço (cobre as bordas laterais pra parecer uma peça só)
     const ponte = document.createElement("div");
