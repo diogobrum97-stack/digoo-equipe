@@ -21352,9 +21352,9 @@ function _resCalcular() {
 }
 
 let _resTimer = null;
-window._resRedesenhar = () => { if (window._res.box?.isConnected) _resDesenhar(); };
+window._resRedesenhar = () => { if (window._res.box) _resDesenhar(); };
 function _resDesenhar() {
-  if (_resTimer) return;
+  if (_resTimer || window._diogotab !== "resultado") return;
   _resTimer = setTimeout(() => { _resTimer = null; try { _resDesenharJa(); } catch (e) { console.warn("[resultado]", e); } }, 60);
 }
 function renderResultado(container) {
@@ -21365,7 +21365,8 @@ function renderResultado(container) {
 }
 function _resDesenharJa() {
   const R = window._res, box = R.box;
-  if (!box || !box.isConnected) return;
+  // o render() monta o painel antes de colocá-lo na página: desenha mesmo assim (antes ficava em branco)
+  if (!box) return;
   const X = _resCalcular();
   const { vend, imp, ads, desp } = X;
   const rs = v => (v < -0.5 ? "− " : "") + "R$ " + Math.abs(Math.round(v)).toLocaleString("pt-BR");
