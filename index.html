@@ -7106,6 +7106,7 @@ function renderNfComplementarInline(box, taskFake, calc, nf, panel) {
       emitirBtn.textContent="✓ Emitida"; emitirBtn.style.background="#10b98122"; emitirBtn.style.color="#10b981";
       const chaveKey = nf?.chave || String(nfRef).replace(/[.#$\[\]\/]/g,"_");
       if (chaveKey) await update(ref(db, `/nfes_processadas/${chaveKey}`), { nfComplementarNumero: nNumVal, chaveComplementar: data.chave });
+      _cmpComplementarStatus(statusEl, calc, chaveKey);
       setTimeout(() => { const p = panel?.closest?.(".nfs-emitidas-container")||panel; if(p) renderNfsEmitidas(p); }, 2000);
     } catch(e) { statusEl.innerHTML = `<div style="color:#e8432d;font-size:12px;padding:6px 0;">${e.message}</div>`; emitirBtn.disabled=false; emitirBtn.textContent="Tentar novamente"; }
   });
@@ -7301,6 +7302,7 @@ cStat: ${data.cStat||""}</div>`;
         if (data.chaveAcesso && calc.nfUsada) {
           const chaveKey = String(calc.nfUsada).replace(/[.#$\[\]\/]/g, "_");
           await update(ref(db, `/nfes_processadas/${chaveKey}`), { chaveAcesso: data.chaveAcesso, nfComplementarNumero: data.numero });
+          _cmpComplementarStatus(statusEl, calc, chaveKey);
         }
 
         // Marca subtarefa "Gerar complemento de IPI" como feita na tarefa correspondente
@@ -13737,6 +13739,75 @@ window._cmpChecarCanceladas = async function (nfs) {
   } catch (e) { console.warn("[CMP] checar canceladas:", e.message); return false; }
 };
 
+// ── Custo médio da Filial na emissão da NF complementar de IPI ──
+// A Filial não vende com IPI, então o IPI da transferência (da nota e da complementar) é custo do produto.
+// Custo de cada peça = mesma conta da coluna "CMV c/ IPI+frete": valor da nota + IPI complementar/un
+// + (frete da transferência + IPI da nota original) rateados pelo valor.
+// • Nota sem custo médio ainda: entra na média com esse custo (frete incluso, uma vez só).
+// • Nota que já entrou na média na emissão (sem IPI): soma só o que faltou (IPI, e o frete se ainda não foi lançado).
+window._cmpDaComplementar = async function (calc, numero) {
+  const nfKey = String(numero || "").replace(/[.#$\[\]\/]/g, "_");
+  if (!nfKey) return { n: 0 };
+  const nfDb = (await get(ref(db, `/nfes_processadas/${nfKey}`))).val() || {};
+  if (nfDb.cmpComplementar) return { n: 0, jaFeito: true };
+  const itensNf = (nfDb.itens || []).filter(it => Number(it.quantidade) > 0);
+  const lista = itensNf.length ? itensNf : (calc.produtos || []).filter(p => p.qtd > 0).map(p => ({ sku: p.sku, quantidade: p.qtd, valorUnit: p.valorNf }));
+  const base = lista.reduce((t, it) => t + (Number(it.valorUnit ?? it.custo) || 0) * (Number(it.quantidade) || 0), 0);
+  const ipiCompUn = {};
+  (calc.produtos || []).forEach(p => {
+    if (!(p.qtd > 0) || p.precoVenda == null || p.aliquotaValor == null) return;
+    const r = calcularLinhaIpi(p, calc.freteComponentes?.[p.sku] || 0);
+    ipiCompUn[_prodKey(p.sku)] = (ipiCompUn[_prodKey(p.sku)] || 0) + r.ipi / p.qtd;
+  });
+  const freteJaLancado = Number(nfDb.freteTransf?.valor) > 0;
+  const jaNaMedia = !!nfDb.cmpFilial && !nfDb.cmpFilial.desfeito;
+  const frete = Number(calc.frete) || 0, ipiOrig = Number(calc.ipiOriginal) || 0;
+  if (!jaNaMedia) {
+    const itens = lista.map(it => {
+      const vu = Number(it.valorUnit ?? it.custo) || 0, rate = base > 0 ? vu / base : 0;
+      return { sku: it.sku || it.codigo, quantidade: it.quantidade, valorUnit: vu + (ipiCompUn[_prodKey(it.sku || it.codigo)] || 0) + rate * (frete + ipiOrig) };
+    });
+    const r = await window._cmpFilialAplicar({ numero, itens, frete: 0 });
+    await update(ref(db, `/nfes_processadas/${nfKey}`), {
+      cmpComplementar: { aplicadoEm: Date.now(), frete, ipiOriginal: ipiOrig, modo: "completo" },
+      ...(frete > 0 ? { freteTransf: { valor: frete, aplicadoEm: Date.now(), naComplementar: true } } : {}),
+    });
+    return { n: r.n, frete };
+  }
+  // já estava na média: soma o que faltou espalhado pelo estoque atual da Filial
+  const { fil, manual } = await window._prodFilialEstoque();
+  const extraFrete = freteJaLancado ? 0 : frete;
+  let n = 0; const ignorados = [];
+  for (const it of lista) {
+    const sku = it.sku || it.codigo, k = _prodKey(sku), q = Number(it.quantidade) || 0;
+    const vu = Number(it.valorUnit ?? it.custo) || 0, rate = base > 0 ? vu / base : 0;
+    const extra = q * ((ipiCompUn[k] || 0) + rate * (extraFrete + ipiOrig));
+    if (!(extra > 0)) continue;
+    const est = fil.itens?.[k]?.total ?? (manual?.[k] != null ? Number(manual[k]) : 0);
+    const cur = _prodCmpFilial(sku);
+    if (!(est > 0) || cur == null) { ignorados.push(sku); continue; }
+    const chave = _prodCmpChave(sku), antigo = prodState.cmp[chave] || {};
+    const reg = { ...antigo, sku, skuOriginal: String(sku).toLowerCase(), custoAtual: cur, novoCmp: _cmpR4(cur + extra / est), atualizadoEm: Date.now(), ipiNf: numero, origem: "complementar" };
+    await set(ref(db, `/custos_medios_filial/${chave}`), reg);
+    prodState.cmp[chave] = reg; n++;
+  }
+  await update(ref(db, `/nfes_processadas/${nfKey}`), {
+    cmpComplementar: { aplicadoEm: Date.now(), frete: extraFrete, ipiOriginal: ipiOrig, modo: "acrescimo", ignorados: ignorados.length ? ignorados : null },
+    ...(extraFrete > 0 ? { freteTransf: { valor: extraFrete, aplicadoEm: Date.now(), naComplementar: true } } : {}),
+  });
+  return { n, frete: extraFrete, ignorados };
+};
+// Linha de status embaixo da emissão da complementar
+function _cmpComplementarStatus(statusEl, calc, numero) {
+  const linha = document.createElement("div");
+  linha.style.cssText = `font-size:11px;color:${T.text2};margin-top:8px;`;
+  linha.textContent = "Atualizando o custo médio da Filial...";
+  statusEl.appendChild(linha);
+  window._cmpDaComplementar(calc, numero)
+    .then(r => { linha.textContent = r.jaFeito ? "O custo médio desta nota já tinha sido calculado." : `Custo médio da Filial atualizado em ${r.n} peça${r.n === 1 ? "" : "s"}${r.frete > 0 ? `, com frete de R$ ${r.frete.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}` : ""}.`; })
+    .catch(e => { linha.style.color = T.cVermelho; linha.textContent = `Não foi possível atualizar o custo médio: ${e.message}`; });
+}
+
 // Frete que chegou depois: soma ao valor do estoque atual da peça na Filial
 window._cmpFilialFrete = async function ({ numero, itens, frete }) {
   const { fil, manual } = await window._prodFilialEstoque();
@@ -15867,9 +15938,9 @@ async function _renderNfTransferenciaFullDentro(container, color, v2) {
             ${envs.length ? `<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:10px;"><span style="font-size:11px;color:${T.text3};">Envios</span>
               ${envs.map(e => `<span style="font-size:11px;padding:2px 8px;border-radius:5px;background:${T.bg3};color:${T.text2};">${e.envio || e.nome}${e.unidades ? ` · ${e.unidades} un` : ""}</span>`).join("")}</div>` : ""}
             ${itens.length ? `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:12px;padding-top:10px;border-top:0.5px solid ${T.border};">
-              <span data-v2-frete-txt="${nf.chave}" style="font-size:11px;color:${T.text3};">${nf.freteTransf?.valor ? `Frete R$ ${_nfV2Fmt(nf.freteTransf.valor)} · aplicado no CMP ${new Date(nf.freteTransf.aplicadoEm).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })}${nf.freteTransf.ignorados?.length ? ` · fora: ${nf.freteTransf.ignorados.join(", ")}` : ""}` : nf.cmpFilial ? "Frete ainda não lançado" : "Custo médio desta nota não foi calculado na emissão"}</span>
+              <span data-v2-frete-txt="${nf.chave}" style="font-size:11px;color:${T.text3};">${nf.freteTransf?.valor ? `Frete R$ ${_nfV2Fmt(nf.freteTransf.valor)} · aplicado no CMP ${new Date(nf.freteTransf.aplicadoEm).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })}${nf.freteTransf.ignorados?.length ? ` · fora: ${nf.freteTransf.ignorados.join(", ")}` : ""}` : nf.cmpFilial ? "Frete ainda não lançado" : nf.nfComplementarNumero ? "Custo médio desta nota não foi calculado" : "Custo médio e frete entram ao emitir a complementar de IPI"}</span>
               <span style="display:flex;gap:6px;">
-                ${nf.freteTransf?.valor || nf.cmpFilial?.desfeito ? "" : `<button data-v2-frete="${nf.chave}" style="${btn}">Adicionar frete</button>`}
+                ${nf.freteTransf?.valor || nf.cmpFilial?.desfeito || (!nf.cmpFilial && !nf.nfComplementarNumero) ? "" : `<button data-v2-frete="${nf.chave}" style="${btn}">Adicionar frete</button>`}
                 ${nf.cmpFilial && !nf.cmpFilial.desfeito ? `<button data-v2-desfazer="${nf.chave}" style="${btn}color:${T.text2};">Desfazer CMP</button>` : ""}
               </span>
             </div>
@@ -20803,12 +20874,12 @@ function _verComoFaixa() {
   f.querySelector("button").onclick = () => _verComo("Diogo");
 }
 // Impostos das notas de transferência Matriz → Filial (e complementares de IPI) do mês, via Bling (cache no backend)
-async function _pfTransfCarregar(mes) {
+async function _pfTransfCarregar(mes, forcar) {
   const S = window._pfImp;
   S.transf = S.transf || {}; S.transfLido = S.transfLido || {}; S.transfRod = S.transfRod || {}; S.transfProg = S.transfProg || {};
   const atual = mes === _pfImpMes();
   if (S.transfRod[mes] || (S.transfLido[mes] && (!atual || Date.now() - S.transfLido[mes] < 10 * 60000))) return;
-  if ((window._spedDados || {})[mes]?.fiscal_matriz) return;   // mês já apurado: o SPED traz isso
+  if (!forcar && (window._spedDados || {})[mes]?.fiscal_matriz) return;   // mês já apurado: o SPED traz isso (o Resultado força)
   S.transfRod[mes] = true;
   const somar = notas => {
     const t = { n: 0, compl: 0, valor: 0, icms: 0, ipi: 0 };
@@ -21126,6 +21197,8 @@ function _pfImpDesenhar(box) {
 // /resultado_config/categorias/{idCategoriaBling} = "fixo" | "variavel" | "fora"
 // ══════════════════════════════════════════════════════════════════════════════
 window._res = window._res || { modo: "mes", ref: null, vendas: {}, vendasEm: {}, vendasNulo: {}, desp: {}, despProg: {}, despRod: {}, ads: {}, cfg: null, cats: null, aberto: {}, box: null };
+// A partir deste mês o IPI das transferências entra no custo médio da Filial (NF complementar)
+const _RES_IPI_NO_CUSTO = "2026-12";
 const _resHoje = () => new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
 const _resMesAtual = () => _resHoje().slice(0, 7);
 const _resDiasDoMes = m => new Date(+m.slice(0, 4), +m.slice(5, 7), 0).getDate();
@@ -21265,7 +21338,7 @@ function _resCarregar() {
     get(ref(db, "/custos_medios_filial")).then(sn => { prodState.cmp = sn.val() || {}; _resDesenhar(); }).catch(() => { window._vmlCmpLido = false; });
   }
   if (!estoqueBlingData && !estoqueBlingLoading && !window._fetchBlingProdutosRunning && tokenValido(state.bling_token)) fetchBlingProdutos().then(() => _resDesenhar()).catch(() => {});
-  for (const m of meses) { _pfImpCarregar(null, m); _resDespCarregar(m); }
+  for (const m of meses) { _pfImpCarregar(null, m); _resDespCarregar(m); if (m >= _RES_IPI_NO_CUSTO) _pfTransfCarregar(m, true); }
   _resAdsCarregar(meses);
   _resVendasCarregar(meses);
 }
@@ -21322,10 +21395,11 @@ function _resCalcular() {
   for (const m of meses) {
     const c = _pfCalc(m, ["filial", "matriz"]);
     const notas = c.tot.icms + c.tot.difal + c.tot.pis + c.tot.cofins + c.tot.ipi;
-    imp.aPagar += c.totPagar; imp.notas += notas;
+    const ipiTr = m >= _RES_IPI_NO_CUSTO ? (+S.transf?.[m]?.ipi || 0) : 0;
+    imp.aPagar += c.totPagar - ipiTr; imp.notas += notas; imp.ipiTransf = (imp.ipiTransf || 0) + ipiTr;
     if (c.tudoApur) imp.apur++; else imp.est++;
     if (!(S.resumoMes?.[m]) && (!S.lido?.[m] || S.rodandoMes?.[m])) imp.carregando = true;
-    imp.porMes.push({ m, v: c.totPagar, st: c.tudoApur ? "apurado" : c.algumApur ? "em parte apurado" : "estimado" });
+    imp.porMes.push({ m, v: c.totPagar - ipiTr, st: c.tudoApur ? "apurado" : c.algumApur ? "em parte apurado" : "estimado" });
   }
 
   // Publicidade (Mercado Ads)
@@ -21397,7 +21471,8 @@ function _resDesenharJa() {
   lin.push(["custo", "Custo dos produtos", -vend.custo, [["Filial (custo médio)", -X.vend.custoF], ["Matriz (Bling)", -X.vend.custoM]],
     vend.semCusto ? `${vend.semCusto} venda${vend.semCusto > 1 ? "s" : ""} sem custo cadastrado, estimada${vend.semCusto > 1 ? "s" : ""} pela média` : ""]);
   lin.push(["imp", "Impostos", -imp.aPagar, [
-    ["Das notas de venda", -imp.notas], ["Créditos, transferências e ajustes", imp.notas - imp.aPagar],
+    ["Das notas de venda", -imp.notas], ["Créditos, transferências e ajustes", imp.notas - imp.aPagar - (imp.ipiTransf || 0)],
+    ...(imp.ipiTransf ? [["IPI das transferências (está no custo dos produtos)", imp.ipiTransf]] : []),
     ...(X.meses.length > 1 ? imp.porMes.map(p => [`${nomeMes(p.m).split(" ")[0]} · ${p.st}`, -p.v]) : [])],
     imp.carregando ? "lendo as notas…" : imp.apur === X.meses.length ? "apurado pela Resicon (SPED)" : imp.apur ? "parte apurada pelo SPED, parte estimada pelas notas" : "estimado pelas notas, já com os créditos"]);
   lin.push(["_sub", "Margem de contribuição", X.contrib]);
