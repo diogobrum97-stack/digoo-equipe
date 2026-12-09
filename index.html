@@ -21294,14 +21294,13 @@ async function _resVendasCarregar(meses) {
     }
   };
   try { await Promise.all([1, 2, 3, 4, 5, 6].map(trab)); } finally { R.vendasRod = false; R.vendasProg = null; _resDesenhar(); }
-  _resMontarFaltantes();
 }
 // Dias que o OPS nunca montou (ninguém abriu a aba Vendas naquele dia): monta pelo backend, um por vez
-async function _resMontarFaltantes() {
+async function _resMontarFaltantes(meses) {
   const R = window._res, hoje = _resHoje();
   if (R.montando) return;
   R.montTent = R.montTent || {};
-  const faltam = Object.keys(R.vendasNulo).filter(k => k.split("|")[1] < hoje && !R.montTent[k]).sort();
+  const faltam = Object.keys(R.vendasNulo).filter(k => k.split("|")[1] < hoje && !R.montTent[k] && (!meses || meses.includes(k.split("|")[1].slice(0, 7)))).sort();
   if (!faltam.length) return;
   R.montando = true;
   let feitos = 0;
@@ -21310,7 +21309,7 @@ async function _resMontarFaltantes() {
       const [c, d] = k.split("|");
       R.montTent[k] = true;
       R.vendasProg = `Montando os dias que faltavam no OPS… ${++feitos}/${faltam.length}`; _resDesenhar();
-      for (let t = 0; t < 6; t++) {
+      for (let t = 0; t < 2; t++) {
         let r = null;
         try { r = await fetch(`${VERCEL_BACKEND}/api/ml-vendas?action=painel-vendas&conta=${c}&data=${d}`).then(x => x.json()); } catch (_) {}
         if (r?.ok && !r.parcial) {
@@ -21332,7 +21331,10 @@ async function _resDespCarregar(m) {
     for (let t = 0; t < 12 && erros < 3; t++) {
       R.despProg[m] = "Lendo as contas a pagar no Bling…"; _resDesenhar();
       let r = null;
-      try { r = await fetch(`${VERCEL_BACKEND}/api/bling-produtos?action=despesas-mes&mes=${m}`).then(x => x.json()); } catch (_) {}
+      // o Bling já recusou nesta sessão (as contas são lançadas no OPS): nem chama o servidor
+      if (R.blingRecusou) r = { ok: false, erro: R.blingRecusou };
+      else try { r = await fetch(`${VERCEL_BACKEND}/api/bling-produtos?action=despesas-mes&mes=${m}`).then(x => x.json()); } catch (_) {}
+      if (/HTTP 40[13]/.test(r?.erro || "")) R.blingRecusou = r.erro;
       if (!r?.ok) {
         erros++;
         if (/HTTP 40[13]/.test(r?.erro || "") || erros >= 3) {
@@ -21357,7 +21359,7 @@ async function _resAdsCarregar(meses) {
   const R = window._res, ult = meses[meses.length - 1], hoje = _resHoje();
   const de = `${meses[0]}-01`, ate = ult === _resMesAtual() ? hoje : `${ult}-${String(_resDiasDoMes(ult)).padStart(2, "0")}`;
   const k = `${de}_${ate}`, x = R.ads[k];
-  if (x?.rod || (x?.em && (["filial", "matriz"].every(c => x[c]?.ok) ? (ate < hoje || Date.now() - x.em < 30 * 60000) : Date.now() - x.em < 60000))) return;
+  if (x?.rod || (x?.em && (["filial", "matriz"].every(c => x[c]?.ok) ? (ate < hoje || Date.now() - x.em < 30 * 60000) : true))) return;   // com erro: só tenta de novo no "Atualizar"
   R.ads[k] = { ...(x || {}), rod: true };
   const out = { em: Date.now() };
   await Promise.all(["filial", "matriz"].map(async c => {
@@ -21541,7 +21543,7 @@ function _resDesenharJa() {
 
   const progs = [R.vendasProg, ...Object.values(R.despProg || {}), imp.carregando ? "Lendo os impostos das notas…" : null].filter(Boolean);
   const avisos = [];
-  if (X.diasNulos) avisos.push(`${Math.round(X.diasNulos / 2)} dia(s) sem vendas registradas no OPS neste período`);
+  const nFaltam = Object.keys(R.vendasNulo).filter(k => X.meses.includes(k.split("|")[1].slice(0, 7)) && k.split("|")[1] < _resHoje() && !R.montTent?.[k]).length;
   if (desp.erro && desp.carregando) avisos.push(`Contas a pagar: ${desp.erro}`);
   if (desp.fonteOps) avisos.push(/403/.test(desp.fonteOps) ? "Contas a pagar: o Bling recusou o acesso (falta a permissão de Contas a pagar no app do Bling). Por enquanto entram só as contas lançadas no OPS." : `Contas a pagar: o Bling não respondeu (${desp.fonteOps}). Por enquanto entram só as contas lançadas no OPS.`);
   if (temAtual) avisos.push("Mês atual: vendas e impostos até hoje; contas a pagar proporcionais aos dias que passaram");
@@ -21594,6 +21596,7 @@ function _resDesenharJa() {
       <div class="res-r res-sub" style="border-bottom:none;"><span>Resultado</span><span class="v" style="color:${corRes}">${rs(X.resultado)}</span><span class="p" style="color:${corRes}">${pcS(X.resultado)}</span></div>
     </div>
     ${fora.length ? `<div style="font-size:11px;color:${T.text3};margin-top:10px;">Fora do resultado: ${rs(desp.fora.v).replace("− ", "")} em ${fora.map(x => esc(x.nome)).join(", ")} (compras, impostos e retiradas já contam por outro caminho ou não são custo).</div>` : ""}
+    ${nFaltam && !R.montando ? `<div style="font-size:11px;color:${T.text3};margin-top:6px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">${nFaltam} dia(s) de vendas nunca montados no OPS neste período <button class="res-btn" data-res-montar style="padding:3px 10px;font-size:11px;">Montar agora</button></div>` : ""}
     ${avisos.map(a => `<div style="font-size:11px;color:${T.text3};margin-top:6px;">${esc(a)}</div>`).join("")}
   `;
   box.querySelectorAll("[data-res-ab]").forEach(el => el.onclick = () => { const k = el.dataset.resAb; R.aberto[k] = !R.aberto[k]; _resDesenharJa(); });
@@ -21606,6 +21609,7 @@ function _resDesenharJa() {
     _resDesenharJa(); _resCarregar();
   });
   box.querySelector("[data-res-cat]").onclick = () => _resCatModal();
+  const bm = box.querySelector("[data-res-montar]"); if (bm) bm.onclick = () => _resMontarFaltantes(X.meses);
   box.querySelector("[data-res-atualizar]").onclick = () => {
     for (const m of X.meses) { if (R.desp[m]) R.desp[m].em = 0; if (R.desp[m]?.contas) R.desp[m].parcial = true; }
     for (const k of Object.keys(R.vendasEm)) if (X.meses.includes(k.split("|")[1].slice(0, 7))) R.vendasEm[k] = 0;
