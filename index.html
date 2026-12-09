@@ -21361,7 +21361,7 @@ async function _resAdsCarregar(meses) {
   R.ads[k] = { ...(x || {}), rod: true };
   const out = { em: Date.now() };
   await Promise.all(["filial", "matriz"].map(async c => {
-    try { out[c] = await fetch(`${VERCEL_BACKEND}/api/ml-vendas?action=ads-custo&conta=${c}&de=${de}&ate=${ate}`).then(r => r.json()); }
+    try { out[c] = await fetch(`${VERCEL_BACKEND}/api/ml-vendas?action=ads-custo&conta=${c}&de=${de}&ate=${ate}`).then(async r => { const t = await r.text(); try { return JSON.parse(t); } catch (_) { return { ok: false, erro: r.status === 504 ? "o servidor demorou demais (HTTP 504)" : `HTTP ${r.status}` }; } }); }
     catch (e) { out[c] = { ok: false, erro: "sem resposta" }; }
   }));
   R.ads[k] = out; _resDesenhar();
