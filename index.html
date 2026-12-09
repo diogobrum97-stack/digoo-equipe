@@ -6936,6 +6936,14 @@ function renderCalcIpiPanel(container, task){
         cmpSalvando = true;
         const custosMerged = { ...custosSalvos, ...updates };
         await update(ref(db, "/custos_medios_filial"), updates);
+        try {
+          const hu = {};
+          for (const [k, r] of Object.entries(updates)) {
+            const ant = custosSalvos?.[k], antes = ant ? Number(ant.novoCmp ?? ant.custoAtual) : null;
+            if (antes > 0 && Math.abs(antes - Number(r.novoCmp)) >= 0.00005) hu[`${k}/${r.atualizadoEm}`] = { antes, depois: Number(r.novoCmp) || null, origem: "csv" };
+          }
+          if (Object.keys(hu).length) await update(ref(db, "/custos_medios_filial_hist"), hu);
+        } catch (_) {}
         cmpSalvando = false;
         salvarCmpBtn.textContent = "✓ Salvo!";
         salvarCmpBtn.style.color = "#4ade80";
@@ -13521,6 +13529,38 @@ function _prodCmpFilial(sku) {
 }
 
 const _prodCmpChave = sku => String(sku || "").trim().toLowerCase().replace(/-/g, "_");
+// Grava o custo médio e guarda o histórico (/custos_medios_filial_hist/{chave}/{quando} = { antes, depois }),
+// pra que vendas de antes da mudança continuem com o custo da época (Resultado de meses passados não muda).
+async function _cmpGravar(chave, reg) {
+  const ant = prodState.cmp?.[chave];
+  const antes = ant ? Number(ant.novoCmp ?? ant.custoAtual) : null;
+  const t = reg.atualizadoEm || Date.now();
+  await _cmpGravar(chave, reg);
+  if (antes == null || !(antes > 0) || Math.abs(antes - Number(reg.novoCmp)) < 0.00005) return;
+  try {
+    const hist = (await get(ref(db, `/custos_medios_filial_hist/${chave}`))).val();
+    const upd = {};
+    // primeira vez: guarda também a mudança anterior que ficou registrada no próprio custo médio
+    if (!hist && ant.atualizadoEm && ant.custoAtual != null && ant.origem !== "manual" && Number(ant.custoAtual) !== antes)
+      upd[ant.atualizadoEm] = { antes: Number(ant.custoAtual), depois: antes, origem: ant.origem || "cmp" };
+    upd[t] = { antes, depois: Number(reg.novoCmp) || null, origem: reg.origem || "cmp" };
+    await update(ref(db, `/custos_medios_filial_hist/${chave}`), upd);
+    if (window._res?.cmpHist) window._res.cmpHist[chave] = { ...(window._res.cmpHist[chave] || {}), ...upd };
+  } catch (e) { console.warn("[CMP] histórico:", e.message); }
+}
+// Custo médio da Filial vigente num momento (ts em ms). Sem histórico: usa o "custo anterior" do próprio registro.
+function _cmpFilialEm(sku, ts) {
+  const chave = _prodCmpChave(sku), reg = prodState.cmp?.[chave];
+  if (!reg) return _prodCmpFilial(sku);
+  const atual = Number(reg.novoCmp ?? reg.custoAtual);
+  const h = window._res?.cmpHist?.[chave];
+  if (h) {
+    const prox = Object.keys(h).map(Number).filter(t => t > ts).sort((a, b) => a - b)[0];
+    return prox ? Number(h[prox].antes) : atual;
+  }
+  if (reg.atualizadoEm > ts && reg.custoAtual != null && reg.origem !== "manual" && Number(reg.custoAtual) > 0) return Number(reg.custoAtual);
+  return atual > 0 ? atual : _prodCmpFilial(sku);
+}
 function _prodCmpInfo(sku) {
   const k = String(sku || "").trim().toLowerCase();
   const v = prodState.cmp[_prodCmpChave(sku)] || prodState.cmp[k] || prodState.cmp[sku];
@@ -13690,7 +13730,7 @@ window._cmpFilialAplicar = async function ({ numero, itens, frete }) {
     const novo = cur != null && est > 0 ? (est * cur + a.q * custoNf) / (est + a.q) : custoNf;
     const chave = _prodCmpChave(a.sku);
     const reg = { sku: a.sku, skuOriginal: a.sku.toLowerCase(), custoAtual: cur, novoCmp: _cmpR4(novo), estoque: est, qtdNf: a.q, custoNf: _cmpR4(custoNf), atualizadoEm: Date.now(), nfOrigem: numero || null, origem: "emissao" };
-    await set(ref(db, `/custos_medios_filial/${chave}`), reg);
+    await _cmpGravar(chave, reg);
     prodState.cmp[chave] = reg;
     res[chave] = { sku: a.sku, estoque: est, custoAnterior: cur, custoNf: _cmpR4(custoNf), novo: _cmpR4(novo) };
   }
@@ -13716,7 +13756,7 @@ window._cmpFilialDesfazer = async function (numero, motivo) {
     if (!igual) { conflitos.push(it.sku); continue; }
     const reg = it.custoAnterior == null ? null
       : { sku: it.sku, skuOriginal: it.sku.toLowerCase(), custoAtual: it.custoAnterior, novoCmp: it.custoAnterior, atualizadoEm: Date.now(), nfOrigem: null, origem: "desfeito", desfeitoNf: numero };
-    await set(ref(db, `/custos_medios_filial/${chave}`), reg);
+    await _cmpGravar(chave, reg);
     if (reg) prodState.cmp[chave] = reg; else delete prodState.cmp[chave];
     n++;
   }
@@ -13788,7 +13828,7 @@ window._cmpDaComplementar = async function (calc, numero) {
     if (!(est > 0) || cur == null) { ignorados.push(sku); continue; }
     const chave = _prodCmpChave(sku), antigo = prodState.cmp[chave] || {};
     const reg = { ...antigo, sku, skuOriginal: String(sku).toLowerCase(), custoAtual: cur, novoCmp: _cmpR4(cur + extra / est), atualizadoEm: Date.now(), ipiNf: numero, origem: "complementar" };
-    await set(ref(db, `/custos_medios_filial/${chave}`), reg);
+    await _cmpGravar(chave, reg);
     prodState.cmp[chave] = reg; n++;
   }
   await update(ref(db, `/nfes_processadas/${nfKey}`), {
@@ -13820,7 +13860,7 @@ window._cmpFilialFrete = async function ({ numero, itens, frete }) {
     const chave = _prodCmpChave(a.sku);
     const antigo = prodState.cmp[chave] || {};
     const reg = { ...antigo, sku: a.sku, skuOriginal: a.sku.toLowerCase(), custoAtual: cur, novoCmp: _cmpR4(cur + a.frete / est), atualizadoEm: Date.now(), freteNf: numero || null, origem: "frete" };
-    await set(ref(db, `/custos_medios_filial/${chave}`), reg);
+    await _cmpGravar(chave, reg);
     prodState.cmp[chave] = reg; n++;
   }
   const nf = String(numero || "").replace(/[.#$\[\]\/]/g, "_");
@@ -13979,7 +14019,7 @@ function renderProdutos(box) {
       if (!chave || /[.#$\[\]\/]/.test(chave)) return;
       // novoCmp e custoAtual iguais: é o valor que o CMP da próxima transferência usa como "custo atual"
       const reg = { sku, skuOriginal: sku.toLowerCase(), novoCmp: v, custoAtual: v, atualizadoEm: Date.now(), nfOrigem: null, origem: "manual" };
-      await set(ref(db, `/custos_medios_filial/${chave}`), reg);
+      await _cmpGravar(chave, reg);
       prodState.cmp[chave] = reg; _prodDesenhar(); return;
     }
     const rm = e.target.closest("[data-prod-man-rm]");
@@ -21337,6 +21377,10 @@ function _resCarregar() {
     window._vmlCmpLido = true;
     get(ref(db, "/custos_medios_filial")).then(sn => { prodState.cmp = sn.val() || {}; _resDesenhar(); }).catch(() => { window._vmlCmpLido = false; });
   }
+  if (!R.cmpHist && !R.cmpHistLendo) {
+    R.cmpHistLendo = true;
+    get(ref(db, "/custos_medios_filial_hist")).then(sn => { R.cmpHist = sn.val() || {}; _resDesenhar(); }).catch(() => { R.cmpHist = {}; }).finally(() => { R.cmpHistLendo = false; });
+  }
   if (!estoqueBlingData && !estoqueBlingLoading && !window._fetchBlingProdutosRunning && tokenValido(state.bling_token)) fetchBlingProdutos().then(() => _resDesenhar()).catch(() => {});
   for (const m of meses) { _pfImpCarregar(null, m); _resDespCarregar(m); if (m >= _RES_IPI_NO_CUSTO) _pfTransfCarregar(m, true); }
   _resAdsCarregar(meses);
@@ -21348,11 +21392,12 @@ function _resCalcular() {
   const custos = estoqueBlingData || {};
   const compsK = {};
   Object.entries(state.config_kits?.composicoes || {}).forEach(([k, c]) => { if (_prodSkuOk(k)) compsK[_prodKey(k)] = c; });
-  const cmpItem = sku => {
+  // custo médio da época da venda (fim do dia): mudança de custo de hoje não mexe em mês passado
+  const cmpItem = (sku, ts) => {
     const comp = compsK[_prodKey(sku)];
-    if (!comp || !comp.length) return _prodCmpFilial(sku);
+    if (!comp || !comp.length) return _cmpFilialEm(sku, ts);
     let t = 0;
-    for (const c of comp) { const u = _prodCmpFilial(c.sku); if (u == null) return null; t += u * (Number(c.qtd) || 1); }
+    for (const c of comp) { const u = _cmpFilialEm(c.sku, ts); if (u == null) return null; t += u * (Number(c.qtd) || 1); }
     return t;
   };
   const z = () => ({ n: 0, bruto: 0, tarifa: 0, frete: 0, liquido: 0, custo: 0, brutoCC: 0, brutoSC: 0, semCusto: 0 });
@@ -21365,14 +21410,14 @@ function _resCalcular() {
       diasTotal++;
       if (!R.vendas[k]) continue;
       diasLidos++; if (R.vendasNulo[k]) diasNulos++;
-      const a = V[c];
+      const a = V[c], tsDia = Date.parse(`${m}-${String(d).padStart(2, "0")}T23:59:59-03:00`);
       for (const v of R.vendas[k]) {
         if (!v || v.status === "cancelada" || !(v.bruto > 0)) continue;
         const liq = v.liquido ?? (v.bruto - (v.tarifa || 0) - (v.frete || 0));
         a.n++; a.bruto += v.bruto; a.tarifa += v.tarifa || 0; a.frete += v.frete || 0; a.liquido += liq;
         let custo = 0, sem = false;
         for (const i of v.itens || []) {
-          const cu = (c === "filial" ? cmpItem(i.sku) : null) ?? custos[normSku(i.sku)];
+          const cu = (c === "filial" ? cmpItem(i.sku, tsDia) : null) ?? custos[normSku(i.sku)];
           if (!cu) { sem = true; break; }
           custo += cu * (i.qtd || 1);
         }
