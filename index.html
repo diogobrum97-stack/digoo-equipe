@@ -13535,7 +13535,7 @@ async function _cmpGravar(chave, reg) {
   const ant = prodState.cmp?.[chave];
   const antes = ant ? Number(ant.novoCmp ?? ant.custoAtual) : null;
   const t = reg.atualizadoEm || Date.now();
-  await _cmpGravar(chave, reg);
+  await set(ref(db, `/custos_medios_filial/${chave}`), reg);
   if (antes == null || !(antes > 0) || Math.abs(antes - Number(reg.novoCmp)) < 0.00005) return;
   try {
     const hist = (await get(ref(db, `/custos_medios_filial_hist/${chave}`))).val();
