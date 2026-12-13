@@ -21919,6 +21919,8 @@ function _scColarModal(tipo) {
         const wb = XLSX.read(await f.arrayBuffer(), { type: "array" });
         linhas = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: true, defval: "" }).map(r => r.map(c => String(c ?? "").trim()));
       }
+      // célula com quebra de linha (ex.: descrição do modelo na proforma) quebrava a linha da planilha em duas
+      linhas = linhas.map(r => r.map(c => String(c ?? "").replace(/[\t\r\n]+/g, " ").replace(/\s{2,}/g, " ").trim()));
       // coluna da quantidade pelo título (Qtd/Quantidade); sem título, o _scLerColagem usa o último número da linha
       let iQ = -1;
       for (const r of linhas.slice(0, 10)) { const i = r.findIndex(c => /^(qtd|qtde|quant|quantidade|qty|quantity)\b/i.test(c)); if (i >= 0) { iQ = i; break; } }
