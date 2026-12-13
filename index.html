@@ -21836,7 +21836,7 @@ function _scDesenharJa() {
       <label>Prazo até chegar (dias)<input class="sc-in" data-sc-cfg="prazo" type="number" min="1" value="${cfg.prazo}"></label>
       <label>Estoque depois de chegar (dias)<input class="sc-in" data-sc-cfg="cobertura" type="number" min="0" value="${cfg.cobertura}"></label>
       <label>Venda média dos últimos<select class="sc-in" data-sc-cfg="base">${[30, 60, 90].map(n => `<option value="${n}" ${cfg.base === n ? "selected" : ""}>${n} dias</option>`).join("")}</select></label>
-      <button class="sc-btn" data-sc-colar>${temPedido ? "Trocar planilha" : "Colar minha planilha"}</button>
+      <button class="sc-btn" data-sc-colar>${temPedido ? "Trocar planilha" : "Minha planilha"}</button>
       <button class="sc-btn" data-sc-caminho>${Object.keys(S.caminho).length ? "A caminho ✓" : "Já a caminho"}</button>
     </div>
     ${S.prog ? `<div style="font-size:12px;color:${T.text3};margin-bottom:8px;">${esc(S.prog)}</div>` : ""}
@@ -21883,13 +21883,17 @@ function _scColarModal(tipo) {
   const ov = document.createElement("div");
   ov.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px;";
   ov.onclick = e => { if (e.target === ov) ov.remove(); };
-  const titulo = tipo === "pedido" ? "Colar a lista de importação" : "Já pedido e ainda não chegou";
+  const titulo = tipo === "pedido" ? "Lista de importação" : "Já pedido e ainda não chegou";
   const ajuda = tipo === "pedido"
-    ? "No Excel, selecione as colunas do SKU e da quantidade (pode levar outras junto) e cole aqui. Kits são desmembrados nas peças."
-    : "Cole SKU e quantidade do que já foi comprado e ainda não chegou. Entra como estoque a caminho.";
+    ? "Escolha a planilha ou, no Excel, copie as colunas do SKU e da quantidade e cole aqui. Kits são desmembrados nas peças."
+    : "Escolha a planilha ou cole SKU e quantidade do que já foi comprado e ainda não chegou. Entra como estoque a caminho.";
   ov.innerHTML = `<div style="background:${T.card};border:0.5px solid ${T.border2};border-radius:12px;width:min(560px,100%);padding:16px 18px;font-family:Inter,sans-serif;">
     <div style="display:flex;justify-content:space-between;align-items:center;"><div style="font-size:15px;font-weight:600;color:${T.text};">${titulo}</div><button data-x style="background:none;border:none;color:${T.text3};font-size:18px;cursor:pointer;">×</button></div>
     <div style="font-size:12px;color:${T.text2};margin:6px 0 10px;line-height:1.5;">${ajuda}</div>
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
+      <label style="padding:7px 14px;border-radius:8px;border:0.5px solid ${T.border2};color:${T.text};font-size:12px;cursor:pointer;">Escolher arquivo<input data-arq type="file" accept=".xlsx,.xls,.csv,.txt" style="display:none"></label>
+      <span data-arqnome style="font-size:11px;color:${T.text3};">.xlsx ou .csv — ou cole abaixo</span>
+    </div>
     <textarea data-t rows="12" style="width:100%;box-sizing:border-box;background:${T.bg3};border:0.5px solid ${T.border2};border-radius:8px;color:${T.text};padding:10px;font-size:12px;font-family:ui-monospace,monospace;" placeholder="WINDX-REV-PRETO	3000&#10;ZOLOE-PRETO	2500"></textarea>
     <div data-msg style="font-size:12px;color:${T.cVermelho};min-height:16px;margin-top:6px;"></div>
     <div style="display:flex;justify-content:space-between;gap:8px;margin-top:6px;">
@@ -21899,6 +21903,33 @@ function _scColarModal(tipo) {
   document.body.appendChild(ov);
   const ta = ov.querySelector("[data-t]"), msg = ov.querySelector("[data-msg]");
   ta.oninput = () => { msg.textContent = ""; };
+  // Arquivo: lê a primeira aba e vira linhas "SKU <tab> quantidade" no campo de colar
+  ov.querySelector("[data-arq]").onchange = async e => {
+    const f = e.target.files?.[0]; if (!f) return;
+    ov.querySelector("[data-arqnome]").textContent = f.name;
+    msg.textContent = "";
+    try {
+      let linhas;
+      if (/\.(csv|txt)$/i.test(f.name)) {
+        const txt = await f.text();
+        const sep = (txt.split("\n")[0].match(/;/g) || []).length >= (txt.split("\n")[0].match(/,/g) || []).length ? ";" : ",";
+        linhas = txt.split(/\r?\n/).map(l => l.split(sep === "," ? /,(?=(?:[^"]*"[^"]*")*[^"]*$)/ : ";").map(c => c.replace(/^"|"$/g, "").trim()));
+      } else {
+        if (!window.XLSX) await new Promise((res, rej) => { const sc = document.createElement("script"); sc.src = "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"; sc.onload = res; sc.onerror = rej; document.head.appendChild(sc); });
+        const wb = XLSX.read(await f.arrayBuffer(), { type: "array" });
+        linhas = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: true, defval: "" }).map(r => r.map(c => String(c ?? "").trim()));
+      }
+      // coluna da quantidade pelo título (Qtd/Quantidade); sem título, o _scLerColagem usa o último número da linha
+      let iQ = -1;
+      for (const r of linhas.slice(0, 10)) { const i = r.findIndex(c => /^(qtd|qtde|quant|quantidade|qty|quantity)\b/i.test(c)); if (i >= 0) { iQ = i; break; } }
+      const ehNum = c => /^\d+([.,]\d+)?$/.test(String(c).replace(/\./g, ""));
+      ta.value = linhas.filter(r => r.some(c => c !== "")).map(r => {
+        if (iQ < 0) return r.filter(c => c !== "").join("\t");
+        return r.filter((c, i) => i !== iQ && c !== "" && !ehNum(c)).concat(String(r[iQ] ?? "")).join("\t");
+      }).join("\n");
+      ov.querySelector("[data-ok]").click();
+    } catch (err) { msg.textContent = "Não consegui ler esse arquivo. Tente salvar como .xlsx ou colar."; console.warn("[compra] arquivo:", err); }
+  };
   ov.querySelector("[data-x]").onclick = () => ov.remove();
   ov.querySelector("[data-limpar]").onclick = () => { if (tipo === "pedido") { S.pedido = {}; S.naoAchou = []; S.soPedido = false; } else S.caminho = {}; ov.remove(); _scDesenharJa(); };
   ov.querySelector("[data-ok]").onclick = () => {
