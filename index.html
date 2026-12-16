@@ -17096,32 +17096,32 @@ window._dashMargemDesenhar = async (card) => {
         const sf = f => uni.reduce((a, p) => a + (Number(tab[p][f]) || 0), 0);
         let imp = sf("icms") + sf("difal") + sf("fcp") + sf("st") + sf("ipi") + sf("pis") + sf("cofins");
         if (conta === "filial") imp -= custoTransf * 0.04;
-        comNota.push({ bruto: v.bruto, imp });
+        comNota.push({ bruto: v.bruto, imp, m });
       } else semNota.push({ bruto: v.bruto });
     }
     return { margem, bruto, n, total, porSku, comNota, semNota };
   };
   const F = soma(vendas.filial, "filial"), M = soma(vendas.matriz, "matriz");
-  // taxa média de imposto por conta (cai na da outra conta se uma ainda não tem nota hoje)
-  const taxa = (x) => { const b = x.comNota.reduce((a, c) => a + c.bruto, 0); return b > 0 ? x.comNota.reduce((a, c) => a + c.imp, 0) / b : null; };
-  const tF = taxa(F), tM = taxa(M), tG = taxa({ comNota: [...F.comNota, ...M.comNota] });
-  const posImp = (x, t) => {
-    const tx = t ?? tG;
-    if (tx == null) { x.impostos = null; x.liq = null; return x; }
-    x.impostos = x.comNota.reduce((a, c) => a + c.imp, 0) + x.semNota.reduce((a, c) => a + c.bruto * tx, 0);
-    x.liq = x.margem - x.impostos; x.estim = x.semNota.length; return x;
+  // Igual à aba Vendas: só as vendas que já têm nota entram (nada estimado); as outras ficam "aguardando nota"
+  const posImp = (x) => {
+    x.estim = x.semNota.length;
+    if (!x.comNota.length) { x.impostos = null; x.liq = null; x.brutoN = 0; return x; }
+    x.impostos = x.comNota.reduce((a, c) => a + c.imp, 0);
+    x.liq = x.comNota.reduce((a, c) => a + c.m - c.imp, 0);
+    x.brutoN = x.comNota.reduce((a, c) => a + c.bruto, 0); return x;
   };
-  posImp(F, tF); posImp(M, tM);
+  posImp(F); posImp(M);
   const temImp = F.liq != null || M.liq != null;
   const tot = { margem: F.margem + M.margem, bruto: F.bruto + M.bruto, n: F.n + M.n, total: F.total + M.total,
-    liq: temImp ? (F.liq ?? 0) + (M.liq ?? 0) : null, impostos: temImp ? (F.impostos ?? 0) + (M.impostos ?? 0) : null, estim: (F.estim || 0) + (M.estim || 0) };
+    liq: temImp ? (F.liq ?? 0) + (M.liq ?? 0) : null, impostos: temImp ? (F.impostos ?? 0) + (M.impostos ?? 0) : null, estim: (F.estim || 0) + (M.estim || 0),
+    brutoN: (F.brutoN || 0) + (M.brutoN || 0) };
   const pct = (x) => x.bruto > 0 ? Math.round(x.margem / x.bruto * 100) : null;
-  const pctL = (x) => x.bruto > 0 && x.liq != null ? Math.round(x.liq / x.bruto * 100) : null;
+  const pctL = (x) => x.brutoN > 0 && x.liq != null ? Math.round(x.liq / x.brutoN * 100) : null;
   const pT = pctL(tot), corP = tot.liq < 0 ? "#ff3d3d" : pT >= 15 ? "#34c759" : "#ff9f0a";
   // Card dividido: à esquerda o lucro bruto (R$, já sem os impostos da nota), à direita a margem (%).
   // SP, RS e quantas vendas entraram ficam no clique, junto com os mais lucrativos.
   const pc = (x) => x.n && x.liq != null ? `${pctL(x)}%` : "—";
-  const res = { dia: hoje, n: tot.n, valor: tot.n ? fmtR0(tot.liq ?? tot.margem) : "—", pct: !tot.n || tot.liq == null ? "—" : tot.liq < 0 ? "prejuízo" : `${pT}%`, cor: tot.n && tot.liq != null ? corP : T.text2,
+  const res = { dia: hoje, n: tot.n, valor: tot.liq != null ? fmtR0(tot.liq) : "—", pct: !tot.n || tot.liq == null ? "—" : tot.liq < 0 ? "prejuízo" : `${pT}%`, cor: tot.n && tot.liq != null ? corP : T.text2,
     tag: `SP ${pc(F)} · RS ${pc(M)}`, drawer: null };
   if (tot.n) {
     const conta = (x) => !x.n ? "—" : x.liq != null ? `${fmtR0(x.liq)} · ${pctL(x)}%` : `${fmtR0(x.margem)} antes dos impostos`;
@@ -17129,7 +17129,7 @@ window._dashMargemDesenhar = async (card) => {
         <div style="display:flex;justify-content:space-between;padding:4px 0;"><span style="color:${T.text2};">Filial SP</span><span>${conta(F)}</span></div>
         <div style="display:flex;justify-content:space-between;padding:4px 0;"><span style="color:${T.text2};">Matriz RS</span><span>${conta(M)}</span></div>
         ${tot.impostos != null ? `<div style="display:flex;justify-content:space-between;padding:4px 0;"><span style="color:${T.text2};">Impostos (já com créditos)</span><span>${fmtR0(tot.impostos)}</span></div>` : ""}
-        <div style="font-size:10px;color:${T.text3};margin-top:4px;">${tot.n} de ${tot.total} vendas com custo e líquido${tot.estim && tot.liq != null ? ` · ${tot.estim} sem nota ainda (imposto pela média do dia)` : ""}</div>
+        <div style="font-size:10px;color:${T.text3};margin-top:4px;">${tot.n} de ${tot.total} vendas com custo e líquido${tot.estim ? ` · ${tot.estim} aguardando nota (fora da conta até a nota sair)` : ""}</div>
       </div><div style="border-top:0.5px solid ${T.border};margin:10px 0;"></div>`;
     const lista = Object.values({ ...F.porSku, ...Object.fromEntries(Object.entries(M.porSku).map(([k, v]) => [k, F.porSku[k] ? { ...v, qty: v.qty + F.porSku[k].qty, revenue: v.revenue + F.porSku[k].revenue } : v])) })
       .sort((a, b) => b.revenue - a.revenue).slice(0, 5);
