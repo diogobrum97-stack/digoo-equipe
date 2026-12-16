@@ -17045,6 +17045,19 @@ window._dashMargemDesenhar = async (card) => {
     }
   } catch (e) {}
   const custos = estoqueBlingData || {};
+  if (!window._vmlCmpLido) {
+    window._vmlCmpLido = true;
+    get(ref(db, "/custos_medios_filial")).then(sn => { prodState.cmp = sn.val() || {}; const el = document.getElementById("dash-kpi-margem"); if (el) window._dashMargemDesenhar(el); }).catch(() => { window._vmlCmpLido = false; });
+  }
+  const compsK = {};
+  Object.entries(state.config_kits?.composicoes || {}).forEach(([k, c]) => { if (_prodSkuOk(k)) compsK[_prodKey(k)] = c; });
+  const _dashCmpItem = sku => {
+    const comp = compsK[_prodKey(sku)];
+    if (!comp || !comp.length) return _prodCmpFilial(sku);
+    let t = 0;
+    for (const c of comp) { const u = _prodCmpFilial(c.sku); if (u == null) return null; t += u * (Number(c.qtd) || 1); }
+    return t;
+  };
   // Lucro bruto = venda − tarifa − frete − custo − impostos da nota (Filial: + crédito de 4% da transferência).
   // Margem = lucro bruto ÷ venda (verde a partir de 15%).
   // Venda ainda sem nota entra com a média de imposto (÷ venda) das notas do dia da mesma conta.
@@ -17057,8 +17070,18 @@ window._dashMargemDesenhar = async (card) => {
       total++;
       if (v.liquido == null) continue;
       const its = v.itens || [];
-      if (!its.length || its.some(i => !(custos[normSku(i.sku)] > 0))) continue;
-      const custo = its.reduce((s, i) => s + custos[normSku(i.sku)] * (i.qtd || 1), 0);
+      // custo igual à aba Vendas: Filial pelo custo médio (frete e IPI das transferências), Matriz pelo Bling;
+      // o crédito de 4% da Filial é sobre o valor da transferência (custo do Bling)
+      let custo = 0, bling = 0, sem = !its.length, semBling = false;
+      for (const i of its) {
+        const cb = custos[normSku(i.sku)];
+        if (cb > 0) bling += cb * (i.qtd || 1); else semBling = true;
+        const cu = (conta === "filial" ? _dashCmpItem(i.sku) : null) ?? cb;
+        if (!(cu > 0)) { sem = true; break; }
+        custo += cu * (i.qtd || 1);
+      }
+      if (sem) continue;
+      const custoTransf = semBling ? custo : bling;
       const m = v.liquido - custo;
       margem += m; bruto += v.bruto; n++;
       for (const i of its) {
@@ -17072,7 +17095,7 @@ window._dashMargemDesenhar = async (card) => {
         const vistos = new Set(), uni = ped.filter(p => { const k = tab[p].nf || p; if (vistos.has(k)) return false; vistos.add(k); return true; });
         const sf = f => uni.reduce((a, p) => a + (Number(tab[p][f]) || 0), 0);
         let imp = sf("icms") + sf("difal") + sf("fcp") + sf("st") + sf("ipi") + sf("pis") + sf("cofins");
-        if (conta === "filial") imp -= custo * 0.04;
+        if (conta === "filial") imp -= custoTransf * 0.04;
         comNota.push({ bruto: v.bruto, imp });
       } else semNota.push({ bruto: v.bruto });
     }
