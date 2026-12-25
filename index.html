@@ -17097,7 +17097,7 @@ window._dashMargemDesenhar = async (card) => {
         let imp = sf("icms") + sf("difal") + sf("fcp") + sf("st") + sf("ipi") + sf("pis") + sf("cofins");
         if (conta === "filial") imp -= custoTransf * 0.04;
         comNota.push({ bruto: v.bruto, imp, m });
-      } else semNota.push({ bruto: v.bruto });
+      } else semNota.push({ bruto: v.bruto, m });
     }
     return { margem, bruto, n, total, porSku, comNota, semNota };
   };
@@ -17122,7 +17122,10 @@ window._dashMargemDesenhar = async (card) => {
   // SP, RS e quantas vendas entraram ficam no clique, junto com os mais lucrativos.
   const pc = (x) => x.n && x.liq != null ? `${pctL(x)}%` : "—";
   const res = { dia: hoje, n: tot.n, valor: tot.liq != null ? fmtR0(tot.liq) : "—", pct: !tot.n || tot.liq == null ? "—" : tot.liq < 0 ? "prejuízo" : `${pT}%`, cor: tot.n && tot.liq != null ? corP : T.text2,
-    tag: `SP ${pc(F)} · RS ${pc(M)}`, drawer: null };
+    tag: `SP ${pc(F)} · RS ${pc(M)}`, drawer: null,
+    // vendas ainda sem nota: aparecem à parte (venda − tarifa − frete − custo, sem imposto), nada estimado
+    pend: (() => { const l = [...F.semNota, ...M.semNota]; return l.length ? { n: l.length, valor: l.reduce((a, c) => a + c.m, 0) } : null; })(),
+    nNota: F.comNota.length + M.comNota.length };
   if (tot.n) {
     const conta = (x) => !x.n ? "—" : x.liq != null ? `${fmtR0(x.liq)} · ${pctL(x)}%` : `${fmtR0(x.margem)} antes dos impostos`;
     const resumoContas = `<div style="font-size:12px;color:${T.text};">
@@ -17156,6 +17159,16 @@ window._dashMargemAplicar = (card, res) => {
     const tag = cp.children[2]?.querySelector("span"); if (tag && res.tag) tag.textContent = res.tag;
   }
   for (const c of [card, cp]) { const dr = c?.querySelector(".dash-kpi-drawer > div"); if (dr && res.drawer) dr.innerHTML = res.drawer; }
+  // linha pequena embaixo do valor: o que ainda aguarda nota (esquerda) e de quantas vendas é a margem (direita)
+  const sub = (c, txt) => {
+    const box = c?.children[2]; if (!box) return;
+    let el = box.querySelector(".dash-res-sub");
+    if (!el) { el = document.createElement("div"); el.className = "dash-res-sub"; el.style.cssText = `font-size:11px;color:${T.text2};margin:0 0 7px;line-height:1.35;`; box.prepend(el); }
+    el.textContent = txt || ""; el.style.display = txt ? "" : "none";
+  };
+  const r0 = v => (v < 0 ? "− " : "") + "R$ " + Math.abs(Math.round(v)).toLocaleString("pt-BR");
+  sub(card, res.pend ? `+ ${r0(res.pend.valor)} aguardando nota · ${res.pend.n} venda${res.pend.n > 1 ? "s" : ""}` : "");
+  sub(cp, res.nNota ? `das ${res.nNota} venda${res.nNota > 1 ? "s" : ""} com nota` : "");
 };
 
 // ── Notificações no celular (Web Push). A VPS (processo "avisos") manda; aqui o aparelho se inscreve. ──

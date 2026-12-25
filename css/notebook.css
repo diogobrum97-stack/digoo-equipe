@@ -1,0 +1,23 @@
+/* ════════════════════════════════════════════════════════════════════════
+   Digoo OPS — telas médias (notebook e tablet: 769px a 1440px)
+   O celular fica no mobile.css; o monitor grande não muda.
+   ════════════════════════════════════════════════════════════════════════ */
+
+/* Em qualquer tela: item de grade pode encolher (texto comprido não estoura o cartão) */
+.panel [style*="display:grid"] > *, .panel [style*="display: grid"] > * { min-width: 0; }
+
+@media (min-width: 769px) and (max-width: 1440px) {
+  /* Dashboard: Total · Filial · Matriz em 3 colunas e o "Resultado hoje" numa linha inteira embaixo
+     (antes ele dividia uma coluna estreita em dois cartões e ficava apertado) */
+  .m-kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+  .m-kpi-grid > #dash-resultado { grid-column: 1 / -1; margin-top: 22px; }
+}
+
+@media (min-width: 769px) and (max-width: 1100px) {
+  /* grades de 4 a 6 colunas viram 3 quando a tela é estreita */
+  .panel [style*="grid-template-columns:repeat(4"], .panel [style*="grid-template-columns: repeat(4"],
+  .panel [style*="grid-template-columns:repeat(5"], .panel [style*="grid-template-columns: repeat(5"],
+  .panel [style*="grid-template-columns:repeat(6"], .panel [style*="grid-template-columns: repeat(6"] { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+  /* tabelas largas rolam dentro do quadro em vez de apertar as colunas */
+  .panel table { max-width: 100%; }
+}
