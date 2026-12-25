@@ -10,11 +10,11 @@
   /* Dashboard: os 5 cartões na mesma linha e do mesmo tamanho (Total · Filial · Matriz · Lucro bruto · Margem).
      O "Resultado hoje" ocupa 2 partes e divide igual entre os dois; números um pouco menores e nada cortado. */
   .m-kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 2fr) !important; gap: 8px !important; }
-  .m-kpi-grid > #dash-resultado { grid-template-columns: minmax(0, 1fr) 10px minmax(0, 1fr) !important; }
-  .m-kpi-grid > *, #dash-resultado > [id] { padding: 12px !important; }
-  .m-kpi-grid > * > div:nth-child(2), #dash-resultado > [id] > div:nth-child(2) { font-size: 19px !important; letter-spacing: -0.5px !important; }
-  .m-kpi-grid > * > div:first-child, #dash-resultado > [id] > div:first-child { white-space: normal; line-height: 1.3; }
-  .m-kpi-grid span, #dash-resultado span { white-space: normal !important; }
+  .m-kpi-grid > #dash-resultado:not(.foco-lucro):not(.foco-margem) { grid-template-columns: minmax(0, 1fr) 10px minmax(0, 1fr) !important; }
+  .m-kpi-grid > :not(#dash-resultado), #dash-resultado > [id] { padding: 12px !important; }
+  .m-kpi-grid > :not(#dash-resultado) > div:nth-child(2), #dash-resultado > [id] > div:nth-child(2) { font-size: 19px !important; letter-spacing: -0.5px !important; }
+  .m-kpi-grid > :not(#dash-resultado) > div:first-child, #dash-resultado > [id] > div:first-child { white-space: normal; line-height: 1.3; }
+  .m-kpi-grid span:not(.dash-resultado-barra span), #dash-resultado [id] span { white-space: normal !important; }
   .dash-res-sub { font-size: 10px !important; }
 }
 
