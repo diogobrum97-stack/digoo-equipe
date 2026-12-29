@@ -142,6 +142,8 @@
       // "Script error." é o aviso genérico do Safari para erros dentro de scripts de outros sites
       // (Firebase, Chart.js); não traz detalhe nenhum e não quebra o OPS — não mostra
       if (/^Script error\.?$/i.test(e.message)) return;
+      // aviso inofensivo do navegador (um ajuste de tamanho ficou para o próximo quadro); não é erro do OPS
+      if (/ResizeObserver loop/i.test(e.message)) return;
       mostrar(e.message, (e.filename || "").split("/").pop() + ":" + e.lineno);
     });
     window.addEventListener("unhandledrejection", function(e) {
@@ -17262,15 +17264,21 @@ window._dashResFit = () => {
       if (el.dataset.fsOrig) el.style.setProperty("font-size", el.dataset.fsOrig); else el.style.removeProperty("font-size");
       el.style.setProperty("white-space", "nowrap", "important");
       const largura = () => el.tagName === "SPAN" ? el.getBoundingClientRect().width : el.scrollWidth;
-      const minimo = el === card.children[1] ? 15 : 8;
-      let fs = parseFloat(getComputedStyle(el).fontSize);
-      while (largura() > livre + 0.5 && fs > minimo) { fs -= 0.5; el.style.setProperty("font-size", fs + "px", "important"); }
-      if (largura() > livre + 0.5) el.querySelectorAll(".dash-res-extra, .dash-res-extra2").forEach(x => x.style.setProperty("display", "none"));
+      const ehValor = el === card.children[1];
+      const fs0 = parseFloat(getComputedStyle(el).fontSize);
+      const encolher = minimo => { let fs = fs0; el.style.setProperty("font-size", fs + "px", "important"); while (largura() > livre + 0.5 && fs > minimo) { fs -= 0.5; el.style.setProperty("font-size", fs + "px", "important"); } };
+      const extras = el.querySelectorAll(".dash-res-extra, .dash-res-extra2");
+      // primeiro só diminui um pouco; se ainda não couber, tira o pedaço final e tenta de novo do tamanho normal
+      encolher(ehValor ? 15 : Math.max(9.5, fs0 - 1.5));
+      if (largura() > livre + 0.5 && extras.length) { extras.forEach(x => x.style.setProperty("display", "none")); encolher(ehValor ? 15 : 8); }
+      else if (largura() > livre + 0.5) encolher(ehValor ? 15 : 8);
     }
   }
 };
 if (!window._dashResFitObs && window.ResizeObserver) {
-  window._dashResFitObs = new ResizeObserver(() => window._dashResFit());
+  // no próximo quadro (mudar a letra dentro do próprio aviso de tamanho gera o erro "ResizeObserver loop")
+  let fitAg = false;
+  window._dashResFitObs = new ResizeObserver(() => { if (fitAg) return; fitAg = true; requestAnimationFrame(() => { fitAg = false; window._dashResFit(); }); });
   const ligar = () => { const g = document.getElementById("dash-resultado"); if (g && !g._fitLigado) { g._fitLigado = true; window._dashResFitObs.observe(g); } };
   setInterval(ligar, 1500); ligar();
   document.fonts?.ready?.then(() => window._dashResFit());
