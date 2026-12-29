@@ -8,7 +8,18 @@
 
 /* Cards do Dash se ajustam à própria largura: selos quebram linha em vez de cortar,
    e a "Previsão do dia" desce para baixo do valor quando o card do Total fica estreito */
-.m-kpi-grid > * span { max-width: 100%; white-space: normal; }
+.m-kpi-grid > :not(#dash-resultado) span { max-width: 100%; white-space: normal; }
+
+/* Resultado hoje: cada texto numa linha só; quando o card estreita, a letra diminui para caber (nada corta nem quebra) */
+#dash-resultado > [id] { container-type: inline-size; }
+#dash-resultado > [id] > div:first-child { white-space: nowrap !important; font-size: max(9px, min(10px, 4.6cqi)) !important; }
+#dash-resultado > [id] > div:nth-child(2) { white-space: nowrap !important; font-size: max(16px, min(24px, 11cqi)) !important; }
+#dash-resultado .dash-res-sub { white-space: nowrap !important; font-size: max(9.5px, min(11px, 5cqi)) !important; }
+#dash-resultado > [id] > div:nth-child(3) > span { white-space: nowrap !important; max-width: none !important; font-size: max(9px, min(10px, 4.4cqi)) !important; }
+/* tão estreito que nem a letra mínima cabe: aí quebra linha (melhor que letra ilegível) */
+@container (max-width: 205px) {
+  #dash-resultado > [id] > div, #dash-resultado .dash-res-sub, #dash-resultado > [id] > div:nth-child(3) > span { white-space: normal !important; }
+}
 #dash-kpi-total { container-type: inline-size; }
 @container (max-width: 340px) {
   #dash-previsao { position: static !important; text-align: left !important; max-width: none !important; margin-top: 8px; }
@@ -20,13 +31,16 @@
   .m-kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 2fr) !important; gap: 8px !important; }
   .m-kpi-grid > #dash-resultado:not(.foco-lucro):not(.foco-margem) { grid-template-columns: minmax(0, 1fr) 10px minmax(0, 1fr) !important; }
   .m-kpi-grid > :not(#dash-resultado), #dash-resultado > [id] { padding: 12px !important; }
-  .m-kpi-grid > :not(#dash-resultado) > div:nth-child(2), #dash-resultado > [id] > div:nth-child(2) { font-size: 19px !important; letter-spacing: -0.5px !important; }
-  .m-kpi-grid > :not(#dash-resultado) > div:first-child, #dash-resultado > [id] > div:first-child { white-space: normal; line-height: 1.3; }
-  .m-kpi-grid span:not(.dash-resultado-barra span), #dash-resultado [id] span { white-space: normal !important; }
-  .dash-res-sub { font-size: 10px !important; }
+  .m-kpi-grid > :not(#dash-resultado) > div:nth-child(2) { font-size: 19px !important; letter-spacing: -0.5px !important; }
+  #dash-resultado > [id] > div:nth-child(2) { font-size: max(16px, min(19px, 11cqi)) !important; letter-spacing: -0.5px !important; }
+  .m-kpi-grid > :not(#dash-resultado) > div:first-child { white-space: normal; line-height: 1.3; }
+  .m-kpi-grid > :not(#dash-resultado) span { white-space: normal !important; }
 }
 
 @media (min-width: 769px) and (max-width: 1100px) {
+  /* tela pequena demais para 5 cards numa linha: o Resultado hoje desce para uma linha própria */
+  .m-kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+  .m-kpi-grid > #dash-resultado { grid-column: 1 / -1; margin-top: 22px; }
   /* grades de 4 a 6 colunas viram 3 quando a tela é estreita */
   .panel [style*="grid-template-columns:repeat(4"], .panel [style*="grid-template-columns: repeat(4"],
   .panel [style*="grid-template-columns:repeat(5"], .panel [style*="grid-template-columns: repeat(5"],
