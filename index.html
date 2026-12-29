@@ -4421,8 +4421,8 @@ function renderDashboard(panel, color) {
     // pra fileira não ficar mais alta só nesse ponto)
     const grupo = document.createElement("div");
     grupo.id = "dash-resultado";
-    grupo.style.cssText = "position:relative;display:grid;grid-template-columns:minmax(0,1fr) 14px minmax(0,0.75fr);gap:0;align-items:stretch;";
-    const cardM = mkKpiCard("dash-kpi-margem", "Lucro bruto", "—", "Antes dos custos fixos e créditos", COR_MARGEM + "18", COR_MARGEM, COR_MARGEM, [], "Mais lucrativos hoje");
+    grupo.style.cssText = "position:relative;display:grid;grid-template-columns:minmax(0,1fr) 14px minmax(0,1fr);gap:0;align-items:stretch;";
+    const cardM = mkKpiCard("dash-kpi-margem", "Lucro bruto", "—", "Antes dos custos fixos<span class=\"dash-res-extra2\"> e créditos</span>", COR_MARGEM + "18", COR_MARGEM, COR_MARGEM, [], "Mais lucrativos hoje");
     const cardP = mkKpiCard("dash-kpi-margem-pct", "Margem de contribuição", "—", "SP — · RS —", COR_MARGEM + "18", COR_MARGEM, COR_MARGEM, [], "Mais lucrativos hoje");
     for (const c of [cardM, cardP]) c.style.borderTop = `0.5px solid ${T.border}`;
     // ponte: um pedaço do próprio card atravessa o espaço (cobre as bordas laterais pra parecer uma peça só)
@@ -17239,10 +17239,10 @@ window._dashMargemAplicar = (card, res) => {
     const box = c?.children[2]; if (!box) return;
     let el = box.querySelector(".dash-res-sub");
     if (!el) { el = document.createElement("div"); el.className = "dash-res-sub"; el.style.cssText = `font-size:11px;color:${T.text2};margin:0 0 7px;line-height:1.35;`; box.prepend(el); }
-    el.textContent = txt || ""; el.style.display = txt ? "" : "none";
+    el.innerHTML = txt || ""; el.style.display = txt ? "" : "none";
   };
   const r0 = v => (v < 0 ? "− " : "") + "R$ " + Math.abs(Math.round(v)).toLocaleString("pt-BR");
-  sub(card, res.pend ? `+ ${r0(res.pend.valor)} aguardando nota · ${res.pend.n} venda${res.pend.n > 1 ? "s" : ""}` : "");
+  sub(card, res.pend ? `+ ${r0(res.pend.valor)} aguardando nota<span class="dash-res-extra"> · ${res.pend.n} venda${res.pend.n > 1 ? "s" : ""}</span>` : "");
   sub(cp, res.nNota ? `das ${res.nNota} venda${res.nNota > 1 ? "s" : ""} com nota` : "");
 };
 

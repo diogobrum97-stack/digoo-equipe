@@ -12,14 +12,13 @@
 
 /* Resultado hoje: cada texto numa linha só; quando o card estreita, a letra diminui para caber (nada corta nem quebra) */
 #dash-resultado > [id] { container-type: inline-size; }
-#dash-resultado > [id] > div:first-child { white-space: nowrap !important; font-size: max(9px, min(10px, 4.6cqi)) !important; }
+#dash-resultado > [id] > div:first-child { white-space: nowrap !important; font-size: max(8px, min(10px, 4.6cqi)) !important; }
 #dash-resultado > [id] > div:nth-child(2) { white-space: nowrap !important; font-size: max(16px, min(24px, 11cqi)) !important; }
-#dash-resultado .dash-res-sub { white-space: nowrap !important; font-size: max(9.5px, min(11px, 5cqi)) !important; }
-#dash-resultado > [id] > div:nth-child(3) > span { white-space: nowrap !important; max-width: none !important; font-size: max(9px, min(10px, 4.4cqi)) !important; }
-/* tão estreito que nem a letra mínima cabe: aí quebra linha (melhor que letra ilegível) */
-@container (max-width: 205px) {
-  #dash-resultado > [id] > div, #dash-resultado .dash-res-sub, #dash-resultado > [id] > div:nth-child(3) > span { white-space: normal !important; }
-}
+#dash-resultado .dash-res-sub { white-space: nowrap !important; font-size: max(8.5px, min(11px, 5cqi)) !important; }
+#dash-resultado > [id] > div:nth-child(3) > span { white-space: nowrap !important; max-width: none !important; font-size: max(8px, min(10px, 4.4cqi)) !important; }
+/* card estreito: a linha de baixo perde o " · 12 vendas" para continuar numa linha só (nunca quebra) */
+@container (max-width: 250px) { #dash-resultado .dash-res-extra { display: none; } }
+@container (max-width: 200px) { #dash-resultado .dash-res-extra2 { display: none; } }
 #dash-kpi-total { container-type: inline-size; }
 @container (max-width: 340px) {
   #dash-previsao { position: static !important; text-align: left !important; max-width: none !important; margin-top: 8px; }
