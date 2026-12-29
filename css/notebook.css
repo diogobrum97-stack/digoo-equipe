@@ -6,6 +6,14 @@
 /* Em qualquer tela: item de grade pode encolher (texto comprido não estoura o cartão) */
 .panel [style*="display:grid"] > *, .panel [style*="display: grid"] > * { min-width: 0; }
 
+/* Cards do Dash se ajustam à própria largura: selos quebram linha em vez de cortar,
+   e a "Previsão do dia" desce para baixo do valor quando o card do Total fica estreito */
+.m-kpi-grid > * span { max-width: 100%; white-space: normal; }
+#dash-kpi-total { container-type: inline-size; }
+@container (max-width: 340px) {
+  #dash-previsao { position: static !important; text-align: left !important; max-width: none !important; margin-top: 8px; }
+}
+
 @media (min-width: 769px) and (max-width: 1440px) {
   /* Dashboard: os 5 cartões na mesma linha e do mesmo tamanho (Total · Filial · Matriz · Lucro bruto · Margem).
      O "Resultado hoje" ocupa 2 partes e divide igual entre os dois; números um pouco menores e nada cortado. */

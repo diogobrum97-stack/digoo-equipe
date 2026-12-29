@@ -371,11 +371,11 @@ const T = {
   get bg2()     { return T.isLight ? "#ffffff" : "#0d0d0d"; },
   get bg3()     { return T.isLight ? "#f3f6f8" : "#141414"; },
   get card()    { return T.isLight ? "#ffffff" : "#111111"; },
-  get border()  { return T.isLight ? "#e2e6ea" : "#282828"; },
-  get border2() { return T.isLight ? "#cfd5db" : "#333333"; },
+  get border()  { return T.isLight ? "#d5dbe1" : "#282828"; },
+  get border2() { return T.isLight ? "#c3cbd3" : "#333333"; },
   get text()    { return T.isLight ? "#000000" : "#ffffff"; },
-  get text2()   { return T.isLight ? "#2b2b2b" : "#cccccc"; },
-  get text3()   { return T.isLight ? "#6b6b6b" : "#777777"; },
+  get text2()   { return T.isLight ? "#1f1f1f" : "#cccccc"; },
+  get text3()   { return T.isLight ? "#4a4a4a" : "#777777"; },
   // Azul de destaque: no claro, o azul da Albert Heijn (botões cheios com texto branco)
   get azul()    { return T.isLight ? "#00ADE6" : "#3b82f6"; },
   get azulRgb() { return T.isLight ? "rgba(0,173,230" : "rgba(59,130,246"; },
@@ -399,6 +399,56 @@ const T = {
   get cRoxo()   { return T.isLight ? "#00ADE6" : "#8b5cf6"; },
 };
 
+// ── Tema claro (estilo Albert Heijn): selos sólidos ──
+// Selo com fundo transparente/tingido (ex.: cor + "18") vira cor sólida com texto branco (amarelo: texto preto).
+// Azul → #00ADE6, vermelho → #D6002F, amarelo/laranja-claro → #FFB800, verde → #00A63E. Os cards de vendas
+// de hoje (Total, Filial, Matriz) ficam como estão. No escuro volta ao original.
+const _SOLIDO_FORA = "#dash-kpi-total, #dash-kpi-sp, #dash-kpi-rs";
+function _rgbDe(c) { const m = String(c).match(/rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?/); return m ? [+m[1], +m[2], +m[3], m[4] == null ? 1 : +m[4]] : null; }
+function _corSolida(r, g, b) {
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+  if (d < 50) return null;                                   // cinza/preto: não é selo colorido
+  let h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h = (h * 60 + 360) % 360;
+  if (h < 15 || h >= 340) return ["#D6002F", "#fff"];
+  if (h < 35) return ["#F07800", "#fff"];
+  if (h < 65) return ["#FFB800", "#000"];
+  if (h < 170) return ["#00A63E", "#fff"];
+  if (h < 245) return ["#00ADE6", "#fff"];
+  return [`rgb(${r},${g},${b})`, "#fff"];                    // roxo/rosa: a própria cor, sólida
+}
+function _solidificar(raiz) {
+  if (!document.body.classList.contains("light") || !raiz?.querySelectorAll) return;
+  const els = raiz.matches?.('[style*="background"]') ? [raiz, ...raiz.querySelectorAll('[style*="background"]')] : raiz.querySelectorAll('[style*="background"]');
+  for (const el of els) {
+    if (el.dataset.solido || (el.tagName !== "SPAN" && el.tagName !== "DIV" && el.tagName !== "BUTTON")) continue;
+    if (el.closest(_SOLIDO_FORA)) continue;
+    const txt = (el.textContent || "").trim();
+    if (!txt || txt.length > 40 || el.children.length > 2) continue;
+    const st = getComputedStyle(el);
+    if (parseFloat(st.borderTopLeftRadius) < 4) continue;
+    const bg = _rgbDe(st.backgroundColor), fg = _rgbDe(st.color);
+    if (!bg || !fg || !(bg[3] > 0 && bg[3] < 0.6)) continue;   // só fundo tingido/transparente
+    const cor = _corSolida(fg[0], fg[1], fg[2]); if (!cor) continue;
+    el.dataset.solido = JSON.stringify([el.style.background, el.style.backgroundColor, el.style.color, el.style.borderColor, el.style.fontWeight]);
+    el.style.background = cor[0]; el.style.color = cor[1]; el.style.borderColor = cor[0];
+    if (!el.style.fontWeight || +st.fontWeight < 600) el.style.fontWeight = "600";
+  }
+}
+function _desolidificar() {
+  document.querySelectorAll("[data-solido]").forEach(el => {
+    try { const [a, b, c, d, e] = JSON.parse(el.dataset.solido); el.style.background = a; if (b) el.style.backgroundColor = b; el.style.color = c; el.style.borderColor = d; el.style.fontWeight = e; } catch (_) {}
+    delete el.dataset.solido;
+  });
+}
+{
+  let pend = new Set(), agendado = false;
+  const rodar = () => { agendado = false; const l = [...pend]; pend.clear(); for (const n of l) if (n.isConnected) _solidificar(n); };
+  new MutationObserver(ms => {
+    if (!document.body.classList.contains("light")) return;
+    for (const m of ms) { if (m.type === "childList") m.addedNodes.forEach(n => n.nodeType === 1 && pend.add(n)); else if (m.target.nodeType === 1) pend.add(m.target); }
+    if (pend.size && !agendado) { agendado = true; requestAnimationFrame(rodar); }
+  }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["style"] });
+}
 window.toggleTheme = function() {
   const isLight = document.body.classList.toggle("light");
   localStorage.setItem(THEME_KEY, isLight?"light":"dark");
@@ -406,7 +456,9 @@ window.toggleTheme = function() {
   thumb.style.transform=isLight?"translateX(22px)":"translateX(0)";
   thumb.style.background=isLight?"#fff":"#777";
   icon.textContent=isLight?"☀️":"🌙";
+  if (!isLight) _desolidificar();
   render();
+  if (isLight) requestAnimationFrame(() => _solidificar(document.body));
 };
 if (localStorage.getItem(THEME_KEY)==="light") {
   document.body.classList.add("light");
@@ -4243,7 +4295,7 @@ function renderDashboard(panel, color) {
     d.innerHTML = `
       <div style="font-size:10px;font-weight:600;letter-spacing:.8px;text-transform:uppercase;color:${T.text3};margin-bottom:3px;">${label}</div>
       <div style="font-size:24px;font-weight:800;letter-spacing:-1px;color:${T.text};line-height:1;">${valor}</div>
-      <div style="margin-top:6px;"><span style="display:inline-block;padding:2px 9px;border-radius:20px;font-size:10px;font-weight:700;background:${tagBg};color:${tagColor};">${tagText}</span></div>
+      <div style="margin-top:6px;"><span style="display:inline-block;max-width:100%;white-space:normal;line-height:1.35;padding:3px 10px;border-radius:20px;font-size:10px;font-weight:700;background:${tagBg};color:${tagColor};">${tagText}</span></div>
       <div class="dash-kpi-drawer" style="overflow:hidden;max-height:0;opacity:0;transition:max-height .3s cubic-bezier(.4,0,.2,1),opacity .25s;">
         <div style="padding-top:12px;border-top:0.5px solid ${T.border};margin-top:12px;">
           <div style="font-size:10px;font-weight:600;letter-spacing:.6px;text-transform:uppercase;color:${T.text2};margin-bottom:10px;">${drawerTitle}</div>

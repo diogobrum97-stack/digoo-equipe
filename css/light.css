@@ -3,13 +3,13 @@
    Fundo branco, texto preto e um azul só (#00ADE6). Vermelho e amarelo
    ficam só para alerta. O modo escuro não passa por aqui (tudo em body.light).
    ════════════════════════════════════════════════════════════════════════ */
-body.light .card.card-fullscreen { background: #ffffff !important; }
-body.light .card          { background: #ffffff !important; border-color: #e2e6ea; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+body.light .card.card-fullscreen { background: #eef1f4 !important; }
+body.light .card          { background: #ffffff !important; border-color: #d5dbe1; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
 body.light .card::before  { background: #00ADE6; }
 body.light .card-bg       { background: #ffffff; border-color: #e2e6ea; }
 body.light .member-panel  { border-color: #e2e6ea; }
 body.light [data-member] .member-name { color: #000 !important; }
-body.light #identity-screen, body.light #ml-modal, body.light #ml-fullscreen { background: #ffffff; }
+body.light #identity-screen, body.light #ml-modal, body.light #ml-fullscreen { background: #eef1f4; }
 body.light .toggle-track { background: #00ADE6; border-color: #00ADE6; }
 
 /* Botões com contorno (fundo transparente e borda): ficam azuis */
@@ -17,7 +17,7 @@ body.light .panel button[style*="background:transparent"]:not([style*="border:no
 body.light .panel button[style*="background: transparent"]:not([style*="border:none"]),
 body.light .panel button[style*="background:none"]:not([style*="border:none"]),
 body.light .panel button[style*="background: none"]:not([style*="border:none"]) {
-  color: #007fb0 !important; border-color: #00ADE6 !important;
+  color: #00ADE6 !important; border-color: #00ADE6 !important; font-weight: 600;
 }
 /* Botões no azul: texto branco e um pouco mais forte, para ler bem */
 body.light button[style*="#00ADE6"][style*="background"]:not([style*="background:none"]):not([style*="background:transparent"]) { font-weight: 600; }
@@ -31,3 +31,6 @@ body.light input[type=checkbox], body.light input[type=radio] { accent-color: #0
 /* Barra de rolagem e seleção de texto no azul */
 body.light ::selection { background: rgba(0,173,230,0.25); }
 body.light ::-webkit-scrollbar-thumb { background: #cfd5db; }
+
+/* Selos convertidos em cor sólida: um pouco de folga para o texto branco respirar */
+body.light [data-solido] { border-color: transparent; }
