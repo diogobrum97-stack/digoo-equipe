@@ -4380,7 +4380,7 @@ function renderDashboard(panel, color) {
 
   const vendasGrid = document.createElement("div");
   vendasGrid.className = "m-kpi-grid";
-  vendasGrid.style.cssText = "display:grid;grid-template-columns:1fr 1fr 1fr 1.75fr;gap:10px;margin-top:20px;margin-bottom:12px;";
+  vendasGrid.style.cssText = "display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,2fr);gap:10px;margin-top:20px;margin-bottom:12px;";
   // Card 1: Total consolidado hoje
   vendasGrid.appendChild(mkKpiCard(
     "dash-kpi-total",
@@ -4474,7 +4474,9 @@ function renderDashboard(panel, color) {
     return c;
   }
 
-  vendasCard.appendChild(vendasGrid);
+  // Os 5 cards (Total, Filial, Matriz, Lucro bruto, Margem) ocupam a largura toda, acima das duas colunas;
+  // a coluna da direita (Meta, Pendências…) começa logo abaixo deles
+  wrap.appendChild(vendasGrid);
 
   // ── Gráficos: Faturamento mensal (full width) + linha inferior ─────────────
   if(typeof Chart !== "undefined") {
