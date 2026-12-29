@@ -17244,7 +17244,37 @@ window._dashMargemAplicar = (card, res) => {
   const r0 = v => (v < 0 ? "− " : "") + "R$ " + Math.abs(Math.round(v)).toLocaleString("pt-BR");
   sub(card, res.pend ? `+ ${r0(res.pend.valor)} aguardando nota<span class="dash-res-extra"> · ${res.pend.n} venda${res.pend.n > 1 ? "s" : ""}</span>` : "");
   sub(cp, res.nNota ? `das ${res.nNota} venda${res.nNota > 1 ? "s" : ""} com nota` : "");
+  window._dashResFit?.();
 };
+// Resultado hoje: cada texto numa linha, medido com a fonte de verdade — se não couber, a letra diminui
+// (até 8px) e, se ainda faltar espaço, some o pedaço final (· N vendas / e créditos). Refaz quando a tela muda.
+window._dashResFit = () => {
+  const g = document.getElementById("dash-resultado"); if (!g) return;
+  for (const card of g.querySelectorAll(":scope > [id]")) {
+    const cs = getComputedStyle(card), livre = card.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    if (!(livre > 0)) continue;
+    const box = card.children[2];
+    const alvos = [card.children[0], card.children[1], box?.querySelector(".dash-res-sub"), box?.querySelector(":scope > span")].filter(Boolean);
+    card.querySelectorAll(".dash-res-extra, .dash-res-extra2").forEach(x => x.style.removeProperty("display"));
+    for (const el of alvos) {
+      // volta ao tamanho original (o do estilo do card) antes de medir de novo
+      if (el.dataset.fsOrig === undefined) el.dataset.fsOrig = el.style.fontSize || "";
+      if (el.dataset.fsOrig) el.style.setProperty("font-size", el.dataset.fsOrig); else el.style.removeProperty("font-size");
+      el.style.setProperty("white-space", "nowrap", "important");
+      const largura = () => el.tagName === "SPAN" ? el.getBoundingClientRect().width : el.scrollWidth;
+      const minimo = el === card.children[1] ? 15 : 8;
+      let fs = parseFloat(getComputedStyle(el).fontSize);
+      while (largura() > livre + 0.5 && fs > minimo) { fs -= 0.5; el.style.setProperty("font-size", fs + "px", "important"); }
+      if (largura() > livre + 0.5) el.querySelectorAll(".dash-res-extra, .dash-res-extra2").forEach(x => x.style.setProperty("display", "none"));
+    }
+  }
+};
+if (!window._dashResFitObs && window.ResizeObserver) {
+  window._dashResFitObs = new ResizeObserver(() => window._dashResFit());
+  const ligar = () => { const g = document.getElementById("dash-resultado"); if (g && !g._fitLigado) { g._fitLigado = true; window._dashResFitObs.observe(g); } };
+  setInterval(ligar, 1500); ligar();
+  document.fonts?.ready?.then(() => window._dashResFit());
+}
 
 // ── Notificações no celular (Web Push). A VPS (processo "avisos") manda; aqui o aparelho se inscreve. ──
 // /push_config/vapid_public (chave pública, gravada pela VPS) · /push_inscricoes/{usuario}/{id} · /push_prefs/{usuario}
