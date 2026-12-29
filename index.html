@@ -8558,6 +8558,19 @@ function render(){
         };
         header.appendChild(calCircleBtn);
       }
+      // Botão de tema (claro/escuro) direto no topo — no celular a troca fica no menu da foto
+      {
+        const temaBtn = document.createElement("button");
+        temaBtn.style.cssText = `background:none;border:0.5px solid ${T.isLight?"rgba(0,0,0,0.2)":"rgba(255,255,255,0.25)"};border-radius:50%;width:26px;height:26px;color:${T.isLight?"#111":"rgba(255,255,255,0.4)"};cursor:pointer;display:flex;align-items:center;justify-content:center;margin-right:6px;flex-shrink:0;transition:all 0.15s;padding:0;`;
+        temaBtn.innerHTML = T.isLight
+          ? `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>`
+          : `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>`;
+        temaBtn.title = T.isLight ? "Tema escuro" : "Tema claro";
+        temaBtn.setAttribute("aria-label", temaBtn.title);
+        temaBtn.className = "m-hbtn m-hide-cel";
+        temaBtn.addEventListener("click", e => { e.stopPropagation(); toggleTheme(); });
+        header.appendChild(temaBtn);
+      }
     }
     // Botão diminuir/expandir a tela cheia automática (disponível sempre que o PIN estiver desbloqueado)
     if(member.locked&&isOpen&&diogoPinOk){
@@ -8620,6 +8633,12 @@ function render(){
       const panel=document.createElement("div");panel.className="panel open";
       if(diogoCardFullscreen || brunoEmPicking || diogoEmPickingOperar) { panel.style.flex="1"; panel.style.overflowY="auto"; panel.style.maxHeight="none"; }
 
+      // Logado como Diogo (já entrou pelo login): não pede PIN de novo. Para os outros usuários o PIN continua.
+      if(member.locked&&!diogoPinUnlocked&&(window._usuarioReal||currentUser)==="Diogo"){
+        diogoPinUnlocked=true;diogoAutoFullscreen=true;diogoCardFullscreen=true;
+        if(!window._diogotab)window._diogotab="dashboard";
+        setTimeout(()=>render(),0);
+      }
       if(member.locked&&!diogoPinUnlocked){
         panel.innerHTML=`<div class="pin-wrap"><div class="pin-icon">◈</div><p>Digite o PIN para acessar</p><input class="pin-input" type="password" inputmode="numeric" autocomplete="new-password" name="digoo-pin-${Date.now()}" data-lpignore="true" data-form-type="other" maxlength="10" placeholder="••••••" id="pin-field" readonly><div style="font-size:11px;color:#e8432d;margin-top:8px;letter-spacing:1px;display:none" id="pin-err">PIN incorreto</div><button class="pin-btn" style="background:${color};color:#000" id="pin-btn">ENTRAR</button></div>`;
         setTimeout(()=>{
