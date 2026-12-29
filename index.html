@@ -4393,16 +4393,7 @@ function renderDashboard(panel, color) {
     "↑ Em tempo real", "#34c75918", "#34c759", "#34c759",
     top5Merged, "Mais vendidos hoje"
   ));
-  // Previsão do dia (discreta, no espaço livre à direita do Total hoje) — calculada pela VPS em /previsao_dia
-  {
-    const cardTot = vendasGrid.querySelector("#dash-kpi-total");
-    cardTot.style.position = "relative";
-    const slot = document.createElement("div");
-    slot.id = "dash-previsao";
-    slot.style.cssText = `position:absolute;top:14px;right:16px;text-align:right;pointer-events:auto;max-width:48%;`;
-    cardTot.appendChild(slot);
-    window._dashPrevisaoDesenhar?.(slot);
-  }
+  // (Previsão do dia removida do card Total a pedido do Diogo, 29/12)
   // Card 2: Hoje SP
   vendasGrid.appendChild(mkKpiCard(
     "dash-kpi-sp",
