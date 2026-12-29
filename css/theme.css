@@ -32,19 +32,22 @@ body {
   --c-b: #ffffff; --hbg-b: rgba(255,255,255,0.06);
   --c-l: #ffffff; --hbg-l: rgba(255,255,255,0.06);
   --pu: #c0392b; --pi: #ffffff; --pn: #2dce89;
+  --accent: #3b82f6;
   background: var(--bg); color: var(--text);
 }
 
 /* ── Variáveis — modo claro ──────────────────────────────────────────── */
+/* Estilo Albert Heijn: fundo branco, texto preto e um azul só (#00ADE6) com texto branco nos botões */
 body.light {
-  --bg: #e8e8e8; --bg2: #f2f2f2; --bg3: #f7f7f7;
-  --border: #d8d8d8; --border2: #cacaca;
-  --text: #111111; --text2: #333333; --text3: #666666; --sub: #555555;
-  --done: #aaa; --sep: rgba(0,0,0,0.07);
-  --c-d: #11cdef; --hbg-d: rgba(17,205,239,0.08);
-  --c-b: #5e72e4; --hbg-b: rgba(94,114,228,0.08);
-  --c-l: #e91e8c; --hbg-l: rgba(233,30,140,0.08);
-  --pu: #e91e8c; --pi: #f0b400; --pn: #2dce89;
+  --bg: #ffffff; --bg2: #ffffff; --bg3: #f3f6f8;
+  --border: #e2e6ea; --border2: #cfd5db;
+  --text: #000000; --text2: #2b2b2b; --text3: #6b6b6b; --sub: #555555;
+  --done: #9aa0a6; --sep: rgba(0,0,0,0.07);
+  --c-d: #00ADE6; --hbg-d: rgba(0,173,230,0.08);
+  --c-b: #00ADE6; --hbg-b: rgba(0,173,230,0.08);
+  --c-l: #00ADE6; --hbg-l: rgba(0,173,230,0.08);
+  --pu: #e8003d; --pi: #f0b400; --pn: #00a63e;
+  --accent: #00ADE6;
   background: var(--bg); color: var(--text);
 }
 

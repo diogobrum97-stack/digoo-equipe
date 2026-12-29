@@ -368,21 +368,24 @@ function tv(dark, light) {
 const T = {
   get isLight() { return document.body.classList.contains("light"); },
   get bg()      { return T.isLight ? "#ffffff" : "#111111"; },
-  get bg2()     { return T.isLight ? "#f8f8f8" : "#0d0d0d"; },
-  get bg3()     { return T.isLight ? "#f2f2f2" : "#141414"; },
+  get bg2()     { return T.isLight ? "#ffffff" : "#0d0d0d"; },
+  get bg3()     { return T.isLight ? "#f3f6f8" : "#141414"; },
   get card()    { return T.isLight ? "#ffffff" : "#111111"; },
-  get border()  { return T.isLight ? "#e8e8e8" : "#282828"; },
-  get border2() { return T.isLight ? "#d0d0d0" : "#333333"; },
-  get text()    { return T.isLight ? "#111111" : "#ffffff"; },
-  get text2()   { return T.isLight ? "#555555" : "#cccccc"; },
-  get text3()   { return T.isLight ? "#999999" : "#777777"; },
+  get border()  { return T.isLight ? "#e2e6ea" : "#282828"; },
+  get border2() { return T.isLight ? "#cfd5db" : "#333333"; },
+  get text()    { return T.isLight ? "#000000" : "#ffffff"; },
+  get text2()   { return T.isLight ? "#2b2b2b" : "#cccccc"; },
+  get text3()   { return T.isLight ? "#6b6b6b" : "#777777"; },
+  // Azul de destaque: no claro, o azul da Albert Heijn (botões cheios com texto branco)
+  get azul()    { return T.isLight ? "#00ADE6" : "#3b82f6"; },
+  get azulRgb() { return T.isLight ? "rgba(0,173,230" : "rgba(59,130,246"; },
   get sep()     { return T.isLight ? "rgba(0,0,0,0.07)" : "rgba(255,255,255,0.06)"; },
   get errBg()   { return T.isLight ? "#fff5f5" : "#2a1000"; },
   get errBor()  { return T.isLight ? "#fca5a5" : "#4a2010"; },
   get errText() { return T.isLight ? "#b91c1c" : "#f0a060"; },
   get infoBg()  { return T.isLight ? "#eff6ff" : "#0d1a2a"; },
   get infoBor() { return T.isLight ? "#bfdbfe" : "#1e3a5a"; },
-  get infoTxt() { return T.isLight ? "#1d4ed8" : "#5eb3f0"; },
+  get infoTxt() { return T.isLight ? "#007fb0" : "#5eb3f0"; },
   get okBg()    { return T.isLight ? "#f0fdf4" : "#1a2a1a"; },
   get okBor()   { return T.isLight ? "#86efac" : "#2d5a2d"; },
   get okTxt()   { return T.isLight ? "#15803d" : "#10b981"; },
@@ -390,10 +393,10 @@ const T = {
   // Cores semânticas adaptadas ao tema — usar nos cards da sidebar
   get cVerde()  { return T.isLight ? "#00a63e" : "#00a63e"; },
   get cVermelho(){ return T.isLight ? "#e8003d" : "#E24B4A"; },
-  get cAzul()   { return T.isLight ? "#1d6ef5" : "#60a5fa"; },
+  get cAzul()   { return T.isLight ? "#00ADE6" : "#60a5fa"; },
   get cAmarelo(){ return T.isLight ? "#d4820a" : "#f0b400"; },
   get cLaranja(){ return T.isLight ? "#e05c00" : "#f97316"; },
-  get cRoxo()   { return T.isLight ? "#6d28d9" : "#8b5cf6"; },
+  get cRoxo()   { return T.isLight ? "#00ADE6" : "#8b5cf6"; },
 };
 
 window.toggleTheme = function() {
@@ -564,10 +567,10 @@ function setupIdentityScreen() {
         +'<div style="font-size:10px;color:#1e1e1e;font-family:Inter,sans-serif;">equipe</div>'
         +`<div style="flex:1;height:1px;background:${T.sep};"></div>`
       +'</div>'
-      +'<div id="ov-bruno" style="border-left:2px solid #3b82f6;padding:12px 16px;background:${T.bg3};border-radius:0 9px 9px 0;display:flex;align-items:center;justify-content:space-between;cursor:pointer;margin-bottom:4px;">'
+      +('<div id="ov-bruno" style="border-left:2px solid '+T.azul+';padding:12px 16px;background:${T.bg3};border-radius:0 9px 9px 0;display:flex;align-items:center;justify-content:space-between;cursor:pointer;margin-bottom:4px;">')
         +'<div><div style="font-size:12px;font-weight:600;color:${T.text};font-family:Inter,sans-serif;">Bruno</div>'
         +'<div style="font-size:11px;color:${T.text2};margin-top:2px;font-family:Inter,sans-serif;">Opera\u00e7\u00f5es</div></div>'
-        +'<span style="font-size:9px;padding:2px 7px;border-radius:3px;font-weight:600;background:rgba(94,114,228,.08);color:#3b82f6;border:1px solid #3b82f622;font-family:Inter,sans-serif;">EQUIPE</span>'
+        +('<span style="font-size:9px;padding:2px 7px;border-radius:3px;font-weight:600;background:rgba(94,114,228,.08);color:'+T.azul+';border:1px solid '+T.azul+'22;font-family:Inter,sans-serif;">EQUIPE</span>')
       +'</div>'
       +'<div id="ov-larissa" style="border-left:2px solid #ff1f7a;padding:12px 16px;background:${T.bg3};border-radius:0 9px 9px 0;display:flex;align-items:center;justify-content:space-between;cursor:pointer;">'
         +'<div><div style="font-size:12px;font-weight:600;color:${T.text};font-family:Inter,sans-serif;">Larissa</div>'
@@ -1459,7 +1462,7 @@ _pergShell.innerHTML = `
       <div id="perg-titulo" style="font-size:16px;font-weight:700;">Perguntas ML</div>
       <div style="font-size:11px;color:#888;margin-top:2px;">Perguntas pré-venda no Mercado Livre · sugestão de resposta por IA</div>
     </div>
-    <button id="perg-btn-buscar" onclick="pergBuscar()" style="background:#3b82f6;border:none;border-radius:8px;padding:8px 18px;color:#fff;font-size:12px;font-weight:600;cursor:pointer;">↻ Buscar</button>
+    <button id="perg-btn-buscar" onclick="pergBuscar()" style="background:${T.azul};border:none;border-radius:8px;padding:8px 18px;color:#fff;font-size:12px;font-weight:600;cursor:pointer;">↻ Buscar</button>
   </div>
   <!-- Auto-resposta toggle -->
   <div id="perg-auto-box" style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:10px 14px;margin-bottom:14px;">
@@ -1484,7 +1487,7 @@ _pergShell.innerHTML = `
   </div>
   <!-- Tabs -->
   <div style="display:flex;gap:0;border-bottom:1px solid var(--border);margin-bottom:16px;">
-    <button id="perg-tab-pend" onclick="pergSetTab('pendentes')" style="background:none;border:none;border-bottom:2px solid #3b82f6;padding:8px 16px;font-size:12px;font-weight:600;color:#3b82f6;cursor:pointer;">Pendentes</button>
+    <button id="perg-tab-pend" onclick="pergSetTab('pendentes')" style="background:none;border:none;border-bottom:2px solid ${T.azul};padding:8px 16px;font-size:12px;font-weight:600;color:${T.azul};cursor:pointer;">Pendentes</button>
     <button id="perg-tab-hist" onclick="pergSetTab('historico')" style="background:none;border:none;border-bottom:2px solid transparent;padding:8px 16px;font-size:12px;font-weight:600;color:#888;cursor:pointer;">Histórico automático</button>
   </div>
   <div id="perg-root"></div>
@@ -1725,7 +1728,7 @@ function _pergLinkPicker(ta, contaLabel) {
     if (!box) {
       box = document.createElement("div");
       // lista logo abaixo da caixa de resposta (empurra os botões pra baixo enquanto aberta)
-      box.style.cssText = `margin-top:6px;background:${T.card};border:1px solid #3b82f655;border-radius:10px;overflow:hidden;max-height:320px;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;`;
+      box.style.cssText = `margin-top:6px;background:${T.card};border:1px solid ${T.azul}55;border-radius:10px;overflow:hidden;max-height:320px;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;`;
       // enquanto o dedo/mouse está na lista (rolando), ela não fecha
       box.addEventListener("pointerdown", () => { mexendoNaLista = true; });
       box.addEventListener("pointerup", () => setTimeout(() => { mexendoNaLista = false; }, 400));
@@ -1735,7 +1738,7 @@ function _pergLinkPicker(ta, contaLabel) {
     }
     const cab = `<div style="padding:7px 10px;font-size:10px;color:${T.text3};border-bottom:1px solid ${T.border};">${totalAchados ? `${totalAchados} ${totalAchados === 1 ? "anúncio" : "anúncios"}${totalAchados > itens.length ? ` · mostrando ${itens.length}, digite mais pra filtrar` : ""} · toque pra inserir o link` : ""}</div>`;
     if (!itens.length) { box.innerHTML = `<div style="padding:10px 12px;font-size:12px;color:${T.text2};">Nenhum anúncio ativo com esse título ou SKU.</div>`; return; }
-    box.innerHTML = cab + itens.map((it, n) => `<div data-n="${n}" style="display:flex;gap:10px;align-items:center;padding:8px 10px;cursor:pointer;border-top:${n ? `1px solid ${T.border}` : "none"};background:${n === sel ? "#3b82f61f" : "transparent"};">
+    box.innerHTML = cab + itens.map((it, n) => `<div data-n="${n}" style="display:flex;gap:10px;align-items:center;padding:8px 10px;cursor:pointer;border-top:${n ? `1px solid ${T.border}` : "none"};background:${n === sel ? (""+T.azul+"1f") : "transparent"};">
       ${it.foto ? `<img src="${it.foto}" style="width:32px;height:32px;object-fit:contain;border-radius:6px;background:#fff;flex-shrink:0;">` : `<div style="width:32px;height:32px;border-radius:6px;background:${T.bg3};flex-shrink:0;"></div>`}
       <div style="min-width:0;flex:1;">
         <div style="font-size:12px;font-weight:500;color:${T.text};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${String(it.titulo || "").replace(/</g, "&lt;")}</div>
@@ -1792,7 +1795,7 @@ function _pergCriarCard(p) {
   const thumb = p.thumbnail || "";
   const contaLabel = p._conta || "";
   const contaBadgeBg = contaLabel.includes("Filial") ? "#064e3b" : "#1e3a5f";
-  const contaBadgeBorder = contaLabel.includes("Filial") ? "#10b981" : "#3b82f6";
+  const contaBadgeBorder = contaLabel.includes("Filial") ? "#10b981" : T.azul;
   const contaBadgeColor = contaLabel.includes("Filial") ? "#10b981" : "#60a5fa";
   const statusBadge = requerAtencao
     ? `<span style="font-size:10px;color:#e8432d;border:1px solid #e8432d;border-radius:99px;padding:2px 8px;white-space:nowrap;"${p.sem_anuncio ? ' title="O ML não devolveu os dados do anúncio — a IA não sugere resposta sem eles. Clique em Buscar para tentar de novo."' : ""}>${p.sem_anuncio ? "Atenção: sem dados do anúncio" : "Atenção"}</span>`
@@ -1830,7 +1833,7 @@ function _pergCriarCard(p) {
           '<button id="perg-btn-blk-' + qid + '" style="background:transparent;border:1px solid #f59e0b;border-radius:6px;padding:5px 0;color:#f59e0b;font-size:11px;cursor:pointer;width:80px;" title="Bloquear comprador no Mercado Livre">Bloquear</button>' +
           '<button id="perg-btn-treino-' + qid + '" style="background:transparent;border:1px solid #8b5cf6;border-radius:6px;padding:5px 0;color:#8b5cf6;font-size:11px;cursor:pointer;width:90px;" title="Salvar essa resposta como exemplo para o Claude aprender">Treinar IA</button>' +
         "</div>" +
-        '<button id="perg-btn-' + qid + '" style="background:#3b82f6;border:none;border-radius:6px;padding:5px 0;color:#fff;font-size:11px;font-weight:600;cursor:pointer;width:80px;">Enviar</button>' +
+        '<button id="perg-btn-' + qid + ('" style="background:'+T.azul+';border:none;border-radius:6px;padding:5px 0;color:#fff;font-size:11px;font-weight:600;cursor:pointer;width:80px;">Enviar</button>') +
       "</div>" +
     "</div>";
 
@@ -1986,13 +1989,13 @@ function pergSetTab(tab) {
   if (tab === "pendentes") {
     pend.style.display = "";
     hist.style.display = "none";
-    tabPend.style.color = "#3b82f6"; tabPend.style.borderBottomColor = "#3b82f6";
+    tabPend.style.color = T.azul; tabPend.style.borderBottomColor = T.azul;
     tabHist.style.color = "#888"; tabHist.style.borderBottomColor = "transparent";
   } else {
     pend.style.display = "none";
     hist.style.display = "";
     tabPend.style.color = "#888"; tabPend.style.borderBottomColor = "transparent";
-    tabHist.style.color = "#3b82f6"; tabHist.style.borderBottomColor = "#3b82f6";
+    tabHist.style.color = T.azul; tabHist.style.borderBottomColor = T.azul;
     pergRenderHistorico();
   }
 }
@@ -2058,7 +2061,7 @@ async function pergRenderHistorico() {
       lista.forEach(item => {
         const hora = item.data ? new Date(item.data).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" }) : "";
         const contaBadgeBg = (item.conta||"").includes("Filial") ? "#064e3b" : "#1e3a5f";
-        const contaBadgeBorder = (item.conta||"").includes("Filial") ? "#10b981" : "#3b82f6";
+        const contaBadgeBorder = (item.conta||"").includes("Filial") ? "#10b981" : T.azul;
         const contaBadgeColor = (item.conta||"").includes("Filial") ? "#10b981" : "#60a5fa";
         const card = document.createElement("div");
         card.style.cssText = "background:" + T.card + ";border:1px solid " + T.border + ";border-radius:10px;margin-bottom:10px;padding:12px 14px;";
@@ -2140,7 +2143,7 @@ _reclShell.innerHTML = `
       <div style="font-size:11px;color:#888;margin-top:2px;">Pós-venda no Mercado Livre · sugestão de resposta por IA</div>
     </div>
     <div style="display:flex;gap:8px;">
-      <button id="recl-btn-buscar" onclick="reclBuscar()" style="background:#3b82f6;border:none;border-radius:8px;padding:8px 18px;color:#fff;font-size:12px;font-weight:600;cursor:pointer;">↻ Atualizar</button>
+      <button id="recl-btn-buscar" onclick="reclBuscar()" style="background:${T.azul};border:none;border-radius:8px;padding:8px 18px;color:#fff;font-size:12px;font-weight:600;cursor:pointer;">↻ Atualizar</button>
       <button id="recl-btn-sync" onclick="reclSincronizar()" style="background:#10b981;border:none;border-radius:8px;padding:8px 18px;color:#fff;font-size:12px;font-weight:600;cursor:pointer;" title="Busca claims abertas diretamente do ML e salva no Firebase">⬇ Importar do ML</button>
     </div>
   </div>
@@ -2159,7 +2162,7 @@ _reclShell.innerHTML = `
   </div>
   <!-- Tabs -->
   <div style="display:flex;gap:0;border-bottom:1px solid var(--border);margin-bottom:16px;">
-    <button id="recl-tab-pend" onclick="reclSetTab('pendentes')" style="background:none;border:none;border-bottom:2px solid #3b82f6;padding:8px 16px;font-size:12px;font-weight:600;color:#3b82f6;cursor:pointer;">Pendentes</button>
+    <button id="recl-tab-pend" onclick="reclSetTab('pendentes')" style="background:none;border:none;border-bottom:2px solid ${T.azul};padding:8px 16px;font-size:12px;font-weight:600;color:${T.azul};cursor:pointer;">Pendentes</button>
     <button id="recl-tab-hist" onclick="reclSetTab('historico')" style="background:none;border:none;border-bottom:2px solid transparent;padding:8px 16px;font-size:12px;font-weight:600;color:#888;cursor:pointer;">Histórico automático</button>
   </div>
   <div id="recl-root"></div>
@@ -2219,7 +2222,7 @@ function reclRender() {
     };
     const TIPO_COR = {
       item_nao_recebido: "#f59e0b",
-      item_diferente: "#3b82f6",
+      item_diferente: T.azul,
       item_defeituoso: "#e8432d",
       item_incompleto: "#8b5cf6",
       arrependimento: "#10b981",
@@ -2229,7 +2232,7 @@ function reclRender() {
     const tipoCor = TIPO_COR[tipo] || "#888";
     const tipoLabel = TIPO_LABEL[tipo] || tipo;
     const contaBadgeBg = (rec.conta||"").includes("Filial") ? "#064e3b" : "#1e3a5f";
-    const contaBadgeBorder = (rec.conta||"").includes("Filial") ? "#10b981" : "#3b82f6";
+    const contaBadgeBorder = (rec.conta||"").includes("Filial") ? "#10b981" : T.azul;
     const contaBadgeColor = (rec.conta||"").includes("Filial") ? "#10b981" : "#60a5fa";
     const dt = rec.data ? new Date(rec.data).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day:"2-digit", month:"2-digit", year:"2-digit", hour:"2-digit", minute:"2-digit" }) : "";
     const claimId = rec.claim_id;
@@ -2382,13 +2385,13 @@ function reclSetTab(tab) {
   if (tab === "pendentes") {
     pend.style.display = "";
     hist.style.display = "none";
-    tabPend.style.color = "#3b82f6"; tabPend.style.borderBottomColor = "#3b82f6";
+    tabPend.style.color = T.azul; tabPend.style.borderBottomColor = T.azul;
     tabHist.style.color = "#888"; tabHist.style.borderBottomColor = "transparent";
   } else {
     pend.style.display = "none";
     hist.style.display = "";
     tabPend.style.color = "#888"; tabPend.style.borderBottomColor = "transparent";
-    tabHist.style.color = "#3b82f6"; tabHist.style.borderBottomColor = "#3b82f6";
+    tabHist.style.color = T.azul; tabHist.style.borderBottomColor = T.azul;
     reclRenderHistorico();
   }
 }
@@ -2409,7 +2412,7 @@ async function reclRenderHistorico() {
     d.lista.forEach(item => {
       const dt = item.data ? new Date(item.data).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day:"2-digit", month:"2-digit", year:"2-digit", hour:"2-digit", minute:"2-digit" }) : "";
       const contaBadgeBg = (item.conta||"").includes("Filial") ? "#064e3b" : "#1e3a5f";
-      const contaBadgeBorder = (item.conta||"").includes("Filial") ? "#10b981" : "#3b82f6";
+      const contaBadgeBorder = (item.conta||"").includes("Filial") ? "#10b981" : T.azul;
       const contaBadgeColor = (item.conta||"").includes("Filial") ? "#10b981" : "#60a5fa";
       const card = document.createElement("div");
       card.style.cssText = `background:var(--card);border:1px solid var(--border);border-radius:10px;margin-bottom:10px;padding:12px 14px;`;
@@ -2935,12 +2938,12 @@ function renderPickingTab(panel, quemSou, modoOperar) {
     const foto = pkFotoPedido(pedido);
     const minDesde = pedido.data ? Math.max(0, Math.round((Date.now() - new Date(pedido.data).getTime()) / 60000)) : null;
     const desde = minDesde == null ? "" : minDesde < 60 ? `há ${minDesde}min` : minDesde < 1440 ? `há ${Math.round(minDesde / 60)}h` : `há ${Math.round(minDesde / 1440)}d`;
-    const corBorda = ativo ? "#3b82f6" : travadoPorOutro ? "rgba(245,158,11,0.45)" : etiquetaImpressa ? "rgba(16,185,129,0.4)" : (T.isLight ? "#e4e4e7" : "#262626");
+    const corBorda = ativo ? T.azul : travadoPorOutro ? "rgba(245,158,11,0.45)" : etiquetaImpressa ? "rgba(16,185,129,0.4)" : (T.isLight ? "#e4e4e7" : "#262626");
     const chip = (txt, cor) => `<span style="display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:500;white-space:nowrap;background:${cor ? cor + "1f" : pkSurf};color:${cor || pkSub};">${txt}</span>`;
     const card = document.createElement("div");
-    card.style.cssText = `display:flex;gap:10px;padding:10px;border-radius:10px;cursor:${clicavel ? "pointer" : "default"};background:${ativo ? (T.isLight ? "rgba(59,130,246,0.06)" : "rgba(59,130,246,0.10)") : (T.isLight ? "#fafafa" : "#101010")};border:1px solid ${corBorda};opacity:${travadoPorOutro ? "0.65" : "1"};transition:border-color .15s,background .15s;`;
+    card.style.cssText = `display:flex;gap:10px;padding:10px;border-radius:10px;cursor:${clicavel ? "pointer" : "default"};background:${ativo ? (T.isLight ? (""+T.azulRgb+",0.06)") : (""+T.azulRgb+",0.10)")) : (T.isLight ? "#fafafa" : "#101010")};border:1px solid ${corBorda};opacity:${travadoPorOutro ? "0.65" : "1"};transition:border-color .15s,background .15s;`;
     if (clicavel && !ativo) {
-      card.onmouseenter = () => { card.style.borderColor = "#3b82f6"; };
+      card.onmouseenter = () => { card.style.borderColor = T.azul; };
       card.onmouseleave = () => { card.style.borderColor = corBorda; };
     }
     card.innerHTML = `
@@ -2953,7 +2956,7 @@ function renderPickingTab(panel, quemSou, modoOperar) {
           ${desde ? chip(desde) : ""}
           ${isPack ? chip(`📦 ${pedido.order_ids.length} pacotes`, "#f59e0b") : ""}
         </div>
-        <div style="font-size:11px;font-weight:500;margin-top:6px;color:${travadoPorOutro ? "#f59e0b" : ativo ? "#3b82f6" : etiquetaImpressa ? "#10b981" : T.text3};">${travadoPorOutro ? `🔒 ${lock.por} separando` : ativo ? "● Separando agora" : etiquetaImpressa ? "✓ Etiqueta impressa" : "Pronto pra separar"}</div>
+        <div style="font-size:11px;font-weight:500;margin-top:6px;color:${travadoPorOutro ? "#f59e0b" : ativo ? T.azul : etiquetaImpressa ? "#10b981" : T.text3};">${travadoPorOutro ? `🔒 ${lock.por} separando` : ativo ? "● Separando agora" : etiquetaImpressa ? "✓ Etiqueta impressa" : "Pronto pra separar"}</div>
         ${etiquetaImpressa && modoOperar ? `<button data-marcar-feito="${pedido.order_id}" style="width:100%;margin-top:8px;padding:6px;border-radius:6px;background:${T.okBg};border:1px solid ${T.okBor};color:#10b981;font:600 11px Inter,sans-serif;cursor:pointer;">Marcar como já feito</button>` : ""}
       </div>
     `;
@@ -3002,11 +3005,11 @@ function renderPickingTab(panel, quemSou, modoOperar) {
             </div>
             <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;">
               <span style="padding:3px 10px;border-radius:999px;font-size:11px;font-weight:500;background:${pkSurf};color:${pkSub};">${qtdP} ${qtdP === 1 ? "item" : "itens"}</span>
-              <span style="padding:3px 10px;border-radius:999px;font-size:11px;font-weight:500;background:rgba(59,130,246,0.12);color:#3b82f6;">Enviar hoje</span>
+              <span style="padding:3px 10px;border-radius:999px;font-size:11px;font-weight:500;background:${T.azulRgb},0.12);color:${T.azul};">Enviar hoje</span>
             </div>
           </div>
         </div>
-        ${modoOperar ? `<button id="picking-btn-comecar" style="width:100%;margin-top:20px;height:48px;border:none;border-radius:10px;background:#3b82f6;color:#fff;font:700 14px Inter,sans-serif;cursor:pointer;">▶ Começar a separar</button>
+        ${modoOperar ? `<button id="picking-btn-comecar" style="width:100%;margin-top:20px;height:48px;border:none;border-radius:10px;background:${T.azul};color:#fff;font:700 14px Inter,sans-serif;cursor:pointer;">▶ Começar a separar</button>
         <div style="font-size:11px;color:${T.text3};text-align:center;margin-top:8px;">Ou clique em qualquer pedido da fila</div>` : ""}
       `;
       pkLigarCopiar(colDetalhe);
@@ -3100,7 +3103,7 @@ function renderPickingTab(panel, quemSou, modoOperar) {
       avisoBling.style.cssText = `display:flex;align-items:center;justify-content:space-between;gap:12px;background:${T.errBg};border:1px solid ${T.errBor};border-radius:8px;padding:10px 14px;margin-bottom:14px;flex-wrap:wrap;`;
       avisoBling.innerHTML = `
         <div style="font-size:11px;color:#f0a060;line-height:1.4;">O Bling está desconectado ou o token expirou — não foi possível buscar EAN/kit desse pedido. Os itens abaixo caíram pra bipagem por SKU, sem conferência automática de kit.</div>
-        <button id="picking-btn-reconectar-bling" style="background:#3b82f6;border:none;border-radius:6px;padding:7px 14px;color:#000;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;flex-shrink:0;">Reconectar Bling</button>
+        <button id="picking-btn-reconectar-bling" style="background:${T.azul};border:none;border-radius:6px;padding:7px 14px;color:#000;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;flex-shrink:0;">Reconectar Bling</button>
       `;
       colDetalhe.appendChild(avisoBling);
     }
@@ -3154,7 +3157,7 @@ function renderPickingTab(panel, quemSou, modoOperar) {
       bipInput.style.cssText = `width:100%;height:54px;padding:0 50px 0 16px;background:${pkSurf};border:2px solid ${T.isLight?"#d0d0d0":"#333"};border-radius:10px;color:${T.text};font-size:16px;font-family:Inter,sans-serif;outline:none;box-sizing:border-box;`;
       bipInput.value = pickingState.bipando;
       bipInput.oninput = (e) => { pickingState.bipando = e.target.value; };
-      bipInput.addEventListener("focus", () => { bipInput.style.borderColor = "#3b82f6"; });
+      bipInput.addEventListener("focus", () => { bipInput.style.borderColor = T.azul; });
       bipInput.addEventListener("blur", () => {
         bipInput.style.borderColor = T.isLight?"#d0d0d0":"#333";
         // Re-foca automaticamente após 80ms, a menos que o pedido tenha sido fechado
@@ -3172,7 +3175,7 @@ function renderPickingTab(panel, quemSou, modoOperar) {
       // Foca imediatamente ao renderizar o campo
       setTimeout(() => { const el = document.getElementById("picking-input-bip"); if (el) el.focus(); }, 50);
       const scanIcon = document.createElement("span");
-      scanIcon.style.cssText = "position:absolute;right:16px;top:50%;transform:translateY(-50%);color:#3b82f6;pointer-events:none;";
+      scanIcon.style.cssText = ("position:absolute;right:16px;top:50%;transform:translateY(-50%);color:"+T.azul+";pointer-events:none;");
       scanIcon.innerHTML = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9V5a2 2 0 0 1 2-2h4M3 15v4a2 2 0 0 0 2 2h4M21 9V5a2 2 0 0 0-2-2h-4M21 15v4a2 2 0 0 1-2 2h-4M7 12h10"/></svg>`;
       scanArea.appendChild(bipInput);
       scanArea.appendChild(scanIcon);
@@ -3312,7 +3315,7 @@ function renderPickingHistorico(panel) {
       `<div style="font-size:11px;color:#666;">${todasEntradas.length} pedido${todasEntradas.length===1?"":"s"}${modosBusca?" encontrado"+( todasEntradas.length===1?"":"s"):""}</div>` +
     `</div>` +
     `<div style="position:relative;flex-shrink:0;">` +
-      `<input id="phd-busca" type="text" placeholder="Número ou cliente..." value="${busca.replace(/"/g,'&quot;')}" style="background:${T.bg3};border:1px solid ${modosBusca?"#3b82f6":T.border};border-radius:8px;padding:6px 28px 6px 10px;color:${T.text};font-size:12px;font-family:Inter,sans-serif;outline:none;width:200px;">` +
+      `<input id="phd-busca" type="text" placeholder="Número ou cliente..." value="${busca.replace(/"/g,'&quot;')}" style="background:${T.bg3};border:1px solid ${modosBusca?T.azul:T.border};border-radius:8px;padding:6px 28px 6px 10px;color:${T.text};font-size:12px;font-family:Inter,sans-serif;outline:none;width:200px;">` +
       (modosBusca ? `<button id="phd-busca-clear" style="position:absolute;right:7px;top:50%;transform:translateY(-50%);background:none;border:none;color:#666;cursor:pointer;font-size:13px;padding:0;line-height:1;">✕</button>` : "") +
     `</div>`;
   wrap.appendChild(hdrTop);
@@ -3330,7 +3333,7 @@ function renderPickingHistorico(panel) {
     : labelDia(off);
   navDias.innerHTML =
     `<button id="phd-prev" style="background:none;border:none;color:${T.text2};cursor:pointer;padding:5px 10px;border-radius:6px;font-size:15px;line-height:1;">‹</button>` +
-    `<div style="font-size:13px;font-weight:600;color:${isHoje?"#3b82f6":T.text};min-width:80px;text-align:center;">${labelNav}</div>` +
+    `<div style="font-size:13px;font-weight:600;color:${isHoje?T.azul:T.text};min-width:80px;text-align:center;">${labelNav}</div>` +
     `<button id="phd-next" style="background:none;border:none;color:${T.text2};cursor:pointer;padding:5px 10px;border-radius:6px;font-size:15px;line-height:1;opacity:${isHoje?"0.3":"1"};" ${isHoje?"disabled":""}>›</button>`;
   navWrap.appendChild(navDias);
 
@@ -3340,7 +3343,7 @@ function renderPickingHistorico(panel) {
   const calBtn = document.createElement("button");
   calBtn.id = "phd-cal-btn";
   const calBtnActive = !!window._pickHistDataManual;
-  calBtn.style.cssText = "padding:5px 12px;border-radius:20px;border:1.5px solid "+(calBtnActive?"#3b82f6":T.border)+";background:"+(calBtnActive?"rgba(59,130,246,0.1)":"none")+";color:"+(calBtnActive?"#3b82f6":T.text2)+";font-size:12px;font-weight:500;cursor:pointer;font-family:Inter,sans-serif;";
+  calBtn.style.cssText = "padding:5px 12px;border-radius:20px;border:1.5px solid "+(calBtnActive?T.azul:T.border)+";background:"+(calBtnActive?(""+T.azulRgb+",0.1)"):"none")+";color:"+(calBtnActive?T.azul:T.text2)+";font-size:12px;font-weight:500;cursor:pointer;font-family:Inter,sans-serif;";
   calBtn.textContent = window._pickHistDataManual
     ? window._pickHistDataManual.toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit",year:"numeric"})
     : "Data";
@@ -3361,8 +3364,8 @@ function renderPickingHistorico(panel) {
   ["todos","matriz","filial"].forEach(f => {
     const btn = document.createElement("button");
     const ativo = window._pickHistContaFiltro === f;
-    const cor = f==="todos" ? "#3b82f6" : f==="matriz" ? "#7c3aed" : "#0891b2";
-    const bgAtivo = f==="todos" ? "#3b82f6" : f==="matriz" ? "rgba(124,58,237,0.15)" : "rgba(8,145,178,0.15)";
+    const cor = f==="todos" ? T.azul : f==="matriz" ? "#7c3aed" : "#0891b2";
+    const bgAtivo = f==="todos" ? T.azul : f==="matriz" ? "rgba(124,58,237,0.15)" : "rgba(8,145,178,0.15)";
     const corAtivo = f==="todos" ? "#fff" : (f==="matriz" ? "#a78bfa" : "#22d3ee");
     btn.style.cssText = "padding:4px 12px;border-radius:20px;border:1.5px solid "+(ativo?cor:T.border)+";background:"+(ativo?bgAtivo:"none")+";color:"+(ativo?corAtivo:T.text2)+";font-size:11px;font-weight:600;cursor:pointer;font-family:Inter,sans-serif;letter-spacing:.03em;";
     btn.textContent = f==="todos" ? "Todas" : f==="matriz" ? "Matriz" : "Filial";
@@ -3544,8 +3547,8 @@ function renderPickingHistorico(panel) {
       const isFuture = thisDate > hoje;
       const isSel = !isFuture && mesmoDia(thisDate.getTime(), selRef);
       const isHojeD = mesmoDia(thisDate.getTime(), hoje);
-      const bg = isSel ? "#3b82f6" : "none";
-      const fg = isSel ? "#fff" : isFuture ? "#333" : isHojeD ? "#3b82f6" : T.text2;
+      const bg = isSel ? T.azul : "none";
+      const fg = isSel ? "#fff" : isFuture ? "#333" : isHojeD ? T.azul : T.text2;
       const fw = (isSel || isHojeD) ? "700" : "400";
       const click = isFuture ? "" : ` data-calday="${y}-${m}-${d}"`;
       grid += `<div${click} style="aspect-ratio:1;display:flex;align-items:center;justify-content:center;border-radius:6px;font-size:11px;cursor:${isFuture?"default":"pointer"};background:${bg};color:${fg};font-weight:${fw};">${d}</div>`;
@@ -3722,9 +3725,9 @@ function renderPickingDiogo(panel) {
     b.style.cssText = `padding:8px 16px;border-radius:8px;font-size:11px;font-weight:600;cursor:pointer;border:1px solid ${T.border};`;
     const key = ["acompanhar", "operar", "historico"][i];
     const isAtivo = modo === key;
-    b.style.background = isAtivo ? "#3b82f6" : T.bg3;
+    b.style.background = isAtivo ? T.azul : T.bg3;
     b.style.color = isAtivo ? "#ffffff" : T.text2;
-    b.style.borderColor = isAtivo ? "#3b82f6" : T.border;
+    b.style.borderColor = isAtivo ? T.azul : T.border;
   });
   opAcompanhar.onclick = () => { window._pickingModoDiogo = "acompanhar"; render(); };
   opOperar.onclick = () => { window._pickingModoDiogo = "operar"; render(); };
@@ -3775,8 +3778,8 @@ function renderClonarTab(container) {
     ${isLoteModo ? `<div style="font-size:11px;color:#8b5cf6;margin-bottom:10px;">⋯ ${idsDetectados.length} anúncios — modo lote</div>` : ""}
     <div style="font-size:11px;color:${T.text3};margin-bottom:8px;">Conta de origem</div>
     <div style="display:flex;gap:8px;margin-bottom:14px;">
-      <button id="clonar-origem-matriz" style="flex:1;padding:9px;border-radius:6px;font-size:11px;font-weight:600;cursor:pointer;border:1px solid ${clonarState.contaOrigem==='matriz'?"#3b82f6":T.border};background:${clonarState.contaOrigem==='matriz'?"#3b82f6":T.bg3};color:${clonarState.contaOrigem==='matriz'?"#fff":T.text2};">Matriz RS</button>
-      <button id="clonar-origem-filial" style="flex:1;padding:9px;border-radius:6px;font-size:11px;font-weight:600;cursor:pointer;border:1px solid ${clonarState.contaOrigem==='filial'?"#3b82f6":T.border};background:${clonarState.contaOrigem==='filial'?"#3b82f6":T.bg3};color:${clonarState.contaOrigem==='filial'?"#fff":T.text2};">Filial SP</button>
+      <button id="clonar-origem-matriz" style="flex:1;padding:9px;border-radius:6px;font-size:11px;font-weight:600;cursor:pointer;border:1px solid ${clonarState.contaOrigem==='matriz'?T.azul:T.border};background:${clonarState.contaOrigem==='matriz'?T.azul:T.bg3};color:${clonarState.contaOrigem==='matriz'?"#fff":T.text2};">Matriz RS</button>
+      <button id="clonar-origem-filial" style="flex:1;padding:9px;border-radius:6px;font-size:11px;font-weight:600;cursor:pointer;border:1px solid ${clonarState.contaOrigem==='filial'?T.azul:T.border};background:${clonarState.contaOrigem==='filial'?T.azul:T.bg3};color:${clonarState.contaOrigem==='filial'?"#fff":T.text2};">Filial SP</button>
     </div>
     <button id="clonar-btn-buscar" ${loteState.rodando?"disabled":""} style="width:100%;padding:10px;border-radius:6px;background:${loteState.rodando?T.border:T.bg3};border:1px solid ${T.border};color:${loteState.rodando?T.text3:T.text};font-size:12px;font-weight:600;cursor:${loteState.rodando?"default":"pointer"};">${
       isLoteModo
@@ -3806,7 +3809,7 @@ function renderClonarTab(container) {
         <div style="display:flex;align-items:center;gap:8px;padding:8px 12px;background:${T.bg3};border-radius:6px;margin-bottom:12px;font-size:11px;">
           <span style="color:${T.text3};">Clonando para</span><span style="color:${T.text};font-weight:600;">${contaDestino}</span>
         </div>
-        <button id="clonar-btn-confirmar" ${item.has_variations?"disabled":""} style="width:100%;padding:11px;border-radius:6px;background:${item.has_variations?T.border:"#3b82f6"};border:none;color:${item.has_variations?T.text3:"#fff"};font-size:12px;font-weight:600;cursor:${item.has_variations?"not-allowed":"pointer"};">${clonarState.clonando?"Clonando...":"Confirmar e clonar anúncio"}</button>
+        <button id="clonar-btn-confirmar" ${item.has_variations?"disabled":""} style="width:100%;padding:11px;border-radius:6px;background:${item.has_variations?T.border:T.azul};border:none;color:${item.has_variations?T.text3:"#fff"};font-size:12px;font-weight:600;cursor:${item.has_variations?"not-allowed":"pointer"};">${clonarState.clonando?"Clonando...":"Confirmar e clonar anúncio"}</button>
       </div>`;
     })() : ""}
     ${clonarState.resultado ? `<div style="background:${T.okBg};border:1px solid ${T.okBor};border-radius:8px;padding:14px;margin-top:12px;text-align:center;"><div style="font-size:13px;font-weight:700;color:${T.okTxt};margin-bottom:8px;">✓ Clonado com sucesso!</div><a href="${clonarState.resultado.permalink||"#"}" target="_blank" style="font-size:11px;color:#5eb3f0;">Ver anúncio clonado ↗</a></div>` : ""}
@@ -3857,7 +3860,7 @@ function renderClonarTab(container) {
     const statusInfo = {
       aguardando: { label: "Na fila", cor: T.text3, icone: "⋯" },
       buscando:   { label: "Buscando...", cor: T.text2, icone: "⏳" },
-      encontrado: { label: "Pronto pra clonar", cor: "#3b82f6", icone: "✓" },
+      encontrado: { label: "Pronto pra clonar", cor: T.azul, icone: "✓" },
       clonando:   { label: "Clonando...", cor: T.text2, icone: "⏳" },
       sucesso:    { label: "Clonado", cor: T.okTxt, icone: "✓" },
       erro:       { label: "Erro", cor: T.errText, icone: "✕" },
@@ -3872,13 +3875,13 @@ function renderClonarTab(container) {
 
     cardDir.innerHTML = `
       <div style="font-size:11px;color:${T.text3};margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid ${T.sep};">${titulo}</div>
-      ${loteState.total>0&&loteState.fase!=="revisao" ? `<div style="height:3px;background:${T.border};border-radius:99px;overflow:hidden;margin-bottom:12px;"><div style="height:3px;background:#3b82f6;width:${(concluidos/loteState.total*100).toFixed(0)}%;transition:width .3s;"></div></div>` : ""}
+      ${loteState.total>0&&loteState.fase!=="revisao" ? `<div style="height:3px;background:${T.border};border-radius:99px;overflow:hidden;margin-bottom:12px;"><div style="height:3px;background:${T.azul};width:${(concluidos/loteState.total*100).toFixed(0)}%;transition:width .3s;"></div></div>` : ""}
       <div style="display:flex;flex-direction:column;gap:8px;">
         ${itens.length===0 ? `<div style="text-align:center;padding:30px 0;color:${T.text3};font-size:12px;">Cole os IDs e clique em Buscar</div>` : itens.map((it,idx) => {
           const s = statusInfo[it.status]||statusInfo.aguardando;
           const podeExpandir = it.status==="encontrado"||it.status==="sucesso";
           const exp = it._expandido||false;
-          return `<div style="background:${T.bg3};border:1px solid ${it.status==="encontrado"?"#3b82f6":it.status==="sucesso"?T.okBor:it.status==="erro"?T.errBor:T.border};border-radius:8px;overflow:hidden;">
+          return `<div style="background:${T.bg3};border:1px solid ${it.status==="encontrado"?T.azul:it.status==="sucesso"?T.okBor:it.status==="erro"?T.errBor:T.border};border-radius:8px;overflow:hidden;">
             <div onclick="window._clonarToggle(${idx})" style="display:flex;align-items:center;gap:10px;padding:10px 12px;cursor:${podeExpandir?"pointer":"default"};">
               ${it.foto?`<img src="${it.foto}" style="width:36px;height:36px;border-radius:5px;object-fit:cover;flex-shrink:0;">`:`<div style="width:36px;height:36px;border-radius:5px;background:${T.border};flex-shrink:0;"></div>`}
               <div style="flex:1;min-width:0;">
@@ -4347,7 +4350,7 @@ function renderDashboard(panel, color) {
     "dash-kpi-sp",
     "Hoje · Filial SP",
     fmtFull(dF.fatHoje),
-    "↑ Em tempo real", "#3b82f618", "#3b82f6", "#3b82f6",
+    "↑ Em tempo real", (""+T.azul+"18"), T.azul, T.azul,
     top5SP, "Mais vendidos hoje · SP"
   ));
   // Card 3: Hoje RS
@@ -4361,7 +4364,7 @@ function renderDashboard(panel, color) {
   // Card 4: Margem de hoje (SP + RS) — mesma conta da aba Vendas: líquido de cada venda − custo no Bling, antes dos impostos.
   // Lê o resumo do dia (/vendas_dia/{conta}/{hoje}, que a VPS mantém); vendas sem líquido ainda ou sem custo ficam de fora.
   {
-    const COR_MARGEM = "#019391";
+    const COR_MARGEM = T.isLight ? T.azul : "#019391";
     // Lucro bruto e margem: dois cards ligados por uma barra "Resultado hoje" (fica no espaço acima da fileira,
     // pra fileira não ficar mais alta só nesse ponto)
     const grupo = document.createElement("div");
@@ -4402,7 +4405,7 @@ function renderDashboard(panel, color) {
     const rows = lista.map((p, i) => `
       <div style="display:flex;align-items:center;justify-content:space-between;padding:7px 0;${i<lista.length-1?`border-bottom:0.5px solid ${T.sep};`:""}">
         <div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1;">
-          <span style="font-size:13px;font-weight:700;color:${i===0?"#3b82f6":T.text2};width:18px;flex-shrink:0;">${i+1}</span>
+          <span style="font-size:13px;font-weight:700;color:${i===0?T.azul:T.text2};width:18px;flex-shrink:0;">${i+1}</span>
           <span style="font-size:11px;color:${T.text};overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${p.sku||"—"}</span>
         </div>
         <div style="text-align:right;flex-shrink:0;margin-left:10px;">
@@ -4847,7 +4850,7 @@ function renderDashboard(panel, color) {
     ? `<div style="border-top:0.5px solid ${T.border};padding-top:8px;margin-top:8px;"><button onclick="if(state.ml_token?.access_token||state.ml_token_filial?.access_token){pergBuscar();}" style="font-size:11px;color:${T.text};background:${T.bg3};border:0.5px solid ${T.border};border-radius:6px;padding:5px 12px;cursor:pointer;">↻ Buscar agora</button></div>`
     : _pergTotalInicial === 0
     ? `<div style="border-top:0.5px solid ${T.border};padding-top:8px;margin-top:8px;font-size:11px;color:#10b981;">✓ Nenhuma pendente</div>`
-    : `<div style="border-top:0.5px solid ${T.border};padding-top:8px;margin-top:8px;max-height:220px;overflow-y:auto;">${(_perg.lista||[]).slice(0,5).map(p=>`<div onclick="window._diogotab='perguntas';render();" style="display:flex;align-items:flex-start;gap:5px;padding:5px 0;cursor:pointer;border-bottom:0.5px solid ${T.sep};" onmouseover="this.style.opacity='0.7'" onmouseout="this.style.opacity='1'"><span style="width:2px;height:12px;background:${(p._conta||"").includes("Filial")?"#10b981":"#3b82f6"};border-radius:2px;flex-shrink:0;margin-top:2px;"></span><div style="min-width:0;"><div style="font-size:11px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${(p.produto||"Anúncio").substring(0,32)}</div><div style="font-size:10px;color:${T.text2};overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${(p.pergunta||"").substring(0,48)||"—"}</div></div></div>`).join("")}<div onclick="window._diogotab='perguntas';render();" style="text-align:center;font-size:10px;color:${T.text2};padding:6px 0;cursor:pointer;">Ver perguntas →</div></div>`;
+    : `<div style="border-top:0.5px solid ${T.border};padding-top:8px;margin-top:8px;max-height:220px;overflow-y:auto;">${(_perg.lista||[]).slice(0,5).map(p=>`<div onclick="window._diogotab='perguntas';render();" style="display:flex;align-items:flex-start;gap:5px;padding:5px 0;cursor:pointer;border-bottom:0.5px solid ${T.sep};" onmouseover="this.style.opacity='0.7'" onmouseout="this.style.opacity='1'"><span style="width:2px;height:12px;background:${(p._conta||"").includes("Filial")?"#10b981":T.azul};border-radius:2px;flex-shrink:0;margin-top:2px;"></span><div style="min-width:0;"><div style="font-size:11px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${(p.produto||"Anúncio").substring(0,32)}</div><div style="font-size:10px;color:${T.text2};overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${(p.pergunta||"").substring(0,48)||"—"}</div></div></div>`).join("")}<div onclick="window._diogotab='perguntas';render();" style="text-align:center;font-size:10px;color:${T.text2};padding:6px 0;cursor:pointer;">Ver perguntas →</div></div>`;
 
   const cTarefas = mkPendExpand("tarefas", corTarefas, "Tarefas", valTarefas, subTarefas, tarefasDrawerInner);
   const cPergInline = mkPendExpand("perguntas", _pergCorInicial, "Perguntas", _pergValInicial, _pergSubInicial, _pergDrawerInicial);
@@ -4913,7 +4916,7 @@ function renderDashboard(panel, color) {
       }
 
       const pct      = ytdData.pct_meta || 0;
-      const acColor  = pct >= 100 ? "#22c55e" : pct >= 65 ? "#3b82f6" : pct >= 40 ? "#f59e0b" : "#ef4444";
+      const acColor  = pct >= 100 ? "#22c55e" : pct >= 65 ? T.azul : pct >= 40 ? "#f59e0b" : "#ef4444";
       const faltaMeta = Math.max(0, ytdData.meta - ytdData.total);
 
       // ── Linha compacta (sempre visível) ──────────────────────────────────
@@ -5045,7 +5048,7 @@ function renderDashboard(panel, color) {
     const itens = (p.itens||[]).length;
     return `<div onclick="window._diogotab='picking';render();" style="display:flex;justify-content:space-between;align-items:center;padding:4px 0;cursor:pointer;" onmouseover="this.style.opacity='0.7'" onmouseout="this.style.opacity='1'">
       <div style="display:flex;align-items:center;gap:5px;">
-        <span style="width:2px;height:12px;background:#3b82f6;border-radius:2px;display:inline-block;"></span>
+        <span style="width:2px;height:12px;background:${T.azul};border-radius:2px;display:inline-block;"></span>
         <span style="font-size:11px;color:${T.text2};">#${p.order_id||p.pack_id||"—"}</span>
       </div>
       <span style="font-size:10px;color:${T.text2};">${itens} item${itens!==1?"s":""}</span>
@@ -5111,7 +5114,7 @@ function renderDashboard(panel, color) {
       const pergListHtml = (_perg.lista || []).slice(0,5).map(p => {
         const produto  = (p.produto || "Anúncio").substring(0,32);
         const pergText = (p.pergunta || "").substring(0,48);
-        const corBadge = (p._conta||"").includes("Filial") ? "#10b981" : "#3b82f6";
+        const corBadge = (p._conta||"").includes("Filial") ? "#10b981" : T.azul;
         return `<div onclick="window._diogotab='perguntas';render();" style="display:flex;align-items:flex-start;gap:5px;padding:5px 0;cursor:pointer;border-bottom:0.5px solid ${T.sep};" onmouseover="this.style.opacity='0.7'" onmouseout="this.style.opacity='1'">
           <span style="width:2px;height:12px;background:${corBadge};border-radius:2px;flex-shrink:0;margin-top:2px;"></span>
           <div style="min-width:0;">
@@ -5487,7 +5490,7 @@ function renderDashboard(panel, color) {
 
   // Eventos fiscais — injetados no card de vencimentos da sidebar
   const hoje2 = new Date(); hoje2.setHours(0,0,0,0);
-  const coresFiscal = {difal:"#f0b400", dare:"#a855f7", ipi:"#3b82f6"};
+  const coresFiscal = {difal:"#f0b400", dare:"#a855f7", ipi:T.azul};
   const visto = new Set();
   const fiscal_agrupado = [];
   FISCAL_EVENTS.map(e => {
@@ -5653,7 +5656,7 @@ function renderDashboard(panel, color) {
 const CAL_CORES = {
   difal: "#f0b400",
   dare:  "#a855f7",
-  ipi:   "#3b82f6",
+  ipi:   T.azul,
   inss:  "#22c55e",
 };
 
@@ -5718,7 +5721,7 @@ function renderCalFiscal() {
           const isHoje = d===hoje.getDate() && mes===hoje.getMonth() && ano===hoje.getFullYear();
           const evs = eventosPorDia[d] || [];
           const cor = evs.length > 0 ? CAL_CORES[evs[0].tipo] : null;
-          return `<div style="height:26px;display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:4px;font-size:11px;cursor:pointer;position:relative;${isHoje?"background:#3b82f6;color:${T.text};font-weight:700;":"color:"+(evs.length?"#ddd":"#888")+";"}">
+          return `<div style="height:26px;display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:4px;font-size:11px;cursor:pointer;position:relative;${isHoje?("background:"+T.azul+";color:${T.text};font-weight:700;"):"color:"+(evs.length?"#ddd":"#888")+";"}">
             ${d}
             ${cor && !isHoje ? `<div style="width:3px;height:3px;border-radius:50%;background:${cor};position:absolute;bottom:2px;"></div>` : ""}
           </div>`;
@@ -7392,7 +7395,7 @@ function renderVendasTab(panel, color) {
   summaryGrid.style.cssText="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:20px;";
   [
     {label:"FATURAMENTO",value:`R$ ${vendasData.summary.totalRevenue.toLocaleString("pt-BR",{minimumFractionDigits:2})}`,color:"#4ade80"},
-    {label:"VENDAS",value:vendasData.summary.totalOrders,color:"#3b82f6"},
+    {label:"VENDAS",value:vendasData.summary.totalOrders,color:T.azul},
     {label:"TICKET MÉDIO",value:`R$ ${vendasData.summary.avgTicket.toLocaleString("pt-BR",{minimumFractionDigits:2})}`,color:"#a78bfa"},
   ].forEach(s=>{
     const card=document.createElement("div");
@@ -7924,7 +7927,7 @@ function renderMLInPanel(panel,color){
           dueBadgeHtml=`<span class="ml-badge" style="background:#a3e63515;color:#a3e635;border:1px solid #a3e63533">até hoje</span>`;
         } else {
           const label=`até ${d.toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"})}`;
-          dueBadgeHtml=`<span class="ml-badge" style="background:#3b82f615;color:#3b82f6;border:1px solid #3b82f633">${label}</span>`;
+          dueBadgeHtml=`<span class="ml-badge" style="background:${T.azul}15;color:${T.azul};border:1px solid ${T.azul}33">${label}</span>`;
         }
       }catch{}
     }
@@ -8251,7 +8254,8 @@ function renderChatModal(memberName, color) {
 // ── Menu em cards (abas com sub-abas: Equipe, Mercado Livre, Gestão, Mais) ──
 // Ícones: Tabler Icons (MIT), embutidos para não depender de rede.
 const MENU_ICO = {"shopping-cart": "<path d=\"M6 19m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0\" /> <path d=\"M17 19m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0\" /> <path d=\"M17 17h-11v-14h-2\" /> <path d=\"M6 5l14 1l-1 7h-13\" />", "report-analytics": "<path d=\"M9 5h-2a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-12a2 2 0 0 0 -2 -2h-2\" /> <path d=\"M9 3m0 2a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v0a2 2 0 0 1 -2 2h-2a2 2 0 0 1 -2 -2z\" /> <path d=\"M9 17v-5\" /> <path d=\"M12 17v-1\" /> <path d=\"M15 17v-3\" />", "chart-bar": '<path d="M3 13a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v6a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z" /> <path d="M15 9a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v10a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z" /> <path d="M9 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v14a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z" /> <path d="M4 20h14" />',"receipt": "<path d=\"M5 21v-16a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v16l-3 -2l-2 2l-2 -2l-2 2l-2 -2l-3 2m4 -14h6m-6 4h6m-2 4h2\" />", "wallet": "<path d=\"M17 8v-3a1 1 0 0 0 -1 -1h-10a2 2 0 0 0 0 4h12a1 1 0 0 1 1 1v3m0 4v3a1 1 0 0 1 -1 1h-12a2 2 0 0 1 -2 -2v-12\" /> <path d=\"M20 12v4h-4a2 2 0 0 1 0 -4h4\" />", "percentage": "<path d=\"M17 17m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0\" /> <path d=\"M7 7m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0\" /> <path d=\"M6 18l12 -12\" />", "packages": "<path d=\"M7 16.5l-5 -3l5 -3l5 3v5.5l-5 3z\" /> <path d=\"M2 13.5v5.5l5 3\" /> <path d=\"M7 16.545l5 -3.03\" /> <path d=\"M17 16.5l-5 -3l5 -3l5 3v5.5l-5 3z\" /> <path d=\"M12 19l5 3\" /> <path d=\"M17 16.5l5 -3\" /> <path d=\"M12 13.5v-5.5l-5 -3l5 -3l5 3v5.5\" /> <path d=\"M7 5.03v5.455\" /> <path d=\"M12 8l5 -3\" />", "box": "<path d=\"M12 3l8 4.5l0 9l-8 4.5l-8 -4.5l0 -9l8 -4.5\" /> <path d=\"M12 12l8 -4.5\" /> <path d=\"M12 12l0 9\" /> <path d=\"M12 12l-8 -4.5\" />", "stack-2": "<path d=\"M12 4l-8 4l8 4l8 -4l-8 -4\" /> <path d=\"M4 12l8 4l8 -4\" /> <path d=\"M4 16l8 4l8 -4\" />", "adjustments-horizontal": "<path d=\"M14 6m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0\" /> <path d=\"M4 6l8 0\" /> <path d=\"M16 6l4 0\" /> <path d=\"M8 12m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0\" /> <path d=\"M4 12l2 0\" /> <path d=\"M10 12l10 0\" /> <path d=\"M17 18m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0\" /> <path d=\"M4 18l11 0\" /> <path d=\"M19 18l1 0\" />", "message-question": "<path d=\"M8 9h8\" /> <path d=\"M8 13h6\" /> <path d=\"M14 18h-1l-5 3v-3h-2a3 3 0 0 1 -3 -3v-8a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v4.5\" /> <path d=\"M19 22v.01\" /> <path d=\"M19 19a2.003 2.003 0 0 0 .914 -3.782a1.98 1.98 0 0 0 -2.414 .483\" />", "alert-triangle": "<path d=\"M12 9v4\" /> <path d=\"M10.363 3.591l-8.106 13.534a1.914 1.914 0 0 0 1.636 2.871h16.214a1.914 1.914 0 0 0 1.636 -2.87l-8.106 -13.536a1.914 1.914 0 0 0 -3.274 0z\" /> <path d=\"M12 16h.01\" />", "circle-x": "<path d=\"M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0\" /> <path d=\"M10 10l4 4m0 -4l-4 4\" />", "mood-smile": "<path d=\"M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0\" /> <path d=\"M9 10l.01 0\" /> <path d=\"M15 10l.01 0\" /> <path d=\"M9.5 15a3.5 3.5 0 0 0 5 0\" />", "discount": "<path d=\"M9 15l6 -6\" /> <circle cx=\"9.5\" cy=\"9.5\" r=\".5\" fill=\"currentColor\" /> <circle cx=\"14.5\" cy=\"14.5\" r=\".5\" fill=\"currentColor\" /> <path d=\"M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0\" />", "copy": "<path d=\"M7 7m0 2.667a2.667 2.667 0 0 1 2.667 -2.667h8.666a2.667 2.667 0 0 1 2.667 2.667v8.666a2.667 2.667 0 0 1 -2.667 2.667h-8.666a2.667 2.667 0 0 1 -2.667 -2.667z\" /> <path d=\"M4.012 16.737a2.005 2.005 0 0 1 -1.012 -1.737v-10c0 -1.1 .9 -2 2 -2h10c.75 0 1.158 .385 1.5 1\" />", "checks": "<path d=\"M7 12l5 5l10 -10\" /> <path d=\"M2 12l5 5m5 -5l5 -5\" />", "messages": "<path d=\"M21 14l-3 -3h-7a1 1 0 0 1 -1 -1v-6a1 1 0 0 1 1 -1h9a1 1 0 0 1 1 1v10\" /> <path d=\"M14 15v2a1 1 0 0 1 -1 1h-7l-3 3v-10a1 1 0 0 1 1 -1h2\" />", "file-invoice": "<path d=\"M14 3v4a1 1 0 0 0 1 1h4\" /> <path d=\"M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2z\" /> <path d=\"M9 7l1 0\" /> <path d=\"M9 13l6 0\" /> <path d=\"M13 17l2 0\" />", "truck-delivery": "<path d=\"M7 17m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0\" /> <path d=\"M17 17m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0\" /> <path d=\"M5 17h-2v-4m-1 -8h11v12m-4 0h6m4 0h2v-6h-8m0 -5h5l3 5\" /> <path d=\"M3 9l4 0\" />", "file-import": "<path d=\"M14 3v4a1 1 0 0 0 1 1h4\" /> <path d=\"M5 13v-8a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2h-5.5m-9.5 -2h7m-3 -3l3 3l-3 3\" />", "credit-card": "<path d=\"M3 5m0 3a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v8a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3z\" /> <path d=\"M3 10l18 0\" /> <path d=\"M7 15l.01 0\" /> <path d=\"M11 15l2 0\" />", "report-money": "<path d=\"M9 5h-2a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-12a2 2 0 0 0 -2 -2h-2\" /> <path d=\"M9 3m0 2a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v0a2 2 0 0 1 -2 2h-2a2 2 0 0 1 -2 -2z\" /> <path d=\"M14 11h-2.5a1.5 1.5 0 0 0 0 3h1a1.5 1.5 0 0 1 0 3h-2.5\" /> <path d=\"M12 17v1m0 -8v1\" />", "scale": "<path d=\"M7 20l10 0\" /> <path d=\"M6 6l6 -1l6 1\" /> <path d=\"M12 3l0 17\" /> <path d=\"M9 12l-3 -6l-3 6a3 3 0 0 0 6 0\" /> <path d=\"M21 12l-3 -6l-3 6a3 3 0 0 0 6 0\" />", "mail": "<path d=\"M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10z\" /> <path d=\"M3 7l9 6l9 -6\" />", "settings": "<path d=\"M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065z\" /> <path d=\"M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0\" />", "bulb": "<path d=\"M3 12h1m8 -9v1m8 8h1m-15.4 -6.4l.7 .7m12.1 -.7l-.7 .7\" /> <path d=\"M9 16a5 5 0 1 1 6 0a3.5 3.5 0 0 0 -1 3a2 2 0 0 1 -4 0a3.5 3.5 0 0 0 -1 -3\" /> <path d=\"M9.7 17l4.6 0\" />", "layout-grid": "<path d=\"M4 4m0 1a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z\" /> <path d=\"M14 4m0 1a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z\" /> <path d=\"M4 14m0 1a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z\" /> <path d=\"M14 14m0 1a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z\" />"};
-const MENU_GRUPO_COR = { "FINANCEIRO": "#14b8a6", "OPERAÇÃO": "#3b82f6", "ATENDIMENTO": "#f97316", "ANÚNCIOS": "#8b5cf6", "FISCAL": "#3b82f6", "EQUIPE": "#22c55e", "GERAL": "#94a3b8", "OUTROS": "#94a3b8" };
+const MENU_GRUPO_COR_ESC = { "FINANCEIRO": "#14b8a6", "OPERAÇÃO": T.azul, "ATENDIMENTO": "#f97316", "ANÚNCIOS": "#8b5cf6", "FISCAL": T.azul, "EQUIPE": "#22c55e", "GERAL": "#94a3b8", "OUTROS": "#94a3b8" };
+const MENU_GRUPO_COR = new Proxy(MENU_GRUPO_COR_ESC, { get: (o, k) => (T.isLight && typeof k === "string" ? T.azul : o[k]) });
 const MENU_INFO = {
   "vendas": ["receipt", "FINANCEIRO"], "anuncios": ["chart-bar", "FINANCEIRO"], "saldo-mp": ["wallet", "FINANCEIRO"], "conf-icms": ["percentage", "FINANCEIRO"],
   "estoque": ["packages", "OPERAÇÃO"], "picking": ["box", "OPERAÇÃO"], "kits-full": ["stack-2", "OPERAÇÃO"], "produtos": ["layout-grid", "OPERAÇÃO"], "ajuste-filial": ["adjustments-horizontal", "OPERAÇÃO"],
@@ -8273,8 +8277,8 @@ function menuCss() {
     .mc-g:first-child{margin-top:0}
     .mc-r{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:8px}
     .mc-c{display:flex;flex-direction:column;align-items:flex-start;gap:9px;padding:12px;border-radius:11px;border:0.5px solid var(--border2);background:var(--bg3);cursor:pointer;text-align:left;font:500 13px Inter,sans-serif;color:var(--text);line-height:1.3;transition:border-color .12s,background .12s}
-    .mc-c:hover{border-color:#3b82f688}
-    .mc-c.on{border-color:#3b82f6;background:#3b82f61a}
+    .mc-c:hover{border-color:${T.azul}88}
+    .mc-c.on{border-color:${T.azul};background:${T.azul}1a}
     .mc-i{width:32px;height:32px;border-radius:9px;display:flex;align-items:center;justify-content:center}
     #m-sheet .m-sheet-box .mc-painel{background:none;border:none;box-shadow:none;padding:2px 4px 6px}
     #m-sheet .m-sheet-box .mc-r{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
@@ -8612,7 +8616,7 @@ function render(){
             const isActive = group.tab === currentTab || group.subs.some(s => s.tab === currentTab);
 
             const btn = document.createElement("button");
-            btn.style.cssText = `background:${isActive?"#3b82f6":(T.isLight?"#e0e0e0":"#1a1a1a")};border:0.5px solid ${isActive?"transparent":(T.isLight?"#cccccc":"#242424")};border-radius:99px;color:${isActive?"#fff":(T.isLight?"#444":"#888")};font-size:11px;font-weight:600;letter-spacing:0.5px;padding:7px 16px;cursor:pointer;font-family:inherit;transition:all .15s;white-space:nowrap;flex-shrink:0;`;
+            btn.style.cssText = `background:${isActive?T.azul:(T.isLight?"#ffffff":"#1a1a1a")};border:${T.isLight?"1px":"0.5px"} solid ${isActive?(T.isLight?T.azul:"transparent"):(T.isLight?"#cfd5db":"#242424")};border-radius:99px;color:${isActive?"#fff":(T.isLight?"#000":"#888")};font-size:11px;font-weight:600;letter-spacing:0.5px;padding:7px 16px;cursor:pointer;font-family:inherit;transition:all .15s;white-space:nowrap;flex-shrink:0;`;
             btn.textContent = group.label;
 
             if(group.tab) {
@@ -8973,7 +8977,7 @@ function render(){
               recGrid.style.cssText="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;";
               // Cards de alerta fiscal — piscam em azul
               fiscalAlerts.forEach(e => {
-                const cor = "#3b82f6";
+                const cor = T.azul;
                 const card = document.createElement("div");
                 card.style.cssText = `background:var(--bg3);border:0.5px solid ${cor}33;border-top:2px solid ${cor};border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;box-sizing:border-box;--c:${cor};animation:cardFlash 1.2s ease-in-out infinite;`;
                 const title = document.createElement("div");
@@ -8993,23 +8997,23 @@ function render(){
 
               recTasks.forEach(task=>{
                 const card=document.createElement("div");
-                card.style.cssText=`background:var(--bg3);border:0.5px solid #3b82f633;border-top:2px solid #3b82f6;border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;box-sizing:border-box;`;
+                card.style.cssText=`background:var(--bg3);border:0.5px solid ${T.azul}33;border-top:2px solid ${T.azul};border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;box-sizing:border-box;`;
                 const chk=document.createElement("button");
-                chk.style.cssText=`width:15px;height:15px;border-radius:3px;border:1.5px solid #3b82f6;background:${task.done?"#3b82f6":"none"};flex-shrink:0;cursor:pointer;display:flex;align-items:center;justify-content:center;color:#000;font-size:11px;font-weight:700;`;
+                chk.style.cssText=`width:15px;height:15px;border-radius:3px;border:1.5px solid ${T.azul};background:${task.done?T.azul:"none"};flex-shrink:0;cursor:pointer;display:flex;align-items:center;justify-content:center;color:#000;font-size:11px;font-weight:700;`;
                 chk.textContent=task.done?"✓":"";
                 chk.addEventListener("click",()=>toggleTask(task.id,task.done,task.progress,true));
                 const tt=document.createElement("div");
                 tt.style.cssText=`font-size:11px;font-weight:500;color:${task.done?"var(--text3)":"var(--text)"};line-height:1.4;text-decoration:${task.done?"line-through":"none"};`;
                 tt.textContent=task.text;
                 const badge=document.createElement("span");
-                badge.style.cssText="font-size:11px;font-weight:700;letter-spacing:.8px;padding:2px 6px;border-radius:4px;background:#3b82f622;color:#3b82f6;width:fit-content;";
+                badge.style.cssText=("font-size:11px;font-weight:700;letter-spacing:.8px;padding:2px 6px;border-radius:4px;background:"+T.azul+"22;color:"+T.azul+";width:fit-content;");
                 badge.textContent="RECORRENTE";
                 card.appendChild(chk);card.appendChild(tt);card.appendChild(badge);
                 if(task.done){
                   const btnWrap=document.createElement("div");btnWrap.style.cssText="display:flex;gap:4px;margin-top:2px;";
-                  const reopen=document.createElement("button");reopen.style.cssText="background:none;border:1px solid #3b82f644;border-radius:3px;color:#3b82f677;font-size:8px;letter-spacing:1px;padding:2px 7px;cursor:pointer;font-family:inherit;";reopen.textContent="Reabrir";
+                  const reopen=document.createElement("button");reopen.style.cssText=("background:none;border:1px solid "+T.azul+"44;border-radius:3px;color:"+T.azul+"77;font-size:8px;letter-spacing:1px;padding:2px 7px;cursor:pointer;font-family:inherit;");reopen.textContent="Reabrir";
                   reopen.addEventListener("click",(e)=>{e.stopPropagation();update(ref(db,`/tasks/${task.id}`),{done:false,progress:false});});
-                  const okBtn=document.createElement("button");okBtn.style.cssText="background:#3b82f6;border:none;border-radius:3px;color:#000;font-size:8px;font-weight:700;letter-spacing:1px;padding:2px 7px;cursor:pointer;font-family:inherit;";okBtn.textContent="OK";
+                  const okBtn=document.createElement("button");okBtn.style.cssText=("background:"+T.azul+";border:none;border-radius:3px;color:#000;font-size:8px;font-weight:700;letter-spacing:1px;padding:2px 7px;cursor:pointer;font-family:inherit;");okBtn.textContent="OK";
                   okBtn.addEventListener("click",(e)=>{e.stopPropagation();remove(ref(db,`/tasks/${task.id}`));});
                   btnWrap.appendChild(reopen);btnWrap.appendChild(okBtn);card.appendChild(btnWrap);
                 }
@@ -10324,7 +10328,7 @@ function renderFilialSP(panel, color) {
 
   [
     { label:"VALOR EM ESTOQUE", value: estoqueBlingData ? `R$ ${totalValor.toLocaleString("pt-BR",{minimumFractionDigits:2})}` : "—", color:"#34c759", sub: skusSemCusto > 0 ? `${skusSemCusto} SKUs sem custo` : "todos com custo" },
-    { label:"UNIDADES APTAS", value: totalAptas.toLocaleString("pt-BR"), color:"#3b82f6", sub:`${rows.length} SKUs` },
+    { label:"UNIDADES APTAS", value: totalAptas.toLocaleString("pt-BR"), color:T.azul, sub:`${rows.length} SKUs` },
     { label:"EM TRANSFERÊNCIA", value: totalTransf.toLocaleString("pt-BR"), color:T.cAmarelo, sub:"entre centros do Full" },
     { label:"TOTAL NO FULL", value: (totalAptas+totalTransf).toLocaleString("pt-BR"), color:"#8b5cf6", sub:"aptas + transferência" },
   ].forEach(s => {
@@ -10384,7 +10388,7 @@ function renderFilialSP(panel, color) {
   if (window._estoqueSubTab !== "saude") {
     // ── Tabela estoque: quanto tempo dura, quanto repor, o que está parado ──
     const DIAS_REPOR = 45, DIAS_ALERTA = 15;
-    const COR_EST = { acabando: T.cVermelho, subir: "#3b82f6", saudavel: "#34c759", medio: T.cAmarelo, lento: T.cLaranja, parado: "#7a7a7a" };
+    const COR_EST = { acabando: T.cVermelho, subir: T.azul, saudavel: "#34c759", medio: T.cAmarelo, lento: T.cLaranja, parado: "#7a7a7a" };
     const NOME_EST = { acabando: "Acabando", subir: "Subir preço", saudavel: "Saudável", medio: "Médio", lento: "Lento", parado: "Parado" };
     const linhasE = enriched.map(r => {
       const v30 = r.vendas30 || 0, porDia = v30 / 30;
@@ -10410,7 +10414,7 @@ function renderFilialSP(panel, color) {
     [
       { l: "Repor agora", v: `${nRepor} ${nRepor === 1 ? "SKU" : "SKUs"}`, s: `acabam em menos de ${DIAS_ALERTA} dias`, c: T.cVermelho, f: "acabando" },
       { l: "Capital parado", v: estoqueBlingData ? fmtR0(capParado) : "—", s: `Parado + Lento · ${parados.length} ${parados.length === 1 ? "SKU" : "SKUs"}`, c: T.cLaranja, f: "parados" },
-      { l: "Cobertura média", v: `${Math.round(cobMedia)} dias`, s: "ponderada pelo valor em estoque", c: "#3b82f6" },
+      { l: "Cobertura média", v: `${Math.round(cobMedia)} dias`, s: "ponderada pelo valor em estoque", c: T.azul },
       { l: "Saem em 30 dias", v: `${saem30.toLocaleString("pt-BR")} un`, s: "pelo ritmo de venda atual", c: "#34c759" },
     ].forEach(k => {
       const c = document.createElement("div");
@@ -10572,7 +10576,7 @@ function renderMatrizRS(panel, color) {
   resumo.style.cssText = "display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px;";
   [
     { label:"VALOR EM ESTOQUE", value:`R$ ${totalValor.toLocaleString("pt-BR",{minimumFractionDigits:2})}`, color:"#10b981", sub:`${matrizRows.length} SKUs` },
-    { label:"UNIDADES", value: totalQty.toLocaleString("pt-BR"), color:"#3b82f6", sub:"peças" },
+    { label:"UNIDADES", value: totalQty.toLocaleString("pt-BR"), color:T.azul, sub:"peças" },
     { label:"CUSTO MÉDIO/UN", value:`R$ ${custoMedio.toLocaleString("pt-BR",{minimumFractionDigits:2})}`, color:"#7F77DD", sub:"ponderado" },
   ].forEach(s => {
     const card = document.createElement("div");
@@ -10866,7 +10870,7 @@ function renderSaudeChart(panel, enriched) {
         info.style.cssText = "margin-bottom:10px;";
         if(pc.priceBefore!=null && pc.priceAfter!=null){
           const subiu = Number(pc.priceAfter) > Number(pc.priceBefore);
-          const precoColor = subiu ? "#22c55e" : "#3b82f6";
+          const precoColor = subiu ? "#22c55e" : T.azul;
           const diff = Number(pc.priceAfter) - Number(pc.priceBefore);
           const diffPct = ((diff / Number(pc.priceBefore)) * 100).toFixed(1);
           const vendasAntes = pc.vendas30AtChange || 0;
@@ -11570,7 +11574,7 @@ function renderConfig(panel, color) {
           <div style="min-width:150px;"><div style="${lbl}">Ajuste da página</div>
             <select id="ps-sel-ajuste" style="width:100%;background:var(--bg2);border:1px solid var(--border,#333);color:var(--text);font:12px Inter,sans-serif;padding:8px;border-radius:7px;">
               <option value="fit">Ajustar à página</option><option value="noscale">Tamanho real</option><option value="shrink">Só reduzir</option></select></div>
-          <button id="ps-salvar" style="${btn}background:#3b82f6;border-color:#3b82f6;color:#fff;">Salvar</button>
+          <button id="ps-salvar" style="${btn}background:${T.azul};border-color:${T.azul};color:#fff;">Salvar</button>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <button data-acao="test" style="${btn}">🖨 Imprimir teste</button>
@@ -11976,7 +11980,7 @@ function abrirModalComparacaoKits({ apiComposicoes, apiTotal, planilhaComposicoe
   const pillDefs = [
     { key:"ok",   label:"iguais",          cor:"#10b981", bg:"rgba(16,185,129,.12)", border:"rgba(16,185,129,.25)" },
     { key:"diff", label:"diferentes",      cor:"#ef4444", bg:"rgba(239,68,68,.12)",  border:"rgba(239,68,68,.25)"  },
-    { key:"new",  label:"novos da API",    cor:"#3b82f6", bg:"rgba(59,130,246,.12)", border:"rgba(59,130,246,.25)" },
+    { key:"new",  label:"novos da API",    cor:T.azul, bg:(""+T.azulRgb+",.12)"), border:(""+T.azulRgb+",.25)") },
     { key:"only", label:"só na planilha",  cor:"#f59e0b", bg:"rgba(245,158,11,.12)", border:"rgba(245,158,11,.25)" },
   ];
   const filtroAtivo = new Set(["ok","diff","new","only"]);
@@ -12018,7 +12022,7 @@ function abrirModalComparacaoKits({ apiComposicoes, apiTotal, planilhaComposicoe
     const cores = {
       ok:      ["#10b981","rgba(16,185,129,.12)","rgba(16,185,129,.25)"],
       diff:    ["#ef4444","rgba(239,68,68,.12)","rgba(239,68,68,.25)"],
-      new:     ["#3b82f6","rgba(59,130,246,.12)","rgba(59,130,246,.25)"],
+      new:     [T.azul,(""+T.azulRgb+",.12)"),(""+T.azulRgb+",.25)")],
       neutral: ["var(--text2)","var(--bg3)","var(--border)"],
     };
     const [c,bg,bd] = cores[cls]||cores.neutral;
@@ -12070,7 +12074,7 @@ function abrirModalComparacaoKits({ apiComposicoes, apiTotal, planilhaComposicoe
       if (!filtroAtivo.has(r.status)) continue;
       algum = true;
 
-      const corStatus = {ok:"#10b981",diff:"#ef4444",new:"#3b82f6",only:"#f59e0b"}[r.status];
+      const corStatus = {ok:"#10b981",diff:"#ef4444",new:T.azul,only:"#f59e0b"}[r.status];
       const badgeLabel = {ok:"✓ Igual",diff:"✕ Diferente",new:"★ Novo",only:"⚠ Só planilha"}[r.status];
 
       const wrap = document.createElement("div");
@@ -12149,7 +12153,7 @@ function abrirModalComparacaoKits({ apiComposicoes, apiTotal, planilhaComposicoe
         r.cmp.diffs.forEach(d => {
           const tr = document.createElement("tr");
           tr.style.borderTop = "1px solid var(--border)";
-          const sitLabels = {added:"<span style='font-size:10px;font-weight:600;padding:1px 6px;border-radius:4px;background:rgba(59,130,246,.15);color:#3b82f6;border:1px solid rgba(59,130,246,.3);'>componente novo</span>", removed:"<span style='font-size:10px;font-weight:600;padding:1px 6px;border-radius:4px;background:rgba(239,68,68,.15);color:#ef4444;border:1px solid rgba(239,68,68,.3);'>removido</span>", qtd:"<span style='font-size:10px;font-weight:600;padding:1px 6px;border-radius:4px;background:rgba(245,158,11,.15);color:#f59e0b;border:1px solid rgba(245,158,11,.3);'>qtd diferente</span>"};
+          const sitLabels = {added:(("<span style='font-size:10px;font-weight:600;padding:1px 6px;border-radius:4px;background:"+T.azulRgb+",.15);color:")+T.azul+(";border:1px solid "+T.azulRgb+",.3);'>componente novo</span>")), removed:"<span style='font-size:10px;font-weight:600;padding:1px 6px;border-radius:4px;background:rgba(239,68,68,.15);color:#ef4444;border:1px solid rgba(239,68,68,.3);'>removido</span>", qtd:"<span style='font-size:10px;font-weight:600;padding:1px 6px;border-radius:4px;background:rgba(245,158,11,.15);color:#f59e0b;border:1px solid rgba(245,158,11,.3);'>qtd diferente</span>"};
           tr.innerHTML = `<td style="padding:4px 8px 4px 0;font-family:Inter,sans-serif;color:var(--text2);">${d.sku}</td><td style="padding:4px 8px 4px 0;font-family:Inter,sans-serif;color:var(--text2);">${d.qtdP!=null?"×"+d.qtdP:"—"}</td><td style="padding:4px 8px 4px 0;font-family:Inter,sans-serif;color:#f59e0b;">${d.qtdA!=null?"×"+d.qtdA:"—"}</td><td style="padding:4px 0;">${sitLabels[d.tipo]||""}</td>`;
           tbl.appendChild(tr);
         });
@@ -12170,7 +12174,7 @@ function abrirModalComparacaoKits({ apiComposicoes, apiTotal, planilhaComposicoe
   // Footer
   const resumo = document.createElement("div");
   resumo.style.cssText = "font-size:11px;color:var(--text3);";
-  resumo.innerHTML = `API: <strong style="color:var(--text1);">${apiTotal}</strong> kits &nbsp;·&nbsp; ${ct.diff>0?`<span style="color:#ef4444;">${ct.diff} divergências</span>`:""} ${ct.new>0?`<span style="color:#3b82f6;">&nbsp;${ct.new} novos</span>`:""} ${ct.only>0?`<span style="color:#f59e0b;">&nbsp;${ct.only} só na planilha</span>`:""}`;
+  resumo.innerHTML = `API: <strong style="color:var(--text1);">${apiTotal}</strong> kits &nbsp;·&nbsp; ${ct.diff>0?`<span style="color:#ef4444;">${ct.diff} divergências</span>`:""} ${ct.new>0?`<span style="color:${T.azul};">&nbsp;${ct.new} novos</span>`:""} ${ct.only>0?`<span style="color:#f59e0b;">&nbsp;${ct.only} só na planilha</span>`:""}`;
   mFoot.appendChild(resumo);
 
   const btns = document.createElement("div");
@@ -12252,7 +12256,7 @@ async function processarPlanilhaKits(file, statusEl, color) {
 
     let msg = `<span style="color:#10b981;">✓ ${total} kits importados</span>`;
     if(novos.length) msg += ` <span style="color:#f0b400;">· ${novos.length} novo(s): ${novos.join(", ")}</span>`;
-    if(alterados.length) msg += ` <span style="color:#3b82f6;">· ${alterados.length} alterado(s)</span>`;
+    if(alterados.length) msg += ` <span style="color:${T.azul};">· ${alterados.length} alterado(s)</span>`;
     statusEl.innerHTML = msg;
 
     const p = document.querySelector("#diogo-panel");
@@ -12548,17 +12552,17 @@ function checkBlingModal() {
   modalOverlay.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.55);z-index:9999;display:flex;align-items:center;justify-content:center;";
 
   const modalBox = document.createElement("div");
-  modalBox.style.cssText = "background:var(--bg2);border:0.5px solid #3b82f655;border-radius:14px;padding:20px 24px;width:320px;max-width:90vw;";
+  modalBox.style.cssText = ("background:var(--bg2);border:0.5px solid "+T.azul+"55;border-radius:14px;padding:20px 24px;width:320px;max-width:90vw;");
 
   modalBox.innerHTML = `
     <div style="font-size:13px;font-weight:600;color:var(--text);margin-bottom:4px;display:flex;align-items:center;gap:8px;">
-      <span style="color:#3b82f6;font-size:16px;">⚠</span> Token do Bling expirado
+      <span style="color:${T.azul};font-size:16px;">⚠</span> Token do Bling expirado
     </div>
     <div style="font-size:11px;color:var(--text3);margin-bottom:16px;line-height:1.6;">
       O token do Bling expira a cada 1 hora e precisa ser renovado manualmente. Clique em reconectar para gerar um novo token — leva menos de 1 minuto.
     </div>
     <div style="display:flex;gap:8px;">
-      <button id="bling-modal-reconectar" style="flex:1;background:#3b82f6;border:none;border-radius:7px;color:#000;font-size:11px;font-weight:700;letter-spacing:1px;padding:9px;cursor:pointer;font-family:inherit;">RECONECTAR BLING</button>
+      <button id="bling-modal-reconectar" style="flex:1;background:${T.azul};border:none;border-radius:7px;color:#000;font-size:11px;font-weight:700;letter-spacing:1px;padding:9px;cursor:pointer;font-family:inherit;">RECONECTAR BLING</button>
       <button id="bling-modal-fechar" style="background:none;border:0.5px solid var(--border2);border-radius:7px;color:var(--text3);font-size:11px;padding:9px 14px;cursor:pointer;font-family:inherit;">Depois</button>
     </div>
   `;
@@ -13380,7 +13384,7 @@ function renderAjusteFilial(container, color) {
     const btn = document.createElement("button");
     const podeCalcular = estoqueRows.length > 0 && totalVendidoKits > 0;
     btn.textContent = podeCalcular ? `🔍 Calcular saídas (${totalVendidoKits} kits vendidos)` : "🔍 Calcular saídas no Bling";
-    btn.style.cssText = `padding:12px 24px;background:${podeCalcular?"#e8432d":"#3b82f6"};border:none;border-radius:8px;color:#fff;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;`;
+    btn.style.cssText = `padding:12px 24px;background:${podeCalcular?"#e8432d":T.azul};border:none;border-radius:8px;color:#fff;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;`;
     btn.addEventListener("click", fetchAjusteFilial);
     actRow.appendChild(btn);
     container.appendChild(actRow);
@@ -13401,7 +13405,7 @@ function renderAjusteFilial(container, color) {
   [
     { label:"COMPONENTES A DAR SAÍDA", value: componentes.length+" SKUs",                       cor:"#e8432d" },
     { label:"TOTAL UNIDADES SAÍDA",    value: totalSaidaComponentes.toLocaleString("pt-BR")+" un", cor:"#f0b400" },
-    { label:"KITS VENDIDOS",           value: kitsComVenda+" de "+(kitsVendidos||[]).length,     cor:"#3b82f6" },
+    { label:"KITS VENDIDOS",           value: kitsComVenda+" de "+(kitsVendidos||[]).length,     cor:T.azul },
   ].forEach(s => {
     const c = document.createElement("div");
     c.style.cssText = `background:${T.card};border:0.5px solid ${T.border};border-top:3px solid ${s.cor};border-radius:10px;padding:14px 16px;`;
@@ -13416,7 +13420,7 @@ function renderAjusteFilial(container, color) {
 
   const copyBtn = document.createElement("button");
   copyBtn.textContent = "📋 Copiar saídas (SKU + qtd)";
-  copyBtn.style.cssText = "padding:8px 16px;background:#3b82f6;border:none;border-radius:6px;color:#fff;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;";
+  copyBtn.style.cssText = ("padding:8px 16px;background:"+T.azul+";border:none;border-radius:6px;color:#fff;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;");
   copyBtn.addEventListener("click", () => {
     const txt = componentes.map(c => `${c.sku}\t${c.qtdTotal}`).join("\n");
     navigator.clipboard.writeText(txt).then(() => {
@@ -15523,7 +15527,7 @@ function renderKitsFull(container, color) {
   html += `<div style="background:${bg};border:1px solid ${bdr};border-radius:10px;padding:14px;margin:${erro?"12px":"0"} 0 14px;">
     <div style="font-size:11px;font-weight:700;color:${txt2};margin-bottom:6px;">Kits para enviar <span style="font-weight:400;color:${txt3};">— um por linha. Com quantidade, o estoque é reservado primeiro. Sem quantidade, monta o máximo com o que sobrar.</span></div>
     <textarea id="kf-entrada" rows="6" placeholder="WINDX-KIT10-PRETO 50&#10;ZOLOE-KIT7-PRETO&#10;COSMIQ-REV-PRETO 100" style="width:100%;box-sizing:border-box;background:${bg2};border:1px solid ${bdr};border-radius:6px;padding:10px 12px;color:${txt};font:12px/1.5 Inter,sans-serif;outline:none;resize:vertical;">${esc(kitsFullState.entrada)}</textarea>
-    <button onclick="kitsFullMontar()" ${carregando?"disabled":""} style="margin-top:8px;width:100%;padding:10px;border-radius:6px;background:#3b82f6;border:none;color:#fff;font:700 12px Inter,sans-serif;cursor:pointer;">${carregando ? (kitsFullState.progresso || "Buscando no Bling...") : "Montar envio"}</button>
+    <button onclick="kitsFullMontar()" ${carregando?"disabled":""} style="margin-top:8px;width:100%;padding:10px;border-radius:6px;background:${T.azul};border:none;color:#fff;font:700 12px Inter,sans-serif;cursor:pointer;">${carregando ? (kitsFullState.progresso || "Buscando no Bling...") : "Montar envio"}</button>
   </div>`;
 
   // ── Plano ──
@@ -15546,7 +15550,7 @@ function renderKitsFull(container, color) {
           <input type="text" inputmode="numeric" pattern="[0-9]*" oninput="this.value=this.value.replace(/\D/g,'')" value="${p.alvo === Infinity ? "" : p.alvo}" placeholder="máx"
             onchange="kitsFullSetQtd('${esc(p.kit.sku)}', this.value)" onkeydown="if(event.key==='Enter')this.blur()"
             title="Digite a quantidade que você quer deste kit. Vazio = máximo com o que sobrar."
-            style="width:100%;box-sizing:border-box;text-align:right;background:${bg2};border:1px solid ${p.alvo === Infinity ? bdr : '#3b82f6'};border-radius:5px;padding:4px 6px;color:${txt};font:600 12px Inter,sans-serif;font-variant-numeric:tabular-nums;outline:none;">
+            style="width:100%;box-sizing:border-box;text-align:right;background:${bg2};border:1px solid ${p.alvo === Infinity ? bdr : T.azul};border-radius:5px;padding:4px 6px;color:${txt};font:600 12px Inter,sans-serif;font-variant-numeric:tabular-nums;outline:none;">
           <span style="text-align:right;font-weight:800;color:${cor};font-variant-numeric:tabular-nums;">${p.qtd}</span>
         </div>`;
       }).join("")}
@@ -15822,7 +15826,7 @@ async function _renderNfTransferenciaFullDentro(container, color, v2) {
     <div style="font-size:11px;color:${T.text3};margin-bottom:8px;">2. Ou cole os itens manualmente (SKU · Quantidade)</div>
     <textarea id="nf-full-manual" rows="6" placeholder="COSMIQ-REV-PRETO · 72\nWINDX-REV-KIT10-PRETO · 50\nWC-HDC-PRETO · 38" style="width:100%;background:${T.bg3};border:1px solid ${T.border};border-radius:6px;padding:10px 12px;color:${T.text};font-size:12px;font-family:Inter,sans-serif;outline:none;box-sizing:border-box;resize:vertical;margin-bottom:16px;"></textarea>
 
-    <button id="nf-full-processar" style="width:100%;padding:11px;border-radius:6px;background:#3b82f6;border:none;color:#fff;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;">
+    <button id="nf-full-processar" style="width:100%;padding:11px;border-radius:6px;background:${T.azul};border:none;color:#fff;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;">
       ${nfFullState.processando ? "Buscando no Bling..." : (nfFullState.pdfs || []).length > 1 ? `Processar ${nfFullState.pdfs.length} envios e desmembrar kits` : "Processar e desmembrar kits"}
     </button>
 
@@ -15848,7 +15852,7 @@ async function _renderNfTransferenciaFullDentro(container, color, v2) {
           <div style="font-size:10px;color:${T.text3};margin-top:2px;">Houve entrada de estoque desde então?</div>
         </div>
         <div style="display:flex;gap:6px;flex-shrink:0;">
-          <button id="nf-full-cmp-sim" style="padding:6px 12px;background:#3b82f6;border:none;border-radius:5px;font-size:11px;font-weight:600;color:#fff;cursor:pointer;font-family:inherit;">Sim, atualizar</button>
+          <button id="nf-full-cmp-sim" style="padding:6px 12px;background:${T.azul};border:none;border-radius:5px;font-size:11px;font-weight:600;color:#fff;cursor:pointer;font-family:inherit;">Sim, atualizar</button>
           <button id="nf-full-cmp-nao" style="padding:6px 12px;background:${T.bg3};border:1px solid ${T.border};border-radius:5px;font-size:11px;font-weight:600;color:${T.text2};cursor:pointer;font-family:inherit;">Não, manter</button>
         </div>
       </div>` : `
@@ -15883,7 +15887,7 @@ async function _renderNfTransferenciaFullDentro(container, color, v2) {
 
     // Resumo por envio (quando a NF junta mais de um envio)
     const envs = nfFullState.envios || [];
-    const coresEnv = ["#3b82f6", "#8b5cf6", "#34c759", "#f97316"];
+    const coresEnv = [T.azul, "#8b5cf6", "#34c759", "#f97316"];
     const det = nfFullState.enviosDetalhe;
     const resumoEnvios = envs.length > 1 ? `
       <div style="margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid ${T.sep};">
@@ -16083,7 +16087,7 @@ async function _renderNfTransferenciaFullDentro(container, color, v2) {
       const row = document.createElement("div");
       row.style.cssText = `display:flex;align-items:center;gap:10px;padding:7px 10px;background:${T.bg3};border:0.5px solid ${T.border};border-radius:6px;margin-bottom:5px;`;
       row.innerHTML = `
-        <div style="font-size:12px;font-weight:700;color:#3B82F6;font-family:Inter,sans-serif;min-width:48px;">NF ${nf.chave.replace(/_/g,"/")}</div>
+        <div style="font-size:12px;font-weight:700;color:${T.azul};font-family:Inter,sans-serif;min-width:48px;">NF ${nf.chave.replace(/_/g,"/")}</div>
         <div style="flex:1;font-size:11px;color:${T.text2};">${dataStr}</div>
         <div style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:20px;white-space:nowrap;letter-spacing:.1px;${temComp
           ? `background:#34c75922;color:#34c759;border:0.5px solid #34c75955;`
@@ -20424,7 +20428,7 @@ function renderCpFormulario(card, mainPanel, overlay) {
   // Badge Filial
   const filialBadge=document.createElement("div");
   filialBadge.style.cssText="display:none;align-items:center;gap:6px;margin-bottom:12px;";
-  filialBadge.innerHTML=`<span style="background:#3b82f622;color:#3b82f6;border-radius:20px;padding:3px 12px;font-size:11px;font-weight:600;">🏢 Filial SP</span><span style="font-size:11px;color:${T.text3};">NF emitida pela filial de São Paulo</span>`;
+  filialBadge.innerHTML=`<span style="background:${T.azul}22;color:${T.azul};border-radius:20px;padding:3px 12px;font-size:11px;font-weight:600;">🏢 Filial SP</span><span style="font-size:11px;color:${T.text3};">NF emitida pela filial de São Paulo</span>`;
   card.appendChild(filialBadge);
 
   const preencherCampos = (dados) => {
@@ -20626,7 +20630,7 @@ async function renderCpLista(panel) {
   let total = 0;
   cpState.contas.forEach((c, i) => {
     const sit = c.situacao || "aberto";
-    const sitCor = sit==="pago"?"#10b981":sit==="cancelado"?"#888":sit==="pendente"?"#f77614":sit==="rascunho"?"#f77614":"#3B82F6";
+    const sitCor = sit==="pago"?"#10b981":sit==="cancelado"?"#888":sit==="pendente"?"#f77614":sit==="rascunho"?"#f77614":T.azul;
     const valor = Number(c.valor||0);
     if (sit !== "cancelado") total += valor;
 
@@ -20634,7 +20638,7 @@ async function renderCpLista(panel) {
     const isFilial = c.empresa === "Filial" || tomCnpj === "40981026000344";
     const isMatriz = c.empresa === "Matriz" || tomCnpj === "40981026000182";
     const empresaTag = isFilial
-      ? `<span style="background:#3b82f622;color:#3b82f6;border-radius:20px;padding:1px 8px;font-size:10px;font-weight:600;margin-left:6px;border:0.5px solid #3b82f644;flex-shrink:0;">Filial SP</span>`
+      ? `<span style="background:${T.azul}22;color:${T.azul};border-radius:20px;padding:1px 8px;font-size:10px;font-weight:600;margin-left:6px;border:0.5px solid ${T.azul}44;flex-shrink:0;">Filial SP</span>`
       : isMatriz
       ? `<span style="background:#8b5cf622;color:#8b5cf6;border-radius:20px;padding:1px 8px;font-size:10px;font-weight:600;margin-left:6px;border:0.5px solid #8b5cf644;flex-shrink:0;">Matriz RS</span>`
       : "";
@@ -20690,7 +20694,7 @@ async function renderCpLista(panel) {
           <input type="date" id="cp-date-input" value="${atual}" style="width:100%;padding:10px 12px;border-radius:8px;border:0.5px solid ${T.border};background:${T.bg3};color:${T.text};font-size:14px;font-family:'Inter',sans-serif;outline:none;box-sizing:border-box;">
           <div style="display:flex;gap:8px;margin-top:18px;justify-content:flex-end;">
             <button id="cp-date-cancel" style="padding:8px 18px;border-radius:8px;border:0.5px solid ${T.border};background:none;color:${T.text2};font-size:13px;cursor:pointer;font-family:'Inter',sans-serif;">Cancelar</button>
-            <button id="cp-date-ok" style="padding:8px 20px;border-radius:8px;border:none;background:#3b82f6;color:#fff;font-size:13px;font-weight:600;cursor:pointer;font-family:'Inter',sans-serif;">Salvar</button>
+            <button id="cp-date-ok" style="padding:8px 20px;border-radius:8px;border:none;background:${T.azul};color:#fff;font-size:13px;font-weight:600;cursor:pointer;font-family:'Inter',sans-serif;">Salvar</button>
           </div>`;
         overlay.appendChild(box);
         document.body.appendChild(overlay);
@@ -22388,7 +22392,7 @@ async function renderNfsEmitidas(panel) {
     numBloco.title = "Clique para copiar";
     numBloco.innerHTML = `
       <div style="font-size:9px;font-weight:600;color:${T.text3};letter-spacing:.8px;margin-bottom:2px;">NF</div>
-      <div style="font-size:16px;font-weight:700;color:#3B82F6;font-family:'Inter',sans-serif;">${numero}</div>`;
+      <div style="font-size:16px;font-weight:700;color:${T.azul};font-family:'Inter',sans-serif;">${numero}</div>`;
     numBloco.addEventListener("click", (e) => {
       e.stopPropagation();
       navigator.clipboard.writeText(numero);
@@ -22632,7 +22636,7 @@ async function renderNfsEmitidas(panel) {
       const abrirComp = window._nfeAbrirComp === nf.chave; window._nfeAbrirComp = null;
       setTimeout(() => {
         card.scrollIntoView({ behavior: "smooth", block: "center" });
-        card.style.outline = "1.5px solid #3b82f6"; setTimeout(() => card.style.outline = "", 2500);
+        card.style.outline = ("1.5px solid "+T.azul+""); setTimeout(() => card.style.outline = "", 2500);
         if (abrirComp) {
           dotsNF.click();
           setTimeout(() => { const op = [...document.querySelectorAll(".nf-dropdown *")].find(el => el.children.length === 0 && /Emitir NF Complementar de IPI/.test(el.textContent)); op?.click(); }, 50);
@@ -22724,7 +22728,7 @@ async function renderConferencia(panel, color) {
     return c;
   }
 
-  summary.appendChild(sumCard("Total do mês", totalGeral, "#3b82f6", `${servicosFiltrados.length + impostosFiltrados.length} documentos`));
+  summary.appendChild(sumCard("Total do mês", totalGeral, T.azul, `${servicosFiltrados.length + impostosFiltrados.length} documentos`));
   summary.appendChild(sumCard("Serviços", totalServicos, "#8b5cf6", `${servicosFiltrados.length} notas`));
   summary.appendChild(sumCard("Impostos", totalImpostos, "#10b981", `${impostosFiltrados.length} guias`));
   panel.appendChild(summary);
