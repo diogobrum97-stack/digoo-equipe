@@ -29,11 +29,15 @@
     // Aviso de nova versão: compara a "impressão digital" do index.html publicado com a de quando o OPS abriu.
     // Confere a cada 5 min e sempre que o app volta pra frente (ex.: app do iPhone que ficou em segundo plano).
     (function () {
-      var URL_IDX = '/digoo-equipe/index.html';
+      // Compara o CONTEÚDO (index.html + estilos), não a data de publicação: o GitHub republica o site inteiro
+      // a cada mudança em qualquer arquivo, e a data/etag mudava mesmo quando nada desta tela tinha mudado.
+      var ARQS = ['index.html', 'style.css', 'css/theme.css', 'css/layout.css', 'css/cards.css', 'css/tasks.css', 'css/mercadolivre.css', 'css/chat.css', 'css/identity.css', 'css/notebook.css', 'css/light.css', 'css/mobile.css'];
       var inicial = null, avisado = false;
+      function hash(t) { var h = 5381; for (var i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0; return String(h >>> 0); }
       function versao() {
-        return fetch(URL_IDX, { method: 'HEAD', cache: 'no-store' })
-          .then(function (r) { return r.headers.get('etag') || r.headers.get('last-modified') || null; })
+        return Promise.all(ARQS.map(function (a) {
+          return fetch('/digoo-equipe/' + a, { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; });
+        })).then(function (ts) { return ts.some(Boolean) ? hash(ts.join('\u0000')) : null; })
           .catch(function () { return null; });
       }
       function mostrarAviso() {
