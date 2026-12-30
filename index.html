@@ -29,15 +29,13 @@
     // Aviso de nova versão: compara a "impressão digital" do index.html publicado com a de quando o OPS abriu.
     // Confere a cada 5 min e sempre que o app volta pra frente (ex.: app do iPhone que ficou em segundo plano).
     (function () {
-      // Compara o CONTEÚDO (index.html + estilos), não a data de publicação: o GitHub republica o site inteiro
-      // a cada mudança em qualquer arquivo, e a data/etag mudava mesmo quando nada desta tela tinha mudado.
-      var ARQS = ['index.html', 'style.css', 'css/theme.css', 'css/layout.css', 'css/cards.css', 'css/tasks.css', 'css/mercadolivre.css', 'css/chat.css', 'css/identity.css', 'css/notebook.css', 'css/light.css', 'css/mobile.css'];
+      // Compara só o versao.json (poucos bytes), que é regravado a cada publicação do OPS.
+      // Antes baixava o index.html + estilos inteiros (~1,6 MB) a cada checagem: pesava no celular/roaming.
       var inicial = null, avisado = false;
-      function hash(t) { var h = 5381; for (var i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0; return String(h >>> 0); }
       function versao() {
-        return Promise.all(ARQS.map(function (a) {
-          return fetch('/digoo-equipe/' + a, { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; });
-        })).then(function (ts) { return ts.some(Boolean) ? hash(ts.join('\u0000')) : null; })
+        return fetch('/digoo-equipe/versao.json', { cache: 'no-store' })
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (j) { return j && j.v ? String(j.v) : null; })
           .catch(function () { return null; });
       }
       function mostrarAviso() {
@@ -427,9 +425,10 @@ function _solidificar(raiz) {
   const els = raiz.matches?.('[style*="background"]') ? [raiz, ...raiz.querySelectorAll('[style*="background"]')] : raiz.querySelectorAll('[style*="background"]');
   for (const el of els) {
     if (el.dataset.solido || (el.tagName !== "SPAN" && el.tagName !== "DIV" && el.tagName !== "BUTTON")) continue;
-    if (el.closest(_SOLIDO_FORA)) continue;
+    if (el.children.length > 2) continue;
     const txt = (el.textContent || "").trim();
-    if (!txt || txt.length > 40 || el.children.length > 2) continue;
+    if (!txt || txt.length > 40) continue;
+    if (el.closest(_SOLIDO_FORA)) continue;
     const st = getComputedStyle(el);
     if (parseFloat(st.borderTopLeftRadius) < 4) continue;
     const bg = _rgbDe(st.backgroundColor), fg = _rgbDe(st.color);
@@ -449,11 +448,13 @@ function _desolidificar() {
 {
   let pend = new Set(), agendado = false;
   const rodar = () => { agendado = false; const l = [...pend]; pend.clear(); for (const n of l) if (n.isConnected) _solidificar(n); };
+  // Só olha os elementos NOVOS (não cada mudança de estilo): o painel se atualiza sozinho o tempo todo
+  // e medir tudo a cada mudança travava a tela no celular.
   new MutationObserver(ms => {
     if (!document.body.classList.contains("light")) return;
-    for (const m of ms) { if (m.type === "childList") m.addedNodes.forEach(n => n.nodeType === 1 && pend.add(n)); else if (m.target.nodeType === 1) pend.add(m.target); }
+    for (const m of ms) m.addedNodes.forEach(n => n.nodeType === 1 && pend.add(n));
     if (pend.size && !agendado) { agendado = true; requestAnimationFrame(rodar); }
-  }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["style"] });
+  }).observe(document.body, { childList: true, subtree: true });
 }
 window.toggleTheme = function() {
   const isLight = document.body.classList.toggle("light");
