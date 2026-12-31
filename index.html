@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="css/okane.css?v=3">
+<link rel="stylesheet" href="css/okane.css?v=4">
   <script defer src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script defer src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
   <script defer src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
@@ -361,7 +361,7 @@ function _okaneBusca() {
   const wrap = document.createElement("div");
   wrap.className = "okane-busca";
   const ehMac = /Mac|iPhone|iPad/.test(navigator.platform || "");
-  wrap.innerHTML = `<div class="okane-busca-campo"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input type="text" placeholder="${window.innerWidth < 768 ? "Buscar tela…" : "Buscar tela… (ex.: contas a pagar, estoque)"}" aria-label="Buscar tela" autocomplete="off" spellcheck="false"><kbd>${ehMac ? "⌘" : "Ctrl"} K</kbd></div>`;
+  wrap.innerHTML = `<div class="okane-busca-campo"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input type="text" placeholder="Buscar tela…" aria-label="Buscar tela" autocomplete="off" spellcheck="false"><kbd>${ehMac ? "⌘" : "Ctrl"} K</kbd></div>`;
   const inp = wrap.querySelector("input");
   let res = null, sel = 0, achados = [];
   const norm = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
@@ -8689,7 +8689,7 @@ function render(){
     }
     // Modo claro, Diogo: barra OKANE (azul, logo branco, busca no meio, botões à direita)
     const okBar = T.isLight && member.name === "Diogo" && member.locked && isOpen && diogoPinOk && currentUser === "Diogo";
-    let okSaud = null;
+    let okSaud = null, okMenu = null, okExtra = null;
     if (okBar) {
       header.classList.add("okane-bar");
       if (mHdr) {
@@ -8703,8 +8703,33 @@ function render(){
       nameEl.style.color = "";
       nameEl.innerHTML = OKANE_LOGO_SVG;
       nameEl.setAttribute("role", "img"); nameEl.setAttribute("aria-label", "OKANE");
-      if (!mHdr) nameWrap.style.flex = "1 1 0";
-      header.insertBefore(_okaneBusca(), nameWrap.nextSibling);
+      const okBusca = _okaneBusca();
+      if (!mHdr) {
+        // computador, estilo Bling: logo | menu … busca · ícones · usuário
+        nameWrap.style.flex = "0 0 auto";
+        const dv = document.createElement("span"); dv.className = "okane-dv";
+        okMenu = document.createElement("div"); okMenu.className = "okane-menu";
+        okMenu.addEventListener("click", e => e.stopPropagation());
+        header.insertBefore(okMenu, nameWrap.nextSibling);
+        header.insertBefore(dv, okMenu);
+        header.insertBefore(okBusca, okMenu.nextSibling);
+        okExtra = document.createElement("div"); okExtra.className = "okane-extra";
+        okExtra.addEventListener("click", e => e.stopPropagation());
+        const _tema = [...header.children].find(b => b.tagName === "BUTTON" && /Tema/.test(b.title || ""));
+        header.insertBefore(okExtra, _tema || chev);
+        // usuário no canto: DG + Diogo (abre o Trocar usuário)
+        const _uBtn = [...header.children].find(b => b.title === "Trocar usuário");
+        if (_uBtn) {
+          _uBtn.style.display = "none";
+          const chip = document.createElement("button");
+          chip.type = "button"; chip.className = "okane-user"; chip.title = "Trocar usuário";
+          chip.innerHTML = `<em>DG</em>Diogo<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg>`;
+          chip.addEventListener("click", e => { e.stopPropagation(); _verComoMenu(chip); });
+          header.insertBefore(chip, chev);
+        }
+      } else {
+        header.insertBefore(okBusca, nameWrap.nextSibling);
+      }
     }
     if(currentUser !== "Resicon" && !mHdr) header.addEventListener("click",()=>{openCard=openCard===member.name?null:member.name;if(!isOpen&&member.locked){diogoPinUnlocked=false;diogoAutoFullscreen=false;diogoCardFullscreen=false;}if(flashQueue[member.name]){delete flashQueue[member.name];remove(ref(db,`/flashes/${member.name}`));}render();});
     card.appendChild(header);
@@ -8774,6 +8799,7 @@ function render(){
             const btn = document.createElement("button");
             btn.style.cssText = `background:${isActive?T.azul:(T.isLight?"#ffffff":"#1a1a1a")};border:${T.isLight?"1px":"0.5px"} solid ${isActive?(T.isLight?T.azul:"transparent"):(T.isLight?"#cfd5db":"#242424")};border-radius:99px;color:${isActive?"#fff":(T.isLight?"#000":"#888")};font-size:11px;font-weight:600;letter-spacing:0.5px;padding:7px 16px;cursor:pointer;font-family:inherit;transition:all .15s;white-space:nowrap;flex-shrink:0;`;
             btn.textContent = group.label;
+            btn.classList.toggle("okane-at", isActive); if (group.subs.length) btn.classList.add("okane-sub");
 
             if(group.tab) {
               btn.addEventListener("click", () => { window._diogotab = group.tab; render(); });
@@ -8817,7 +8843,10 @@ function render(){
             navCenter.appendChild(item);
           });
 
-          navBar.appendChild(navCenter);
+          if (okMenu) {
+            navCenter.className = "okane-nav"; navCenter.style.cssText = "";
+            okMenu.appendChild(navCenter);
+          } else navBar.appendChild(navCenter);
 
           // Spacer direito
           const spacerR = document.createElement("div");
@@ -8838,7 +8867,8 @@ function render(){
           gearBtn.title = "Configurações";
           gearBtn.addEventListener("click", () => { window._diogotab = "config"; render(); });
           if (currentUser !== "Resicon") spacerR.appendChild(gearBtn);
-          navBar.appendChild(spacerR);
+          if (okExtra) { spacerR.style.cssText = "display:contents;"; [...spacerR.children].forEach(b => { b.classList.add("okane-ib"); okExtra.appendChild(b); }); }
+          else navBar.appendChild(spacerR);
 
           if(isMobileNav && !diogoEmPickingOperar) {
             // ── Celular: barra de abas fixa embaixo (estilo app) + sub-abas do grupo atual no topo ──
@@ -8916,8 +8946,8 @@ function render(){
             document.body.appendChild(bar);
             document.body.classList.add("m-com-tabbar");
           } else {
-            // Desktop — nav normal
-            panel.appendChild(navBar);
+            // Desktop — nav normal (com a barra OKANE o menu já está lá em cima)
+            if (!okMenu) panel.appendChild(navBar);
           }
           const todayStart=new Date();todayStart.setHours(0,0,0,0);
 
