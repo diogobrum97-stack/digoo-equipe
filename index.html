@@ -356,6 +356,22 @@ function themeColor(name) {
 // O A é o kanji 八 (oito, de Yagokoro = "oito mentes") e o ponto é a mente.
 const OKANE_LOGO_SVG = `<svg viewBox="0 12 331 86" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs><clipPath id="okane-clip"><rect x="0" y="20" width="400" height="70"/></clipPath></defs><ellipse cx="38" cy="55" rx="25.5" ry="30.5" stroke="currentColor" stroke-width="9" fill="none"/><g clip-path="url(#okane-clip)"><rect x="78" y="20" width="9" height="70" fill="currentColor"/><path d="M83.4 64 L126 12 M95 51 L130 98" stroke="currentColor" stroke-width="9"/></g><path d="M166 20 C164 48 154 72 138 90" stroke="currentColor" stroke-width="9" fill="none"/><path d="M174 20 C176 48 186 72 202 90" stroke="currentColor" stroke-width="9" fill="none"/><g clip-path="url(#okane-clip)"><rect x="212" y="20" width="9" height="70" fill="currentColor"/><rect x="261" y="20" width="9" height="70" fill="currentColor"/><polygon points="212,20 221,20 270,90 261,90" fill="currentColor"/><rect x="283" y="20" width="9" height="70" fill="currentColor"/><rect x="283" y="20" width="40" height="8.4" fill="currentColor"/><rect x="283" y="50.8" width="34.4" height="8.4" fill="currentColor"/><rect x="283" y="81.6" width="40" height="8.4" fill="currentColor"/></g><path d="M163.6 75.6 C163.2 70.4 167.6 69 170.6 69.4 C175 69.8 177.2 73 176.6 76.4 C176.2 78.8 174 79.8 171.6 79.2 C168.6 80.4 163.9 79.6 163.6 75.6 Z" fill="currentColor"/></svg>`;
 
+// Ícones da barra OKANE: traço mais forte, mesmo desenho em todos
+const _OKI = (d) => `<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const OKANE_ICONES = {
+  "Calendário Fiscal": _OKI('<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M8 3v4M16 3v4M3.5 10h17"/><circle cx="12" cy="15" r="1.3" fill="currentColor"/>'),
+  "Ideias & Melhorias": _OKI('<path d="M7 4h10a4 4 0 0 1 4 4v5a4 4 0 0 1-4 4h-5l-5 3.5V17a4 4 0 0 1-4-4V8a4 4 0 0 1 4-4z"/><circle cx="8.5" cy="10.5" r=".6" fill="currentColor"/><circle cx="12" cy="10.5" r=".6" fill="currentColor"/><circle cx="15.5" cy="10.5" r=".6" fill="currentColor"/>'),
+  "Tema escuro": _OKI('<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>'),
+  "Tema claro": _OKI('<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4L6 18M18 6l1.4-1.4"/>'),
+};
+function _okaneIcones(header) {
+  header.querySelectorAll("button").forEach(b => {
+    const novo = OKANE_ICONES[b.title];
+    const velho = b.querySelector(":scope > svg");
+    if (novo && velho) velho.outerHTML = novo;
+  });
+}
+
 // Busca da barra OKANE: telas, produtos (SKU ou nome) e pedidos dos últimos 30 dias (número ou comprador)
 let _okaneDados = { ped: null, carregando: false, em: 0 };
 async function _okaneCarregar(aoTerminar) {
@@ -418,7 +434,7 @@ function _okaneBusca() {
   const wrap = document.createElement("div");
   wrap.className = "okane-busca";
   const ehMac = /Mac|iPhone|iPad/.test(navigator.platform || "");
-  const ph = window.innerWidth < 768 ? "Pedido, produto, comprador…" : "Buscar pedido, produto, comprador ou tela…";
+  const ph = window.innerWidth < 768 ? "Pedido, produto, comprador…" : "Buscar pedido, produto ou comprador…";
   wrap.innerHTML = `<div class="okane-busca-campo"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input type="text" placeholder="${ph}" aria-label="Pesquisar" autocomplete="off" spellcheck="false"><kbd>${ehMac ? "⌘" : "Ctrl"} K</kbd></div>`;
   const inp = wrap.querySelector("input");
   let res = null, sel = 0, achados = [];
