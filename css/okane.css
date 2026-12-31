@@ -77,12 +77,12 @@ body.light .okane-bar > button:hover { background: rgba(255,255,255,.14) !import
   .okane-bar .okane-busca { flex: 0 1 340px; margin: 0 auto; padding: 0 24px; box-sizing: content-box; }
   .okane-extra { display: contents; }
   body.light .okane-bar > button, body.light .okane-extra button {
-    border: 1.8px solid #fff !important; border-radius: 50% !important; width: 34px !important; height: 34px !important;
+    border: 1.8px solid rgba(255,255,255,.88) !important; border-radius: 50% !important; width: 34px !important; height: 34px !important;
     margin: 0 0 0 6px !important; padding: 0 !important; background: none !important; color: #fff !important; font-size: 15px !important;
     display: flex !important; align-items: center; justify-content: center; flex-shrink: 0;
   }
   body.light .okane-bar > button:hover, body.light .okane-extra button:hover { background: rgba(255,255,255,.16) !important; }
-  .okane-bar > button svg, .okane-extra button svg { width: 17px !important; height: 17px !important; }
+  .okane-bar > button svg, .okane-extra button svg { width: 17px !important; height: 17px !important; opacity: .92; }
   body.light .okane-bar > button > div, body.light .okane-extra > button > div { border-color: #00ADE6 !important; top: 6px !important; right: 6px !important; }
   body.light .okane-bar > button.okane-user {
     width: auto !important; height: 36px !important; padding: 0 10px 0 3px !important; margin-left: 12px !important; gap: 8px; border-radius: 99px !important; border: none !important;
