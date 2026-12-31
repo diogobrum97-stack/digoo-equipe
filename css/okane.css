@@ -65,14 +65,14 @@ body.light .okane-bar > button:hover { background: rgba(255,255,255,.14) !import
   .okane-nav::-webkit-scrollbar { display: none; }
   body.light .okane-nav > div > button {
     background: none !important; border: none !important; color: #fff !important; box-shadow: none !important;
-    font: 500 14px Inter, sans-serif !important; letter-spacing: 0 !important; text-transform: none !important;
+    font: 600 14px Inter, sans-serif !important; letter-spacing: 0 !important; opacity: 1 !important; -webkit-font-smoothing: antialiased; text-transform: none !important;
     padding: 7px 10px !important; border-radius: 7px !important; white-space: nowrap; display: flex !important; align-items: center; gap: 4px; height: auto !important;
   }
   body.light .okane-nav > div > button:hover { background: rgba(255,255,255,.12) !important; }
   body.light .okane-nav > div > button.okane-at { background: rgba(255,255,255,.22) !important; }
   .okane-nav > div > button.okane-sub::after {
     content: ""; width: 6px; height: 6px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor;
-    transform: rotate(45deg) translateY(-2px); margin-left: 3px; opacity: .8;
+    transform: rotate(45deg) translateY(-2px); margin-left: 3px; border-width: 0 2px 2px 0;
   }
   .okane-bar .okane-busca { flex: 0 1 340px; margin: 0 auto; padding: 0 24px; box-sizing: content-box; }
   .okane-extra { display: contents; }
@@ -86,8 +86,8 @@ body.light .okane-bar > button:hover { background: rgba(255,255,255,.14) !import
   body.light .okane-bar > button > div, body.light .okane-extra > button > div { border-color: #00ADE6 !important; top: 6px !important; right: 6px !important; }
   body.light .okane-bar > button.okane-user {
     width: auto !important; height: 36px !important; padding: 0 10px 0 3px !important; margin-left: 12px !important; gap: 8px; border-radius: 99px !important; border: none !important;
-    font: 500 13px Inter, sans-serif !important;
+    font: 600 14px Inter, sans-serif !important; -webkit-font-smoothing: antialiased;
   }
   .okane-user em { font-style: normal; width: 30px; height: 30px; border-radius: 50%; background: #fff; color: #0083b0; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; letter-spacing: .5px; }
-  .okane-user svg { width: 12px !important; height: 12px !important; opacity: .85; }
+  .okane-user svg { width: 12px !important; height: 12px !important; stroke-width: 2.4; }
 }
