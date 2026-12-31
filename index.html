@@ -8870,7 +8870,7 @@ function render(){
           gearBtn.title = "Configurações";
           gearBtn.addEventListener("click", () => { window._diogotab = "config"; render(); });
           if (currentUser !== "Resicon") spacerR.appendChild(gearBtn);
-          if (okExtra) { spacerR.style.cssText = "display:contents;"; [...spacerR.children].forEach(b => { b.classList.add("okane-ib"); okExtra.appendChild(b); }); }
+          if (okExtra) { spacerR.style.cssText = "display:contents;"; [...spacerR.children].forEach(b => { if (b.title === "Configurações") return; b.classList.add("okane-ib"); okExtra.appendChild(b); }); }
           else navBar.appendChild(spacerR);
 
           if(isMobileNav && !diogoEmPickingOperar) {
@@ -21144,16 +21144,46 @@ const _pfMesSel = () => window._pfImp.mesSel || _pfImpMes();
 function _verComoMenu(btn) {
   let m = document.getElementById("vercomo-menu");
   if (m) { m.remove(); return; }
+  const L = T.isLight;
+  const cor = { bg: L ? "#fff" : "#18181b", bd: L ? "#d4d4d8" : "#2a2a2e", ln: L ? "#eeeeee" : "#2a2a2e", hv: L ? "#f4f5f6" : "#1f1f22", tx: L ? "#111" : "#e4e4e7", t3: L ? "#8a8e94" : "#71717a" };
   const r = btn.getBoundingClientRect();
+  const real = window._usuarioReal || currentUser;
+  const vendoOutro = real === "Diogo" && currentUser !== "Diogo";
+  const ico = d => `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="${cor.t3}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+  const I = {
+    cfg: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
+    sino: '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>',
+    pess: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+    volta: '<path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-1"/>'
+  };
+  const W = 250;
   m = document.createElement("div"); m.id = "vercomo-menu";
-  m.style.cssText = `position:fixed;top:${r.bottom + 8}px;left:${Math.max(8, r.right - 190)}px;width:190px;background:${T.isLight ? "#fff" : "#18181b"};border:0.5px solid ${T.isLight ? "#d4d4d8" : "#2a2a2e"};border-radius:10px;padding:6px;z-index:100000;font-family:Inter,sans-serif;box-shadow:0 10px 28px rgba(0,0,0,.35);`;
-  m.innerHTML = `<div style="font-size:11px;color:${T.text3};padding:4px 12px 6px;">Ver o sistema como</div>` +
-    MEMBERS.map(u => `<div data-vc="${u.name}" style="display:flex;justify-content:space-between;align-items:center;padding:8px 12px;font-size:13px;color:${T.text};cursor:pointer;border-radius:6px;">${u.name}${u.name === currentUser ? `<span style="font-size:11px;color:${T.text3};">atual</span>` : ""}</div>`).join("");
-  m.querySelectorAll("[data-vc]").forEach(el => {
-    el.onmouseenter = () => el.style.background = T.isLight ? "#f4f4f5" : "#1f1f22";
+  m.style.cssText = `position:fixed;top:${r.bottom + 8}px;left:${Math.max(8, Math.min(r.right - W, window.innerWidth - W - 8))}px;width:${W}px;background:${cor.bg};border:0.5px solid ${cor.bd};border-radius:12px;padding:6px;z-index:100000;font-family:Inter,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,${L ? ".12" : ".5"});color:${cor.tx};`;
+  const item = (a, i, t, extra = "") => `<div data-a="${a}" style="display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:8px;font-size:13px;cursor:pointer;">${ico(i)}<span style="flex:1">${t}</span>${extra}</div>`;
+  const seta = `<svg data-seta width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="${cor.t3}" stroke-width="2" stroke-linecap="round" style="transition:transform .15s"><path d="M9 6l6 6-6 6"/></svg>`;
+  const perfis = MEMBERS.map(u => `<div data-vc="${u.name}" style="display:flex;justify-content:space-between;align-items:center;padding:7px 10px;font-size:13px;border-radius:7px;cursor:pointer;">${u.name}${u.name === currentUser ? `<span style="font-size:11px;color:${cor.t3};">atual</span>` : ""}</div>`).join("");
+  m.innerHTML =
+    `<div style="display:flex;align-items:center;gap:10px;padding:10px 10px 12px;border-bottom:1px solid ${cor.ln};margin-bottom:4px;">
+       <div style="width:34px;height:34px;border-radius:50%;background:#00ADE6;color:#fff;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;letter-spacing:.5px;">DG</div>
+       <div style="line-height:1.3"><div style="font-size:14px;font-weight:500;">Diogo</div><div style="font-size:12px;color:${cor.t3};">${vendoOutro ? "Vendo como " + currentUser : "Administrador"}</div></div></div>` +
+    (vendoOutro ? item("voltar", I.volta, "Voltar para o Diogo") : item("config", I.cfg, "Configurações") + item("notif", I.sino, "Notificações")) +
+    `<div style="height:1px;background:${cor.ln};margin:4px 6px;"></div>` +
+    item("perfis", I.pess, "Ver o sistema como", seta) +
+    `<div data-lista hidden style="margin:2px 0 4px 36px;border-left:1px solid ${cor.ln};padding-left:6px;">${perfis}</div>`;
+  m.querySelectorAll("[data-a],[data-vc]").forEach(el => {
+    el.onmouseenter = () => el.style.background = cor.hv;
     el.onmouseleave = () => el.style.background = "none";
-    el.onclick = () => { m.remove(); _verComo(el.dataset.vc); };
   });
+  const ir = (tab, sub) => { m.remove(); window._diogotab = tab; if (sub) window._configTab = sub; render(); window.scrollTo(0, 0); };
+  m.querySelector('[data-a="config"]')?.addEventListener("click", () => ir("config"));
+  m.querySelector('[data-a="notif"]')?.addEventListener("click", () => ir("config", "notificacoes"));
+  m.querySelector('[data-a="voltar"]')?.addEventListener("click", () => { m.remove(); _verComo("Diogo"); });
+  m.querySelector('[data-a="perfis"]').addEventListener("click", e => {
+    e.stopPropagation();
+    const l = m.querySelector("[data-lista]"); l.hidden = !l.hidden;
+    m.querySelector("[data-seta]").style.transform = l.hidden ? "" : "rotate(90deg)";
+  });
+  m.querySelectorAll("[data-vc]").forEach(el => { el.onclick = () => { m.remove(); _verComo(el.dataset.vc); }; });
   document.body.appendChild(m);
   setTimeout(() => document.addEventListener("click", function fora(ev) { if (!m.contains(ev.target)) { m.remove(); document.removeEventListener("click", fora); } }), 0);
 }
