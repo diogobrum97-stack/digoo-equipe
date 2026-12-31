@@ -51,3 +51,14 @@ body.light .okane-bar > button:hover { background: rgba(255,255,255,.14) !import
   .okane-busca-campo kbd { display: none; }
   .okane-busca-campo input { font-size: 16px; } /* iPhone não dá zoom ao tocar */
 }
+
+/* computador: busca no centro exato da barra e logo um pouco maior */
+@media (min-width: 768px) {
+  .okane-bar .okane-logo svg { height: 32px; }
+}
+@media (min-width: 1100px) {
+  .okane-bar .okane-busca {
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    width: min(560px, calc(100% - 640px)); margin: 0;
+  }
+}
