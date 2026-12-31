@@ -60,14 +60,14 @@ body.light .okane-bar > button:hover { background: rgba(255,255,255,.14) !import
   .okane-menu { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; }
   .okane-nav { display: flex; align-items: center; gap: 2px; overflow-x: auto; scrollbar-width: none; }
   .okane-nav::-webkit-scrollbar { display: none; }
-  body.light .okane-nav button {
+  body.light .okane-nav > div > button {
     background: none !important; border: none !important; color: #fff !important; box-shadow: none !important;
     font: 500 14px Inter, sans-serif !important; letter-spacing: 0 !important; text-transform: none !important;
     padding: 7px 10px !important; border-radius: 7px !important; white-space: nowrap; display: flex !important; align-items: center; gap: 4px; height: auto !important;
   }
-  body.light .okane-nav button:hover { background: rgba(255,255,255,.12) !important; }
-  body.light .okane-nav button.okane-at { background: rgba(255,255,255,.22) !important; }
-  .okane-nav button.okane-sub::after {
+  body.light .okane-nav > div > button:hover { background: rgba(255,255,255,.12) !important; }
+  body.light .okane-nav > div > button.okane-at { background: rgba(255,255,255,.22) !important; }
+  .okane-nav > div > button.okane-sub::after {
     content: ""; width: 6px; height: 6px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor;
     transform: rotate(45deg) translateY(-2px); margin-left: 3px; opacity: .8;
   }
