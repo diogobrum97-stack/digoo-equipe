@@ -56,7 +56,7 @@ body.light .okane-bar > button:hover { background: rgba(255,255,255,.14) !import
 @media (min-width: 768px) {
   .okane-bar .okane-logo svg { height: 28px; }
   .okane-bar .okane-busca-res { left: 24px; right: 24px; }
-  .okane-dv { width: 1.8px; height: 28px; background: #fff; border-radius: 1px; margin: 0 10px 0 16px; flex-shrink: 0; }
+  .okane-dv { width: 1.8px; height: 28px; background: #fff; border-radius: 1px; margin: 0 18px 0 16px; flex-shrink: 0; }
   .okane-menu { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; }
   .okane-nav { display: flex; align-items: center; gap: 2px; overflow-x: auto; scrollbar-width: none; }
   .okane-nav::-webkit-scrollbar { display: none; }
