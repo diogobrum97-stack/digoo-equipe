@@ -1,0 +1,53 @@
+/* Barra OKANE (modo claro, Diogo): azul com cantos de baixo arredondados, logo branco, busca no meio */
+body.light .card-header.okane-bar {
+  background: #00ADE6 !important; border: none !important; border-radius: 0 0 18px 18px !important;
+  padding: 12px 18px !important; cursor: default !important; gap: 6px !important; position: relative; z-index: 5;
+}
+body.light .card-header.okane-bar:hover { filter: none !important; }
+.okane-bar .okane-logo { display: flex; align-items: center; color: #fff !important; }
+.okane-bar .okane-logo svg { height: 26px; width: auto; display: block; }
+.okane-bar .dots, .okane-bar .chevron { display: none !important; }
+body.light .okane-bar > button {
+  border: 0.5px solid rgba(255,255,255,.55) !important; color: #fff !important;
+  width: 30px !important; height: 30px !important; border-radius: 50% !important; background: none !important;
+}
+body.light .okane-bar > button:hover { background: rgba(255,255,255,.14) !important; }
+.okane-busca { flex: 2 1 0; max-width: 560px; min-width: 0; position: relative; margin: 0 18px; }
+.okane-busca-campo {
+  display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 12px; border-radius: 9px;
+  background: rgba(255,255,255,.96); color: #8a8e94;
+}
+.okane-busca-campo input {
+  flex: 1; min-width: 0; border: none; outline: none; background: none; font: 400 13px Inter, sans-serif; color: #111;
+}
+.okane-busca-campo input::placeholder { color: #8a8e94; }
+.okane-busca-campo kbd { font: 400 11px Inter, sans-serif; color: #8a8e94; border: 1px solid #dcdfe2; border-radius: 5px; padding: 1px 6px; }
+.okane-busca-res {
+  position: absolute; top: 40px; left: 0; right: 0; background: #fff; border: 1px solid #e3e6e9; border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0,0,0,.12); padding: 4px; z-index: 2000; max-height: 320px; overflow-y: auto;
+}
+.okane-busca-res button, .card-header .okane-busca-res button {
+  display: flex; width: 100%; justify-content: space-between; gap: 10px; border: none; background: none; cursor: pointer;
+  padding: 8px 10px !important; border-radius: 7px; font: 400 13px Inter, sans-serif; color: #111; text-align: left; width: 100% !important; height: auto !important;
+}
+.okane-busca-res button span { color: #8a8e94; font-size: 12px; }
+.okane-busca-res button.sel, .okane-busca-res button:hover { background: #eef7fb; }
+.okane-busca-res .vazio { padding: 10px; font: 400 12px Inter, sans-serif; color: #8a8e94; }
+.okane-saud { padding: 14px 16px 2px; display: flex; flex-direction: column; line-height: 1.25; }
+.okane-saud b { font: 600 16px Inter, sans-serif; color: #111; }
+.okane-saud span { font: 400 12px Inter, sans-serif; color: #8a8e94; }
+
+@media (max-width: 767px) {
+  body.light .card-header.m-hdr.okane-bar {
+    background: #00ADE6 !important; flex-wrap: wrap; border-radius: 0 0 22px 22px !important; border-bottom: none !important;
+    padding: 10px 10px 14px 16px !important; padding-top: calc(10px + env(safe-area-inset-top, 0px)) !important;
+  }
+  .okane-bar .okane-logo svg { height: 22px; }
+  .okane-bar .okane-logo { flex: 1; }
+  body.light .m-hdr.okane-bar .m-hbtn { border: none !important; color: #fff !important; width: 38px !important; height: 38px !important; }
+  body.light .m-hdr.okane-bar .m-hbtn > div { border-color: #00ADE6 !important; }
+  body.light .m-hdr.okane-bar .m-hdr-av { background: #fff !important; color: #0083b0 !important; border: none !important; }
+  .okane-bar .okane-busca { order: 10; flex: 1 1 100%; max-width: none; margin: 8px 6px 0 0; }
+  .okane-busca-campo kbd { display: none; }
+  .okane-busca-campo input { font-size: 16px; } /* iPhone não dá zoom ao tocar */
+}

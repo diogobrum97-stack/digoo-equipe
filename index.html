@@ -351,6 +351,66 @@ function themeColor(name) {
   const light = document.body.classList.contains("light");
   return ({Diogo:light?"#555555":"#cccccc",Bruno:light?"#6d28d9":"#9d7fff",Larissa:light?"#be185d":"#ff1f7a"})[name]||"#fff";
 }
+// ── Marca OKANE ─────────────────────────────────────────────────────────
+// O A é o kanji 八 (oito, de Yagokoro = "oito mentes") e o ponto é a mente.
+const OKANE_LOGO_SVG = `<svg viewBox="0 12 331 86" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs><clipPath id="okane-clip"><rect x="0" y="20" width="400" height="70"/></clipPath></defs><ellipse cx="38" cy="55" rx="25.5" ry="30.5" stroke="currentColor" stroke-width="9" fill="none"/><g clip-path="url(#okane-clip)"><rect x="78" y="20" width="9" height="70" fill="currentColor"/><path d="M83.4 64 L126 12 M95 51 L130 98" stroke="currentColor" stroke-width="9"/></g><path d="M166 20 C164 48 154 72 138 90" stroke="currentColor" stroke-width="9" fill="none"/><path d="M174 20 C176 48 186 72 202 90" stroke="currentColor" stroke-width="9" fill="none"/><g clip-path="url(#okane-clip)"><rect x="212" y="20" width="9" height="70" fill="currentColor"/><rect x="261" y="20" width="9" height="70" fill="currentColor"/><polygon points="212,20 221,20 270,90 261,90" fill="currentColor"/><rect x="283" y="20" width="9" height="70" fill="currentColor"/><rect x="283" y="20" width="40" height="8.4" fill="currentColor"/><rect x="283" y="50.8" width="34.4" height="8.4" fill="currentColor"/><rect x="283" y="81.6" width="40" height="8.4" fill="currentColor"/></g><path d="M163.6 75.6 C163.2 70.4 167.6 69 170.6 69.4 C175 69.8 177.2 73 176.6 76.4 C176.2 78.8 174 79.8 171.6 79.2 C168.6 80.4 163.9 79.6 163.6 75.6 Z" fill="currentColor"/></svg>`;
+
+// Busca da barra OKANE: por enquanto acha as telas do sistema (digitar "contas", "estoque"… e ir direto)
+function _okaneBusca() {
+  const wrap = document.createElement("div");
+  wrap.className = "okane-busca";
+  const ehMac = /Mac|iPhone|iPad/.test(navigator.platform || "");
+  wrap.innerHTML = `<div class="okane-busca-campo"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input type="text" placeholder="${window.innerWidth < 768 ? "Buscar tela…" : "Buscar tela… (ex.: contas a pagar, estoque)"}" aria-label="Buscar tela" autocomplete="off" spellcheck="false"><kbd>${ehMac ? "⌘" : "Ctrl"} K</kbd></div>`;
+  const inp = wrap.querySelector("input");
+  let res = null, sel = 0, achados = [];
+  const norm = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const fechar = () => { if (res) { res.remove(); res = null; } };
+  const ir = t => { fechar(); window._okaneQ = ""; window._okaneFoco = false; inp.blur(); window._diogotab = t.tab; render(); window.scrollTo(0, 0); };
+  const desenhar = () => {
+    const q = norm(inp.value).trim();
+    window._okaneQ = inp.value;
+    if (!q) { fechar(); return; }
+    const telas = window._okaneTelas || [];
+    achados = telas.filter(t => norm(t.label + " " + t.grupo).includes(q)).slice(0, 8);
+    if (sel >= achados.length) sel = 0;
+    if (!res) { res = document.createElement("div"); res.className = "okane-busca-res"; wrap.appendChild(res); }
+    res.innerHTML = "";
+    if (!achados.length) { res.innerHTML = `<div class="vazio">Nenhuma tela encontrada</div>`; return; }
+    achados.forEach((t, i) => {
+      const b = document.createElement("button");
+      b.type = "button"; if (i === sel) b.className = "sel";
+      b.textContent = t.label;
+      if (t.grupo) { const g = document.createElement("span"); g.textContent = t.grupo; b.appendChild(g); }
+      b.addEventListener("mousedown", e => { e.preventDefault(); ir(t); });
+      res.appendChild(b);
+    });
+  };
+  ["click", "mousedown", "touchstart"].forEach(ev => wrap.addEventListener(ev, e => e.stopPropagation()));
+  inp.addEventListener("input", () => { sel = 0; desenhar(); });
+  inp.addEventListener("focus", () => { window._okaneFoco = true; desenhar(); });
+  inp.addEventListener("blur", () => { window._okaneFoco = false; setTimeout(fechar, 120); });
+  inp.addEventListener("keydown", e => {
+    e.stopPropagation();
+    if (e.key === "ArrowDown" && achados.length) { e.preventDefault(); sel = (sel + 1) % achados.length; desenhar(); }
+    else if (e.key === "ArrowUp" && achados.length) { e.preventDefault(); sel = (sel - 1 + achados.length) % achados.length; desenhar(); }
+    else if (e.key === "Enter" && achados[sel]) { e.preventDefault(); ir(achados[sel]); }
+    else if (e.key === "Escape") { inp.value = ""; window._okaneQ = ""; fechar(); inp.blur(); }
+  });
+  // se o sistema redesenhar enquanto você digita, o texto e o foco continuam
+  if (window._okaneQ) inp.value = window._okaneQ;
+  if (window._okaneFoco) setTimeout(() => { inp.focus(); const n = inp.value.length; inp.setSelectionRange(n, n); }, 0);
+  return wrap;
+}
+if (!window._okaneAtalho) {
+  window._okaneAtalho = true;
+  document.addEventListener("keydown", e => {
+    if ((e.ctrlKey || e.metaKey) && (e.key === "k" || e.key === "K")) {
+      const i = document.querySelector(".okane-busca input");
+      if (i) { e.preventDefault(); i.focus(); i.select(); }
+    }
+  });
+}
+
 function themeHbg(name) {
   const light = document.body.classList.contains("light");
   return ({
@@ -8626,8 +8686,28 @@ function render(){
         document.body.appendChild(m);
       });
     }
+    // Modo claro, Diogo: barra OKANE (azul, logo branco, busca no meio, botões à direita)
+    const okBar = T.isLight && member.name === "Diogo" && member.locked && isOpen && diogoPinOk && currentUser === "Diogo";
+    let okSaud = null;
+    if (okBar) {
+      header.classList.add("okane-bar");
+      if (mHdr) {
+        okSaud = document.createElement("div");
+        okSaud.className = "okane-saud";
+        okSaud.innerHTML = nameEl.querySelector(".m-hdr-saud-1") ? `<b>${nameEl.querySelector(".m-hdr-saud-1").textContent}</b><span>${nameEl.querySelector(".m-hdr-saud-2").textContent}</span>` : "";
+      } else {
+        avatar.style.display = "none";
+      }
+      nameEl.className = "okane-logo";
+      nameEl.style.color = "";
+      nameEl.innerHTML = OKANE_LOGO_SVG;
+      nameEl.setAttribute("role", "img"); nameEl.setAttribute("aria-label", "OKANE");
+      if (!mHdr) nameWrap.style.flex = "1 1 0";
+      header.insertBefore(_okaneBusca(), nameWrap.nextSibling);
+    }
     if(currentUser !== "Resicon" && !mHdr) header.addEventListener("click",()=>{openCard=openCard===member.name?null:member.name;if(!isOpen&&member.locked){diogoPinUnlocked=false;diogoAutoFullscreen=false;diogoCardFullscreen=false;}if(flashQueue[member.name]){delete flashQueue[member.name];remove(ref(db,`/flashes/${member.name}`));}render();});
     card.appendChild(header);
+    if (okSaud) card.appendChild(okSaud);
 
     if(isOpen){
       const panel=document.createElement("div");panel.className="panel open";
@@ -8669,6 +8749,10 @@ function render(){
             { label: "Gestão", tab: null, subs: [{label:"Conferência",tab:"conferencia"},{label:"NF Transferência Full",tab:"nf-full"},{label:"Transferência Full V2 · teste",tab:"nf-full-v2"},{label:"NF Importação",tab:"nf-importacao"},{label:"Contas a Pagar",tab:"contas-pagar"},{label:"Resultado",tab:"resultado"},{label:"Sugestão de compra",tab:"compra"},{label:"NFs Emitidas",tab:"nfs-emitidas"},{label:"Painel Fiscal",tab:"painel-fiscal"},{label:"Apuração (SPED)",tab:"apuracao-sped"}] },
             { label: "Email", tab: "email", subs: [] },
           ].filter(g => currentUser !== "Resicon");
+          // telas para a busca da barra OKANE
+          window._okaneTelas = [];
+          navGroups.forEach(g => { if (g.tab) window._okaneTelas.push({ label: g.label, tab: g.tab, grupo: "" }); g.subs.forEach(su => window._okaneTelas.push({ label: su.label, tab: su.tab, grupo: g.label })); });
+          window._okaneTelas.push({ label: "Configurações", tab: "config", grupo: "" });
           // Resicon: só Contas a pagar e Apuração (SPED), direto no topo (sem menu)
           if(currentUser === "Resicon") navGroups.push(
             { label: "Contas a pagar", tab: "contas-pagar", subs: [] },
