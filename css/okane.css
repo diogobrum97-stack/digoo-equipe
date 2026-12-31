@@ -91,3 +91,43 @@ body.light .okane-bar > button:hover { background: rgba(255,255,255,.14) !import
   .okane-user em { font-style: normal; width: 30px; height: 30px; border-radius: 50%; background: #fff; color: #0083b0; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; letter-spacing: .5px; }
   .okane-user svg { width: 12px !important; height: 12px !important; stroke-width: 2.4; }
 }
+
+/* ── Tela de entrada OKANE ─────────────────────────────────────────── */
+#identity-screen.okane-id > .okane-id-az {
+  background: #00ADE6; color: #fff; position: relative; overflow: hidden; box-sizing: border-box;
+  display: flex; flex-direction: column; justify-content: space-between;
+  flex: 0 0 56%; height: 100vh; padding: 48px 56px;
+}
+.okane-id-bg { position: absolute; right: -6%; bottom: -10%; width: 62%; aspect-ratio: 1; color: rgba(255,255,255,.08); pointer-events: none; }
+.okane-id-bg svg { width: 100%; height: 100%; }
+.okane-id-logo { position: relative; color: #fff; }
+.okane-id-logo svg { height: 48px; width: auto; display: block; }
+.okane-id-txt { position: relative; }
+.okane-id-fr { font: 600 clamp(28px, 3vw, 44px)/1.15 Inter, sans-serif; margin: 0; max-width: 640px; letter-spacing: -.5px; }
+.okane-id-mi { font: 400 15px/1.6 Inter, sans-serif; margin: 14px 0 0; max-width: 440px; opacity: .88; }
+.okane-id-rd { position: relative; font: 500 11px Inter, sans-serif; letter-spacing: 2px; opacity: .8; }
+#identity-screen.okane-id > div:not(.okane-id-az) { flex: 1 1 0 !important; }
+body.light #identity-screen.okane-id > div:not(.okane-id-az) { background: #fff !important; }
+body.light #identity-screen.okane-id { background: #fff !important; }
+.okane-id-br { max-width: 420px; margin: 0 auto; width: 100%; box-sizing: border-box; gap: 10px !important; }
+.okane-id-h { font: 600 22px Inter, sans-serif; color: var(--text); }
+.okane-id-s { font: 400 13px Inter, sans-serif; color: var(--text3); margin-bottom: 10px; }
+.okane-pf {
+  display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 10px; cursor: pointer;
+  border: 1px solid var(--border2); font: 500 14px Inter, sans-serif; color: var(--text); transition: border-color .15s, background .15s;
+}
+.okane-pf:hover { border-color: #00ADE6; background: rgba(0,173,230,.05); }
+.okane-pf em { font-style: normal; width: 34px; height: 34px; border-radius: 50%; background: rgba(0,173,230,.12); color: #0083b0; display: flex; align-items: center; justify-content: center; font: 600 11px Inter, sans-serif; letter-spacing: .5px; flex-shrink: 0; }
+.okane-pf .p { margin-left: auto; font: 400 12px Inter, sans-serif; color: var(--text3); }
+body.light #identity-screen.okane-id .pk { background: #fff !important; border: 1px solid #e3e6e9 !important; color: #111 !important; }
+body.light #identity-screen.okane-id .pk:hover { border-color: #00ADE6 !important; }
+body.light #identity-screen.okane-id .pk[data-k="→"] { background: #00ADE6 !important; border-color: #00ADE6 !important; color: #fff !important; }
+body.light #identity-screen.okane-id #pk-back { color: #6b6f75 !important; }
+@media (max-width: 768px) {
+  #identity-screen.okane-id > .okane-id-az { flex: 0 0 auto; height: auto; min-height: 190px; width: 100%; padding: 28px 22px; padding-top: calc(28px + env(safe-area-inset-top, 0px)); gap: 26px; }
+  .okane-id-logo svg { height: 34px; }
+  .okane-id-fr { font-size: 22px; }
+  .okane-id-bg { width: 220px; right: -40px; bottom: -50px; }
+}
+body.light .okane-pf { border-color: #e3e6e9; }
+body.light .okane-id-s, body.light .okane-pf .p { color: #8a8e94; }
