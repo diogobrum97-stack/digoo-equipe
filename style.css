@@ -11,7 +11,6 @@
 @import url('css/notebook.css');
 @import url('css/light.css');
 @import url('css/mobile.css');
-@import url('css/okane.css');
 
 /* Campos numéricos sem as setinhas de aumentar/diminuir (só digitar o valor) */
 input[type="number"]::-webkit-outer-spin-button,
