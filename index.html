@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="css/okane.css?v=4">
+<link rel="stylesheet" href="css/okane.css?v=5">
   <script defer src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script defer src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
   <script defer src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
@@ -8720,7 +8720,7 @@ function render(){
         // usuário no canto: DG + Diogo (abre o Trocar usuário)
         const _uBtn = [...header.children].find(b => b.title === "Trocar usuário");
         if (_uBtn) {
-          _uBtn.style.display = "none";
+          _uBtn.remove();
           const chip = document.createElement("button");
           chip.type = "button"; chip.className = "okane-user"; chip.title = "Trocar usuário";
           chip.innerHTML = `<em>DG</em>Diogo<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg>`;
