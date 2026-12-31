@@ -80,7 +80,7 @@ body.light .okane-bar > button:hover { background: rgba(255,255,255,.14) !import
   }
   body.light .okane-bar > button:hover, body.light .okane-extra button:hover { background: rgba(255,255,255,.16) !important; }
   .okane-bar > button svg, .okane-extra button svg { width: 17px !important; height: 17px !important; }
-  body.light .okane-bar button > div { border-color: #00ADE6 !important; top: 6px !important; right: 6px !important; }
+  body.light .okane-bar > button > div, body.light .okane-extra > button > div { border-color: #00ADE6 !important; top: 6px !important; right: 6px !important; }
   body.light .okane-bar > button.okane-user {
     width: auto !important; height: 36px !important; padding: 0 10px 0 3px !important; margin-left: 12px !important; gap: 8px; border-radius: 99px !important; border: none !important;
     font: 500 13px Inter, sans-serif !important;
