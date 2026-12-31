@@ -8717,6 +8717,9 @@ function render(){
         okExtra.addEventListener("click", e => e.stopPropagation());
         const _tema = [...header.children].find(b => b.tagName === "BUTTON" && /Tema/.test(b.title || ""));
         header.insertBefore(okExtra, _tema || chev);
+        // sem o botão de tamanho do card: com a barra OKANE o sistema fica sempre em tela cheia
+        [...header.children].filter(b => b.tagName === "BUTTON" && ["Expandir", "Tela cheia", "Fechar"].includes(b.title)).forEach(b => b.remove());
+        if (!diogoCardFullscreen) { diogoAutoFullscreen = true; diogoCardFullscreen = true; setTimeout(() => render(), 0); }
         // usuário no canto: DG + Diogo (abre o Trocar usuário)
         const _uBtn = [...header.children].find(b => b.title === "Trocar usuário");
         if (_uBtn) {
@@ -8731,7 +8734,7 @@ function render(){
         header.insertBefore(okBusca, nameWrap.nextSibling);
       }
     }
-    if(currentUser !== "Resicon" && !mHdr) header.addEventListener("click",()=>{openCard=openCard===member.name?null:member.name;if(!isOpen&&member.locked){diogoPinUnlocked=false;diogoAutoFullscreen=false;diogoCardFullscreen=false;}if(flashQueue[member.name]){delete flashQueue[member.name];remove(ref(db,`/flashes/${member.name}`));}render();});
+    if(currentUser !== "Resicon" && !mHdr && !okBar) header.addEventListener("click",()=>{openCard=openCard===member.name?null:member.name;if(!isOpen&&member.locked){diogoPinUnlocked=false;diogoAutoFullscreen=false;diogoCardFullscreen=false;}if(flashQueue[member.name]){delete flashQueue[member.name];remove(ref(db,`/flashes/${member.name}`));}render();});
     card.appendChild(header);
     if (okSaud) card.appendChild(okSaud);
 
