@@ -47,7 +47,12 @@ body.light .okane-bar > button:hover { background: rgba(255,255,255,.14) !import
   }
   .okane-bar .okane-logo svg { height: 22px; }
   .okane-bar .okane-logo { flex: 1; }
-  body.light .m-hdr.okane-bar .m-hbtn { border: none !important; color: #fff !important; width: 38px !important; height: 38px !important; }
+  body.light .m-hdr.okane-bar .m-hbtn {
+    border: 1.8px solid rgba(255,255,255,.88) !important; border-radius: 50% !important; color: #fff !important;
+    width: 34px !important; height: 34px !important; margin: 0 0 0 6px !important; padding: 0 !important; background: none !important;
+  }
+  body.light .m-hdr.okane-bar .m-hbtn svg { width: 16px !important; height: 16px !important; opacity: .92; }
+  body.light .m-hdr.okane-bar .m-hdr-av { width: 34px !important; height: 34px !important; margin-left: 10px !important; }
   body.light .m-hdr.okane-bar .m-hbtn > div { border-color: #00ADE6 !important; }
   body.light .m-hdr.okane-bar .m-hdr-av { background: #fff !important; color: #0083b0 !important; border: none !important; }
   .okane-bar .okane-busca { order: 10; flex: 1 1 100%; max-width: none; margin: 8px 6px 0 0; }
