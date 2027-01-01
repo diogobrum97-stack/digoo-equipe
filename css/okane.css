@@ -148,3 +148,6 @@ body.light .okane-id-s, body.light .okane-pf .p { color: #8a8e94; }
 .okane-id-nm b { font-weight: 600; }
 .okane-id-ft .okane-id-rd { white-space: nowrap; }
 @media (max-width: 1150px) { .okane-id-pl { grid-template-columns: 1fr; max-width: 420px; } .okane-id-ft { flex-direction: column; align-items: flex-start; } }
+
+/* iPhone: a página passa por baixo do relógio/bateria (viewport-fit=cover); o conteúdo normal desce o suficiente */
+body { padding-top: calc(20px + env(safe-area-inset-top, 0px)); }
