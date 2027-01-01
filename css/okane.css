@@ -45,7 +45,7 @@ body.light .okane-bar > button:hover { background: rgba(255,255,255,.14) !import
     background: #00ADE6 !important; flex-wrap: wrap; border-radius: 0 0 22px 22px !important; border-bottom: none !important;
     padding: 10px 10px 14px 16px !important; padding-top: calc(10px + env(safe-area-inset-top, 0px)) !important;
   }
-  .okane-bar .okane-logo svg { height: 22px; }
+  .okane-bar .okane-logo svg { height: 26px; }
   .okane-bar .okane-logo { flex: 1; }
   body.light .m-hdr.okane-bar .m-hbtn {
     border: 1.8px solid rgba(255,255,255,.88) !important; border-radius: 50% !important; color: #fff !important;
