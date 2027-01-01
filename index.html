@@ -6,11 +6,12 @@
   <link rel="manifest" href="manifest.json">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="Digoo">
+  <meta name="apple-mobile-web-app-title" content="OKANE">
   <meta name="theme-color" content="#000000">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
-<title>Digoo · Equipe</title>
+<title>OKANE</title>
+<link rel="icon" type="image/png" href="favicon-32.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="style.css">
@@ -5968,7 +5969,7 @@ function msgsFor(name){return Object.entries(state.messages).filter(([,m])=>m!=n
 function makeIcon(color,size){const c=document.createElement("canvas");c.width=c.height=size;const ctx=c.getContext("2d");const r=size/2;ctx.shadowColor=color;ctx.shadowBlur=size*0.25;ctx.beginPath();ctx.arc(r,r,r*0.75,0,Math.PI*2);ctx.fillStyle=color;ctx.fill();return c.toDataURL();}
 function sendNotif(title,body,color){if(!("Notification"in window)||Notification.permission!=="granted")return;const n=new Notification(title,{body,icon:makeIcon(color,64),tag:"digoo-task",requireInteraction:true});n.onclick=()=>{window.focus();n.close();};}
 function setFavicon(color){const c=document.createElement("canvas");c.width=c.height=32;const ctx=c.getContext("2d");ctx.shadowColor=color;ctx.shadowBlur=10;ctx.beginPath();ctx.arc(16,16,12,0,Math.PI*2);ctx.fillStyle=color;ctx.fill();ctx.shadowBlur=0;ctx.beginPath();ctx.arc(16,16,6,0,Math.PI*2);ctx.fillStyle="#fff";ctx.globalAlpha=0.5;ctx.fill();ctx.globalAlpha=1;let l=document.querySelector("link[rel*='icon']");if(!l){l=document.createElement("link");l.rel="icon";document.head.appendChild(l);}l.href=c.toDataURL();}
-function resetFavicon(){const c=document.createElement("canvas");c.width=c.height=32;const ctx=c.getContext("2d");ctx.beginPath();ctx.arc(16,16,12,0,Math.PI*2);ctx.fillStyle="#333";ctx.fill();let l=document.querySelector("link[rel*='icon']");if(!l){l=document.createElement("link");l.rel="icon";document.head.appendChild(l);}l.href=c.toDataURL();}
+function resetFavicon(){let l=document.querySelector("link[rel*='icon']");if(!l){l=document.createElement("link");l.rel="icon";document.head.appendChild(l);}l.type="image/png";l.href="favicon-32.png";}
 function startFaviconCycle(colors){if(faviconInterval)clearInterval(faviconInterval);let idx=0,on=true;setFavicon(colors[0]);faviconInterval=setInterval(()=>{if(on)resetFavicon();else{idx=(idx+1)%colors.length;setFavicon(colors[idx]);}on=!on;},600);}
 function stopFaviconFlash(){if(faviconInterval){clearInterval(faviconInterval);faviconInterval=null;}resetFavicon();}
 function startTabFlash(msg,color){let alt=false,flashes=0;if(tabFlashInterval)clearInterval(tabFlashInterval);tabFlashInterval=setInterval(()=>{document.title=alt?origTitle:msg;alt=!alt;flashes++;if(flashes>=10){clearInterval(tabFlashInterval);tabFlashInterval=null;document.title=origTitle;}},800);if(color)startFaviconCycle([color]);}

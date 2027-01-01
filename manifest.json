@@ -1,12 +1,15 @@
 {
-  "name": "Digoo Equipe",
-  "short_name": "Digoo",
-  "description": "Painel interno Digoo Brasil",
+  "name": "OKANE",
+  "short_name": "OKANE",
+  "description": "OKANE · gestão que pensa por oito",
   "start_url": "/digoo-equipe/?pwa=1",
   "scope": "/digoo-equipe/",
   "display": "standalone",
-  "display_override": ["standalone", "minimal-ui"],
-  "background_color": "#000000",
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "background_color": "#00ADE6",
   "theme_color": "#000000",
   "orientation": "portrait",
   "lang": "pt-BR",
